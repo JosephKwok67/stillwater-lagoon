@@ -53,36 +53,43 @@ export function createCameraDirector({
 
     playerAvatar.root.visible = mode !== 'aquarium';
 
+    const setTownLabel = (label) => {
+      if (!btnTown) return;
+      const lbl = btnTown.querySelector('.hud-btn-label');
+      if (lbl) lbl.textContent = label;
+      else btnTown.textContent = label;
+    };
+
     if (mode === 'town') {
       camState.targetDistance = 39.5;
       camState.targetPitchDeg = 11.5;
       camState.targetYawDeg = -3;
-      if (btnTown) btnTown.textContent = '回到主角';
+      setTownLabel('回到主角');
     } else if (mode === 'fish') {
       camState.targetDistance = 12.2;
       camState.targetPitchDeg = 56;
-      if (btnTown) btnTown.textContent = '回到主角';
+      setTownLabel('回到主角');
     } else if (mode === 'aquarium') {
       camState.targetDistance = 2.68;
       camState.targetPitchDeg = 8;
       camState.targetYawDeg = 0;
-      if (btnTown) btnTown.textContent = '看岸边小镇';
+      setTownLabel('看岸边小镇');
     } else if (mode === 'dialogue') {
       camState.targetDistance = 9.4;
       camState.targetPitchDeg = 36;
-      if (btnTown) btnTown.textContent = '看岸边小镇';
+      setTownLabel('看岸边小镇');
     } else if (mode === 'indoor') {
       camState.targetDistance = 10.6;
       camState.targetPitchDeg = 49;
-      if (btnTown) btnTown.textContent = '看岸边小镇';
+      setTownLabel('看岸边小镇');
     } else if (mode === 'walking') {
       camState.targetDistance = 15.6;
       camState.targetPitchDeg = 44;
-      if (btnTown) btnTown.textContent = '看岸边小镇';
+      setTownLabel('看岸边小镇');
     } else {
       camState.targetDistance = 23.6;
       camState.targetPitchDeg = 52;
-      if (btnTown) btnTown.textContent = '看岸边小镇';
+      setTownLabel('看岸边小镇');
     }
     if (pitchSlider) pitchSlider.value = String(Math.round(camState.targetPitchDeg));
   }

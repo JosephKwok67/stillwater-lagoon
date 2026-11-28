@@ -366,6 +366,55 @@ function applyQualityPreset(key, persist = true) {
 }
 applyQualityPreset(activeQualityKey, false);
 
+const hudClockIconEl = document.getElementById('hud-clock-icon');
+const hudDayNumEl = document.getElementById('hud-day-num');
+const hudClockTimeEl = document.getElementById('hud-clock-time');
+const hudDepthZoneEl = document.getElementById('hud-depth-zone');
+const hudDepthValEl = document.getElementById('hud-depth-val');
+
+const CLOCK_PHASE_SVGS = {
+  morning:
+    '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="11" r="4" fill="#F2A33C"/><path d="M10 3.2V5M4.5 5.6L5.8 6.9M15.5 5.6L14.2 6.9M2.5 13.5H17.5M4.5 16H15.5" stroke="#C96D24" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  day:
+    '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="4.2" fill="#F5B83D" stroke="#C5791A" stroke-width="1.3"/><path d="M10 2.4V4.2M10 15.8V17.6M2.4 10H4.2M15.8 10H17.6M4.7 4.7L6 6M14 14L15.3 15.3M15.3 4.7L14 6M6 14L4.7 15.3" stroke="#C97D1B" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  overcast:
+    '<svg viewBox="0 0 20 20" fill="none"><path d="M6.2 14.8H14.5C16.2 14.8 17.4 13.6 17.4 12C17.4 10.5 16.3 9.4 14.9 9.2C14.5 6.9 12.6 5.3 10.2 5.3C7.9 5.3 6 6.8 5.6 8.9C4 9.2 2.8 10.4 2.8 12C2.8 13.6 4.2 14.8 6.2 14.8Z" fill="#CFE3EC" stroke="#5A859C" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  sunset:
+    '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="11.5" r="4.3" fill="#EB7B4B"/><path d="M2.5 13.8H17.5M4.8 16.4H15.2M10 3.6V5.4M5 6.4L6.2 7.5M15 6.4L13.8 7.5" stroke="#B94B27" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  night:
+    '<svg viewBox="0 0 20 20" fill="none"><path d="M13.8 13.4A5.4 5.4 0 0 1 7.6 4.6A5.6 5.6 0 1 0 15.4 12.4C14.9 12.9 14.4 13.2 13.8 13.4Z" fill="#F2D479" stroke="#8C6B28" stroke-width="1.3" stroke-linejoin="round"/><circle cx="14.6" cy="5.6" r="1.1" fill="#F2D479"/></svg>',
+};
+
+function syncDayBadgeUI(day, clk) {
+  if (hudDayNumEl) hudDayNumEl.textContent = `第 ${day} 天`;
+  if (hudClockTimeEl) hudClockTimeEl.textContent = clk.timeText;
+  if (hudClockIconEl) {
+    const iconKey =
+      clk.phase === 'day' && (gameState.data.weather === 'overcast' || clk.autoWeather === 'overcast')
+        ? 'overcast'
+        : clk.phase;
+    if (hudClockIconEl.dataset.phase !== iconKey) {
+      hudClockIconEl.dataset.phase = iconKey;
+      hudClockIconEl.innerHTML = CLOCK_PHASE_SVGS[iconKey] || CLOCK_PHASE_SVGS.day;
+    }
+  }
+}
+
+function syncVoiceButtonUI(muted) {
+  if (!btnVoice) return;
+  btnVoice.classList.toggle('is-muted', Boolean(muted));
+  btnVoice.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  btnVoice.title = muted ? '声音已关闭（点击开启）' : '声音已开启（点击一键静音）';
+  const onEl = btnVoice.querySelector('.icon-sound-on');
+  const offEl = btnVoice.querySelector('.icon-sound-off');
+  if (onEl && offEl) {
+    onEl.classList.toggle('hidden', Boolean(muted));
+    offEl.classList.toggle('hidden', !muted);
+  } else {
+    btnVoice.textContent = muted ? '声音: 关' : '声音: 开';
+  }
+}
+
 const initialAudio = gameState.data.settings?.audio || {
   muted: Boolean(gameState.data.settings?.voiceMuted),
   master: 0.85,
@@ -375,7 +424,7 @@ const initialAudio = gameState.data.settings?.audio || {
 };
 audioEngine.setSettings(initialAudio);
 voiceBlip.setMuted(Boolean(initialAudio.muted || initialAudio.voice <= 0.01));
-if (btnVoice) btnVoice.textContent = initialAudio.muted ? '声音: 关' : '声音: 开';
+syncVoiceButtonUI(initialAudio.muted);
 
 const volAmbientSlider = document.getElementById('ctrl-vol-ambient');
 const volSfxSlider = document.getElementById('ctrl-vol-sfx');
@@ -638,7 +687,7 @@ btnVoice?.addEventListener('click', () => {
   const nextMuted = !audioEngine.getSettings().muted;
   audioEngine.setSettings({ muted: nextMuted });
   voiceBlip.setMuted(nextMuted || audioEngine.getSettings().voice <= 0.01);
-  btnVoice.textContent = nextMuted ? '声音: 关' : '声音: 开';
+  syncVoiceButtonUI(nextMuted);
   gameState.setAudioSetting({ muted: nextMuted });
 });
 
@@ -674,26 +723,27 @@ autoClockCheck?.addEventListener('change', (e) => {
 });
 
 eventBus.on('fishing:stateChanged', ({ phase, spec }) => {
+  if (btnCastAction) btnCastAction.dataset.phase = phase;
   if (phase === 'idle') {
     biteAlertEl?.classList.add('hidden');
     reelHudEl?.classList.add('hidden');
     catchModalEl?.classList.add('hidden');
-    if (btnCastLabel) btnCastLabel.innerHTML = '蓄力抛竿 <em>Space</em>';
+    if (btnCastLabel) btnCastLabel.innerHTML = '蓄力抛竿 <em>SPACE</em>';
   } else if (phase === 'charging') {
-    if (btnCastLabel) btnCastLabel.innerHTML = '松开抛竿！ <em>Space</em>';
+    if (btnCastLabel) btnCastLabel.innerHTML = '松开抛竿！ <em>SPACE</em>';
   } else if (phase === 'waiting') {
     biteAlertEl?.classList.add('hidden');
-    if (btnCastLabel) btnCastLabel.innerHTML = '静候咬钩 / 收竿 <em>Space</em>';
+    if (btnCastLabel) btnCastLabel.innerHTML = '静候咬钩 / 收竿 <em>SPACE</em>';
   } else if (phase === 'bite') {
     biteAlertEl?.classList.remove('hidden');
-    if (btnCastLabel) btnCastLabel.innerHTML = '立刻提竿！ <em>Space</em>';
+    if (btnCastLabel) btnCastLabel.innerHTML = '立刻提竿！ <em>SPACE</em>';
   } else if (phase === 'fighting') {
     biteAlertEl?.classList.add('hidden');
     reelHudEl?.classList.remove('hidden');
     if (reelFishLabelEl) {
       reelFishLabelEl.textContent = spec ? `正在遛鱼 · 感觉不小！` : '正在遛鱼...';
     }
-    if (btnCastLabel) btnCastLabel.innerHTML = '按住收线 <em>Space</em>';
+    if (btnCastLabel) btnCastLabel.innerHTML = '按住收线 <em>SPACE</em>';
   } else if (phase === 'landing') {
     reelHudEl?.classList.add('hidden');
     biteAlertEl?.classList.add('hidden');
@@ -782,27 +832,30 @@ function syncHudState() {
   const coinsEl = document.getElementById('hud-coins');
   const echoEl = document.getElementById('hud-echo');
   const basketEl = document.getElementById('hud-basket');
-  const dayEl = document.getElementById('hud-day-badge');
   const modeEl = document.getElementById('hud-mode-badge');
   const rodImg = document.getElementById('btn-rod-img');
   const rodName = document.getElementById('btn-rod-name');
   const baitImg = document.getElementById('btn-bait-img');
   const baitName = document.getElementById('btn-bait-name');
+  const baitQtyEl = document.getElementById('btn-bait-qty');
 
   const fishCount = s.inventory.filter((i) => i.kind === 'fish').length;
   if (coinsEl) coinsEl.textContent = String(s.coins);
   if (echoEl) echoEl.textContent = String(s.echoPoints);
   if (basketEl) basketEl.textContent = `${fishCount}`;
   const clk = gameClock.getState();
-  if (dayEl) dayEl.textContent = `第 ${s.day} 天 · ${clk.phaseIcon} ${clk.timeText}`;
+  syncDayBadgeUI(s.day, clk);
   if (modeEl) {
     if (s.insideBuildingId) {
       const b = town.enterableBuildings.find((item) => item.id === s.insideBuildingId);
-      modeEl.textContent = `屋内 · ${b ? b.nameZh : '小屋'}`;
+      modeEl.textContent = b ? b.nameZh : '小屋';
+      modeEl.dataset.mode = 'indoor';
     } else if (s.playerMode === 'walking') {
       modeEl.textContent = '小镇漫步';
+      modeEl.dataset.mode = 'walking';
     } else {
       modeEl.textContent = '划船出海';
+      modeEl.dataset.mode = 'sailing';
     }
   }
 
@@ -812,12 +865,12 @@ function syncHudState() {
   if (rodImg) rodImg.src = rod.icon;
   if (rodName) rodName.textContent = rod.nameZh;
   if (baitImg) baitImg.src = bait.icon;
-  if (baitName) baitName.textContent = `${bait.nameZh} ×${baitQty}`;
+  if (baitName) baitName.textContent = bait.nameZh;
+  if (baitQtyEl) baitQtyEl.textContent = `×${baitQty}`;
 }
 eventBus.on('state:changed', syncHudState);
 eventBus.on('clock:tick', (clk) => {
-  const dayEl = document.getElementById('hud-day-badge');
-  if (dayEl) dayEl.textContent = `第 ${clk.day} 天 · ${clk.phaseIcon} ${clk.timeText}`;
+  syncDayBadgeUI(clk.day, clk);
 });
 syncHudState();
 
@@ -1205,7 +1258,8 @@ function animate() {
       const wInfo = getWaterZoneAt(sx, sz);
       if (wInfo.isWater) {
         hudDepthBadgeEl.classList.remove('hidden');
-        hudDepthBadgeEl.textContent = `${wInfo.zone.icon} ${wInfo.zone.nameZh} · ${wInfo.depth.toFixed(1)}m`;
+        if (hudDepthZoneEl) hudDepthZoneEl.textContent = wInfo.zone.nameZh;
+        if (hudDepthValEl) hudDepthValEl.textContent = `${wInfo.depth.toFixed(1)}m`;
         hudDepthBadgeEl.className = `depth-pill zone-${wInfo.zoneId}`;
       } else {
         hudDepthBadgeEl.classList.add('hidden');
