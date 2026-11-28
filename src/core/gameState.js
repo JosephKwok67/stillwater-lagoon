@@ -1,17 +1,40 @@
 /**
- * Centralized Game State & LocalStorage Persistence Manager.
- * Designed to support sailing, walking, indoor aquarium fish keeping,
- * economy, fish compendium records, and future farming plots cleanly.
+ * Centralized Game State & LocalStorage Persistence Manager (Schema v3).
+ * Versioned migration pipeline guarantees lossless upgrades from v1 & v2 saves
+ * while laying the clean foundation for day cycles, audio buses, NPC affinity,
+ * daily requests, lagoon restoration, farming, cooking, and home expansion.
  */
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
+export const MAX_BASKET_FISH = 60;
+
+function generateWorldSeed() {
+  return Math.floor(100000 + Math.random() * 899999);
+}
+
+function createEmptyDailyLog(day = 1) {
+  return {
+    day,
+    caughtCount: 0,
+    releasedCount: 0,
+    coinsEarned: 0,
+    echoEarned: 0,
+    newSpecies: [],
+    biggest: null, // { speciesId, lengthCm, grade }
+  };
+}
 
 function createDefaultState() {
   return {
     version: CURRENT_SAVE_VERSION,
+    worldSeed: generateWorldSeed(),
     day: 1,
-    weather: 'sunny', // 'sunny' | 'morning' | 'sunset' | 'overcast'
+    weather: 'sunny', // 'morning' | 'sunny' | 'sunset' | 'night' | 'overcast'
+    clock: {
+      minuteOfDay: 450, // 07:30 AM cozy start
+      autoAdvance: true,
+    },
     playerMode: 'sailing', // 'sailing' | 'walking' | 'fishing' | 'aquarium'
     insideBuildingId: null,
     mooredDockId: 'dock_home',
@@ -19,7 +42,14 @@ function createDefaultState() {
     echoPoints: 0,
     settings: {
       quality: 'auto', // 'auto' | 'high' | 'balanced' | 'low'
-      voiceMuted: false,
+      voiceMuted: false, // kept for backward compatibility with v2
+      audio: {
+        muted: false,
+        master: 0.85,
+        ambient: 0.72,
+        sfx: 0.85,
+        voice: 0.80,
+      },
     },
     equipment: {
       rodId: 'rod_bamboo',
@@ -33,13 +63,15 @@ function createDefaultState() {
       },
     },
     /**
-     * Universal inventory supporting individual fish instances (with length/grade),
-     * plus future seeds, crops, and crafted materials.
+     * Individual fish instances (each preserves length, sizeRatio, grade, caughtDay).
      */
     inventory: [],
     /**
+     * Stackable non-fish items (future seeds, crops, dishes, crafting materials).
+     */
+    stacks: {},
+    /**
      * Live fish swimming inside the player's indoor home aquarium!
-     * Pre-stocked with 2 beloved lagoon residents so the aquarium is alive from Day 1.
      */
     aquariumFish: [
       {
@@ -71,18 +103,51 @@ function createDefaultState() {
      * Per-species compendium stats: { [speciesId]: { caughtCount, maxLengthCm, bestGrade } }
      */
     fishDex: {},
+    dexRewardsClaimed: [],
     /**
-     * Reserved 12-tile sunny garden plots beside player's house for future Farming system!
+     * NPC relationship state (foundation for v1.0 requests, gifts & story unlocks)
+     */
+    npcs: {
+      npc_market: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
+      npc_artisan: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
+      npc_lighthouse: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
+    },
+    requests: {
+      day: 1,
+      completedIds: [],
+    },
+    lagoon: {
+      restorationLevel: 0,
+      spentEcho: 0,
+    },
+    home: {
+      tier: 1,
+      aquariumCapacity: 10,
+      furniture: [],
+    },
+    tutorial: {
+      done: [],
+    },
+    /**
+     * Reserved 12-tile sunny garden plots beside player's house for v1.1 Farming!
      */
     farmPlots: Array.from({ length: 12 }, (_, idx) => ({
       index: idx,
       soilState: 'grass', // 'grass' | 'tilled' | 'watered'
       cropId: null,
       growthStage: 0,
+      plantedDay: null,
+      lastWateredDay: null,
     })),
-    /**
-     * Saved boat position when quitting so player resumes right where they left off
-     */
+    stats: {
+      casts: 0,
+      caughtTotal: 0,
+      released: 0,
+      daysPlayed: 1,
+      biggestCatch: null,
+    },
+    dailyLog: createEmptyDailyLog(1),
+    lastPostcardDay: 0,
     boatPose: {
       x: -1.15,
       z: 0.85,
@@ -92,21 +157,27 @@ function createDefaultState() {
 }
 
 /**
- * Versioned save schema migration pipeline so older saves upgrade safely
- * as farming, cooking, livestock, and housing features are added in future milestones.
+ * Lossless versioned migration pipeline (v1 -> v2 -> v3).
  */
 function migrateSaveData(parsed) {
   const base = createDefaultState();
   const rawVersion = Number(parsed.version) || 1;
+
   const data = {
     ...base,
     ...parsed,
+    worldSeed: Number.isFinite(Number(parsed.worldSeed)) ? Number(parsed.worldSeed) : base.worldSeed,
+    clock: {
+      ...base.clock,
+      ...(parsed.clock || {}),
+    },
     equipment: {
       ...base.equipment,
       ...(parsed.equipment || {}),
-      ownedRods: Array.isArray(parsed.equipment?.ownedRods) && parsed.equipment.ownedRods.length
-        ? parsed.equipment.ownedRods
-        : [...base.equipment.ownedRods],
+      ownedRods:
+        Array.isArray(parsed.equipment?.ownedRods) && parsed.equipment.ownedRods.length
+          ? parsed.equipment.ownedRods
+          : [...base.equipment.ownedRods],
       baitCounts: {
         ...base.equipment.baitCounts,
         ...((parsed.equipment && parsed.equipment.baitCounts) || {}),
@@ -115,27 +186,90 @@ function migrateSaveData(parsed) {
     settings: {
       ...base.settings,
       ...(parsed.settings || {}),
+      audio: {
+        ...base.settings.audio,
+        ...(parsed.settings?.audio || {}),
+      },
     },
+    npcs: {
+      npc_market: { ...base.npcs.npc_market, ...(parsed.npcs?.npc_market || {}) },
+      npc_artisan: { ...base.npcs.npc_artisan, ...(parsed.npcs?.npc_artisan || {}) },
+      npc_lighthouse: { ...base.npcs.npc_lighthouse, ...(parsed.npcs?.npc_lighthouse || {}) },
+    },
+    requests: {
+      ...base.requests,
+      ...(parsed.requests || {}),
+      completedIds: Array.isArray(parsed.requests?.completedIds) ? parsed.requests.completedIds : [],
+    },
+    lagoon: {
+      ...base.lagoon,
+      ...(parsed.lagoon || {}),
+    },
+    home: {
+      ...base.home,
+      ...(parsed.home || {}),
+      furniture: Array.isArray(parsed.home?.furniture) ? parsed.home.furniture : [],
+    },
+    tutorial: {
+      ...base.tutorial,
+      ...(parsed.tutorial || {}),
+      done: Array.isArray(parsed.tutorial?.done) ? parsed.tutorial.done : [],
+    },
+    stats: {
+      ...base.stats,
+      ...(parsed.stats || {}),
+    },
+    dailyLog:
+      parsed.dailyLog && parsed.dailyLog.day === (parsed.day || 1)
+        ? { ...createEmptyDailyLog(parsed.day || 1), ...parsed.dailyLog }
+        : createEmptyDailyLog(parsed.day || 1),
     boatPose: {
       ...base.boatPose,
       ...(parsed.boatPose || {}),
     },
     inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+    stacks: parsed.stacks && typeof parsed.stacks === 'object' ? parsed.stacks : {},
     aquariumFish: Array.isArray(parsed.aquariumFish) ? parsed.aquariumFish : base.aquariumFish,
     fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : {},
+    dexRewardsClaimed: Array.isArray(parsed.dexRewardsClaimed) ? parsed.dexRewardsClaimed : [],
     farmPlots:
       Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 12
-        ? parsed.farmPlots
+        ? parsed.farmPlots.map((p, idx) => ({
+            ...base.farmPlots[idx],
+            ...p,
+          }))
         : base.farmPlots,
   };
 
-  // v1 -> v2: introduce persisted graphics quality & audio settings
+  // v1 -> v2
   if (rawVersion < 2) {
-    data.settings = {
-      quality: data.settings.quality || 'auto',
-      voiceMuted: Boolean(data.settings.voiceMuted),
-    };
-    data.version = 2;
+    data.settings.quality = data.settings.quality || 'auto';
+    data.settings.voiceMuted = Boolean(data.settings.voiceMuted);
+  }
+
+  // v2 -> v3: hydrate stats from fishDex, sync legacy voiceMuted, avoid re-tutorializing veteran saves
+  if (rawVersion < 3) {
+    if (data.settings.voiceMuted && parsed.settings?.audio?.voice === undefined) {
+      data.settings.audio.voice = 0;
+    }
+    let totalCaught = 0;
+    let best = null;
+    for (const [spId, rec] of Object.entries(data.fishDex)) {
+      totalCaught += Number(rec.caughtCount) || 0;
+      if (!best || (rec.maxLengthCm || 0) > best.lengthCm) {
+        best = { speciesId: spId, lengthCm: rec.maxLengthCm || 0, grade: rec.bestGrade || '普通' };
+      }
+    }
+    data.stats.caughtTotal = Math.max(data.stats.caughtTotal || 0, totalCaught);
+    data.stats.daysPlayed = Math.max(data.stats.daysPlayed || 1, data.day || 1);
+    if (!data.stats.biggestCatch && best) data.stats.biggestCatch = best;
+    if (totalCaught > 0 && !data.tutorial.done.length) {
+      data.tutorial.done = ['move', 'dock', 'cast', 'basket'];
+    }
+    // Sync initial clock minute nicely to saved weather preset
+    const w = data.weather;
+    data.clock.minuteOfDay =
+      w === 'morning' ? 450 : w === 'sunset' ? 1080 : w === 'night' ? 1290 : 780;
   }
 
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)
@@ -190,6 +324,32 @@ export function createGameState(eventBus) {
 
   load();
 
+  function recordCatchToLogs(entry, isNewSpecies = false) {
+    state.stats.caughtTotal = (state.stats.caughtTotal || 0) + 1;
+    if (!state.stats.biggestCatch || entry.lengthCm > state.stats.biggestCatch.lengthCm) {
+      state.stats.biggestCatch = {
+        speciesId: entry.speciesId,
+        lengthCm: entry.lengthCm,
+        grade: entry.grade,
+      };
+    }
+
+    if (!state.dailyLog || state.dailyLog.day !== state.day) {
+      state.dailyLog = createEmptyDailyLog(state.day);
+    }
+    state.dailyLog.caughtCount += 1;
+    if (isNewSpecies && !state.dailyLog.newSpecies.includes(entry.speciesId)) {
+      state.dailyLog.newSpecies.push(entry.speciesId);
+    }
+    if (!state.dailyLog.biggest || entry.lengthCm > state.dailyLog.biggest.lengthCm) {
+      state.dailyLog.biggest = {
+        speciesId: entry.speciesId,
+        lengthCm: entry.lengthCm,
+        grade: entry.grade,
+      };
+    }
+  }
+
   return {
     get data() {
       return state;
@@ -224,9 +384,60 @@ export function createGameState(eventBus) {
 
     setWeather(presetKey, advanceDay = false) {
       state.weather = presetKey;
-      if (advanceDay) state.day += 1;
+      if (advanceDay) {
+        state.day += 1;
+        state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);
+        state.dailyLog = createEmptyDailyLog(state.day);
+        state.requests = { day: state.day, completedIds: [] };
+      }
       eventBus.emit('world:weatherChanged', { weather: presetKey, day: state.day });
       eventBus.emit('state:changed', state);
+      scheduleSave();
+    },
+
+    setClockMinute(minuteOfDay, persist = false) {
+      state.clock.minuteOfDay = minuteOfDay;
+      if (persist) scheduleSave();
+    },
+
+    setClockAutoAdvance(enabled) {
+      state.clock.autoAdvance = Boolean(enabled);
+      scheduleSave();
+    },
+
+    advanceCalendarDay(morningWeather = 'morning', minuteOfDay = 420) {
+      state.day += 1;
+      state.weather = morningWeather;
+      state.clock.minuteOfDay = minuteOfDay;
+      state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);
+      state.dailyLog = createEmptyDailyLog(state.day);
+      state.requests = { day: state.day, completedIds: [] };
+      eventBus.emit('world:weatherChanged', { weather: morningWeather, day: state.day });
+      eventBus.emit('state:changed', state);
+      saveNow();
+    },
+
+    markPostcardShown(day) {
+      state.lastPostcardDay = day;
+      scheduleSave();
+    },
+
+    getDailySummarySnapshot() {
+      const log = state.dailyLog && state.dailyLog.day === state.day
+        ? state.dailyLog
+        : createEmptyDailyLog(state.day);
+      return {
+        ...log,
+        day: state.day,
+        coins: state.coins,
+        echoPoints: state.echoPoints,
+        dexCount: Object.keys(state.fishDex || {}).length,
+        basketCount: state.inventory.filter((i) => i.kind === 'fish').length,
+      };
+    },
+
+    recordCast() {
+      state.stats.casts = (state.stats.casts || 0) + 1;
       scheduleSave();
     },
 
@@ -245,9 +456,12 @@ export function createGameState(eventBus) {
         caughtDay: state.day,
         ...fishRecord,
       };
+      const prevDex = state.fishDex[entry.speciesId];
+      const isNewSpecies = !prevDex || prevDex.caughtCount === 0;
+
       state.inventory.push(entry);
 
-      const dex = state.fishDex[entry.speciesId] || {
+      const dex = prevDex || {
         caughtCount: 0,
         maxLengthCm: 0,
         bestGrade: '普通',
@@ -258,17 +472,52 @@ export function createGameState(eventBus) {
         dex.bestGrade = entry.grade;
       }
       state.fishDex[entry.speciesId] = dex;
+      recordCatchToLogs(entry, isNewSpecies);
 
+      eventBus.emit('fish:caught', { entry, isNewSpecies });
       eventBus.emit('inventory:updated', state.inventory);
       eventBus.emit('state:changed', state);
       scheduleSave();
       return entry;
     },
 
+    recordReleasedFish(fishInfo) {
+      const spId = fishInfo?.spec?.id || fishInfo?.speciesId;
+      const len = fishInfo?.lengthCm || 20;
+      const grade = fishInfo?.grade || '普通';
+      const echo = fishInfo?.echo || 10;
+
+      // Released fish ALSO count toward your Fish Compendium (cozy, zero punishment for releasing!)
+      const prevDex = spId ? state.fishDex[spId] : null;
+      const isNewSpecies = Boolean(spId && (!prevDex || prevDex.caughtCount === 0));
+      if (spId) {
+        const dex = prevDex || { caughtCount: 0, maxLengthCm: 0, bestGrade: '普通' };
+        dex.caughtCount += 1;
+        if (len > dex.maxLengthCm) dex.maxLengthCm = len;
+        if (grade === '王冠' || (grade === '大物' && dex.bestGrade === '普通')) {
+          dex.bestGrade = grade;
+        }
+        state.fishDex[spId] = dex;
+      }
+
+      recordCatchToLogs({ speciesId: spId, lengthCm: len, grade }, isNewSpecies);
+      state.stats.released = (state.stats.released || 0) + 1;
+      state.echoPoints = Math.max(0, state.echoPoints + echo);
+      if (state.dailyLog && state.dailyLog.day === state.day) {
+        state.dailyLog.releasedCount += 1;
+        state.dailyLog.echoEarned += echo;
+      }
+
+      eventBus.emit('fish:released', { speciesId: spId, lengthCm: len, grade, echo, isNewSpecies });
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+    },
+
     moveFishToAquarium(fishUid) {
       const idx = state.inventory.findIndex((item) => item.uid === fishUid && item.kind === 'fish');
       if (idx === -1) return false;
-      if (state.aquariumFish.length >= 10) return false;
+      const cap = state.home?.aquariumCapacity || 10;
+      if (state.aquariumFish.length >= cap) return false;
       const [fish] = state.inventory.splice(idx, 1);
       state.aquariumFish.push(fish);
       eventBus.emit('inventory:updated', state.inventory);
@@ -292,12 +541,18 @@ export function createGameState(eventBus) {
 
     addCoins(delta) {
       state.coins = Math.max(0, state.coins + delta);
+      if (delta > 0 && state.dailyLog && state.dailyLog.day === state.day) {
+        state.dailyLog.coinsEarned += delta;
+      }
       eventBus.emit('state:changed', state);
       scheduleSave();
     },
 
     addEcho(delta) {
       state.echoPoints = Math.max(0, state.echoPoints + delta);
+      if (delta > 0 && state.dailyLog && state.dailyLog.day === state.day) {
+        state.dailyLog.echoEarned += delta;
+      }
       eventBus.emit('state:changed', state);
       scheduleSave();
     },
@@ -308,6 +563,10 @@ export function createGameState(eventBus) {
       const [fish] = state.inventory.splice(idx, 1);
       const earned = Math.max(1, Math.round(salePrice ?? fish.price ?? 20));
       state.coins += earned;
+      if (state.dailyLog && state.dailyLog.day === state.day) {
+        state.dailyLog.coinsEarned += earned;
+      }
+      eventBus.emit('fish:sold', { count: 1, totalEarned: earned, fishes: [fish] });
       eventBus.emit('inventory:updated', state.inventory);
       eventBus.emit('state:changed', state);
       scheduleSave();
@@ -323,6 +582,10 @@ export function createGameState(eventBus) {
       }
       state.inventory = state.inventory.filter((item) => item.kind !== 'fish');
       state.coins += totalEarned;
+      if (state.dailyLog && state.dailyLog.day === state.day) {
+        state.dailyLog.coinsEarned += totalEarned;
+      }
+      eventBus.emit('fish:sold', { count: fishes.length, totalEarned, fishes });
       eventBus.emit('inventory:updated', state.inventory);
       eventBus.emit('state:changed', state);
       scheduleSave();
@@ -344,6 +607,7 @@ export function createGameState(eventBus) {
       state.coins -= rodSpec.price;
       state.equipment.ownedRods.push(rodSpec.id);
       state.equipment.rodId = rodSpec.id;
+      eventBus.emit('shop:bought', { kind: 'rod', id: rodSpec.id, price: rodSpec.price });
       eventBus.emit('equipment:changed', state.equipment);
       eventBus.emit('state:changed', state);
       scheduleSave();
@@ -359,6 +623,7 @@ export function createGameState(eventBus) {
       state.coins -= packPrice;
       state.equipment.baitCounts[baitSpec.id] = (state.equipment.baitCounts[baitSpec.id] || 0) + packSize;
       state.equipment.baitId = baitSpec.id;
+      eventBus.emit('shop:bought', { kind: 'bait', id: baitSpec.id, price: packPrice });
       eventBus.emit('equipment:changed', state.equipment);
       eventBus.emit('state:changed', state);
       scheduleSave();
@@ -370,6 +635,15 @@ export function createGameState(eventBus) {
       const cur = state.equipment.baitCounts[id] || 0;
       if (cur > 0) {
         state.equipment.baitCounts[id] = cur - 1;
+        // If specialty bait just ran out, gracefully fall back to dough if player has dough!
+        if (cur - 1 === 0 && id !== 'bait_dough' && (state.equipment.baitCounts.bait_dough || 0) > 0) {
+          state.equipment.baitId = 'bait_dough';
+          eventBus.emit('ui:toast', {
+            text: '当前特制鱼饵已用完，已自动切回「面团香饵」，去老周工坊可以补充哦！',
+            portrait: 'npc_artisan',
+            mood: 'neutral',
+          });
+        }
         eventBus.emit('state:changed', state);
         scheduleSave();
       }
@@ -387,6 +661,16 @@ export function createGameState(eventBus) {
       if (state.settings[key] === value) return;
       state.settings[key] = value;
       eventBus.emit('settings:changed', state.settings);
+      scheduleSave();
+    },
+
+    setAudioSetting(patch) {
+      if (!state.settings.audio) {
+        state.settings.audio = { muted: false, master: 0.85, ambient: 0.72, sfx: 0.85, voice: 0.80 };
+      }
+      Object.assign(state.settings.audio, patch);
+      state.settings.voiceMuted = Boolean(state.settings.audio.muted || state.settings.audio.voice <= 0.01);
+      eventBus.emit('audio:settingsChanged', state.settings.audio);
       scheduleSave();
     },
   };

@@ -4,6 +4,22 @@
 
 ---
 
+## [v0.9.5] - 2026-11-29（日循环底座 + 静谧星夜星空 + 早安明信片/睡前结算卡 + 零依赖 WebAudio 音效引擎 + 细节修复）
+- **日循环与确定性世界底座（`src/core/worldRng.js`、`src/core/clock.js`、`src/core/gameState.js`）**：
+  - **存档无缝升级 Schema v2 → v3**：新增 `worldSeed`、`clock`、`npcs`（好感与剧情位）、`requests`、`lagoon`（泻湖修复）、`dexRewardsClaimed`、`stacks`、`home`、`tutorial`、`settings.audio`、`stats` 与 `dailyLog`，老存档（v1/v2）100% 无损继承并自动同步统计数据；
+  - **20 分钟/游戏日时钟与确定性预报**：按 `worldSeed + day` 确定性推算每日白昼天气（晴/微阴）、渔市 1.5 倍高价鱼、活跃鱼讯与 NPC 清晨问候；左上角状态栏升级为可点击的实时时间胶囊（如 `第 2 天 · 🌙 21:30`），随时重看当日早安明信片；
+  - **新增「静谧星夜（`night`）」氛围（`src/atmosphere.js`、`src/grass.js`）**：天球着色器新增手绘闪烁星空与清冷银月光晕，全村小屋暖窗、码头路灯、船头灯笼与灯塔光柱在夜色下明亮柔和，并保留「画风与天气」5 时段手动切换与时钟自动流转开关；
+  - **水彩「早安明信片」与「睡前结算卡」（`src/ui/dayCycleModals.js`、`src/core/sleepSequence.js`）**：修复此前“上床睡觉必须连睡多次才跨天”的问题——现在靠近木床按 `E` 先弹出今日小结（钓获/放生/贝币/回响/最大鱼 + 明日预报），确认后美美睡到次日 `07:00` 并递上全新一天的早安明信片。
+- **零依赖 WebAudio 程序合成音效引擎（`src/audio/audioEngine.js`、`ambientBed.js`、`sfxMap.js`、`src/core/voiceBlip.js`）**：
+  - 单一共享 `AudioContext` + 三总线（`Ambient` / `SFX` / `Voice`）+ 24 并发声道上限保护 + 预烘焙循环粉/白噪声缓冲（零运行时缓冲分配）；
+  - **动态环境声景**：慢呼吸海浪拍岸、随天气联动的草地微风、清晨/晴日五声音阶鸟鸣、日落/星夜夏虫轻鸣；步入小屋自动 460Hz 低通柔化，对话与弹窗期间自动闪避压低环境音；
+  - **全事件驱动互动音效**：覆盖划桨水波、草地/木板脚步、甩竿破风、浮标落水、试探轻点、咬钩双音叮咚、拉线咔哒、起鱼吉卜力五声祝捷和弦、温柔放生竖琴、买卖金币、推门木响与晨曦和弦，并将原 `voiceBlip.js` 并入统一 Voice 总线；顶栏升级一键 `声音: 开/关`，右侧面板新增 3 路独立音量滑块。
+- **细节问题修复**：
+  - 温柔放生新鱼种现在也会正常记入图鉴 `fishDex` 与每日统计（不再因放生漏记图鉴）；
+  - 补齐 `fishingSystem.js` 标准化总线事件（`fish:cast` / `fish:splash` / `fish:nibble` / `fish:hooked` / `fish:lineSnap` / `fish:caught` / `fish:released` / `fish:sold` / `door:toggled`）；
+  - 统一阿莲渔市 1.5× 高价鱼与早安明信片同源推算，消除行情不一致；特制鱼饵耗尽时自动优雅切回面团香饵并轻提示；鱼护达 60 条时触发满护提醒；弹窗期间严格屏蔽底层键盘透传。
+- **验收与同步**：`npm run build` 1.90s 零警告通过（主包 gzip 89.27 kB）；浏览器实机验证早安明信片、v3 存档无缝继承、实时时钟跳动、声音开关与 3 路音量面板、静谧星夜全景与星夜码头甩竿全流程 0 控制台/WebGL/Audio 报错。
+
 ## [v0.9.4] - 2026-11-28（海岸礁石 & 苔藓小岛 4 套精模水粉烘焙与实机落地）
 - **零地形改动替换全部旧多面体岸石、灯塔崖岩与湖心小岛**：对照 Codex Image 2.5 设定板（`art_pipeline/concepts/storyboards/lagoon_rocks_islets_studies.png`），经 Blender 5.3 三轮精雕与四视角棚拍验收后全量接入游戏：
   - **Blender 5.3 重塑与水粉+AO 烘焙管线（`art_pipeline/blender_ag/build_coastal_rocks_islets_v1.py`）**：

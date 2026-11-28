@@ -5,6 +5,7 @@ import {
   getFishIconUrl,
 } from '../core/assetRegistry.js';
 import { WEATHER_CYCLE, WEATHER_NAMES } from '../core/sleepSequence.js';
+import { getDailyForecast } from '../core/worldRng.js';
 
 /**
  * Village UI Modals & Drawers Controller:
@@ -15,6 +16,7 @@ import { WEATHER_CYCLE, WEATHER_NAMES } from '../core/sleepSequence.js';
  */
 export function createShopAndModals({
   gameState,
+  gameClock,
   ecosystem,
   specMap,
   playerAvatar,
@@ -43,11 +45,11 @@ export function createShopAndModals({
   const shopState = { open: false, mode: 'market' };
 
   function getDailyHotSpeciesIds() {
-    const day = gameState.data.day || 1;
-    const list = ecosystem.speciesCatalog;
-    const i1 = (day * 7 + 2) % list.length;
-    const i2 = (day * 13 + 9) % list.length;
-    return new Set([list[i1].id, list[i2 === i1 ? (i2 + 1) % list.length : i2].id]);
+    if (gameClock) {
+      return gameClock.getTodayForecast().hotSpeciesIds;
+    }
+    return getDailyForecast(gameState.data.worldSeed, gameState.data.day || 1, ecosystem.speciesCatalog)
+      .hotSpeciesIds;
   }
 
   function getFishSellPrice(fishRec) {
@@ -125,7 +127,6 @@ export function createShopAndModals({
           btn.addEventListener('click', () => {
             const res = gameState.sellFishFromInventory(f.uid, salePrice);
             if (res) {
-              voiceBlip.playCoinChime();
               showToast({
                 text: `阿莲收下了「${sp?.nameZh}」，入账 +${res.earned} 贝币！`,
                 portrait: 'npc_market',
@@ -147,7 +148,6 @@ export function createShopAndModals({
         btnAll.addEventListener('click', () => {
           const res = gameState.sellAllFishFromInventory(getFishSellPrice);
           if (res.count > 0) {
-            voiceBlip.playCoinChime();
             showToast({
               text: `阿莲：「好丰收！共收下 ${res.count} 条新鲜渔获，给你 ${res.totalEarned} 贝币！」`,
               portrait: 'npc_market',
@@ -190,7 +190,6 @@ export function createShopAndModals({
             return;
           }
           playerAvatar.setRodStyle(rod.id);
-          voiceBlip.playCoinChime();
           showToast({
             text: res.equippedOnly
               ? `已换上「${rod.nameZh}」！`
@@ -230,7 +229,6 @@ export function createShopAndModals({
             showToast({ text: res.reason, portrait: 'npc_artisan', mood: 'thinking' });
             return;
           }
-          voiceBlip.playCoinChime();
           showToast({
             text: `购买了 5 份「${bait.nameZh}」，已顺手装上鱼钩！`,
             portrait: 'npc_artisan',
@@ -374,6 +372,7 @@ export function createShopAndModals({
                 atmosphere.applyPreset(nextWeather);
                 syncWeatherUI(nextWeather);
                 gameState.setWeather(nextWeather, false);
+                gameClock?.notifyManualWeatherPick(nextWeather);
                 showToast({
                   text: `海伯提灯望向海平线，天色渐渐转为了「${WEATHER_NAMES[nextWeather]}」`,
                   portrait: 'npc_lighthouse',

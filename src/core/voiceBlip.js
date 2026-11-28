@@ -1,29 +1,32 @@
 /**
  * Cozy WebAudio Synthesized "Hmm / Mumble" Voice Blips (Animal Crossing / Stardew style).
- * Zero external audio assets required; each NPC has a distinct warm vocal timbre + mute switch.
+ * Unified cleanly onto `audioEngine`'s shared AudioContext & Voice bus (zero duplicate contexts!).
  */
 const VOICE_PROFILES = {
-  npc_market: { baseHz: 410, spanHz: 110, type: 'triangle', dur: 0.058, gain: 0.055 }, // 阿莲：爽朗温暖
-  npc_artisan: { baseHz: 178, spanHz: 44, type: 'sine', dur: 0.068, gain: 0.068 },     // 老周：沉稳低沉
-  npc_lighthouse: { baseHz: 222, spanHz: 58, type: 'triangle', dur: 0.064, gain: 0.058 }, // 海伯：慈祥略沙哑
-  player: { baseHz: 330, spanHz: 75, type: 'sine', dur: 0.05, gain: 0.048 },
-  dog: { baseHz: 520, spanHz: 140, type: 'triangle', dur: 0.075, gain: 0.052 },
+  npc_market: { baseHz: 410, spanHz: 110, type: 'triangle', dur: 0.058, gain: 0.068 }, // 阿莲：爽朗温暖
+  npc_artisan: { baseHz: 178, spanHz: 44, type: 'sine', dur: 0.068, gain: 0.082 }, // 老周：沉稳低沉
+  npc_lighthouse: { baseHz: 222, spanHz: 58, type: 'triangle', dur: 0.064, gain: 0.072 }, // 海伯：慈祥略沙哑
+  player: { baseHz: 330, spanHz: 75, type: 'sine', dur: 0.05, gain: 0.060 },
+  dog: { baseHz: 520, spanHz: 140, type: 'triangle', dur: 0.075, gain: 0.064 },
 };
 
-export function createVoiceBlip() {
-  let ctx = null;
+export function createVoiceBlip(audioEngine = null) {
+  let fallbackCtx = null;
   let muted = false;
 
-  function ensureContext() {
+  function getOutput(busName = 'voice') {
     if (muted) return null;
+    if (audioEngine) {
+      const ctx = audioEngine.ensureContext();
+      const bus = audioEngine.getBus(busName);
+      if (ctx && bus) return { audio: ctx, dest: bus };
+    }
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
-      if (!ctx) ctx = new AudioCtx();
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
-      }
-      return ctx;
+      if (!fallbackCtx) fallbackCtx = new AudioCtx();
+      if (fallbackCtx.state === 'suspended') fallbackCtx.resume().catch(() => {});
+      return { audio: fallbackCtx, dest: fallbackCtx.destination };
     } catch {
       return null;
     }
@@ -40,8 +43,10 @@ export function createVoiceBlip() {
     },
 
     playBlip(speakerId = 'npc_market', charCode = 0) {
-      const audio = ensureContext();
-      if (!audio) return;
+      const out = getOutput('voice');
+      if (!out) return;
+      if (audioEngine && !audioEngine.tryAcquireVoice(0.08)) return;
+      const { audio, dest } = out;
       const p = VOICE_PROFILES[speakerId] || VOICE_PROFILES.npc_market;
       const now = audio.currentTime;
 
@@ -49,7 +54,6 @@ export function createVoiceBlip() {
       const filter = audio.createBiquadFilter();
       const env = audio.createGain();
 
-      // Gentle melodic pitch inflection derived from character code so speech feels alive
       const jitter = ((charCode * 37) % 100) / 100;
       const startFreq = p.baseHz + jitter * p.spanHz;
       const endFreq = speakerId === 'dog' ? startFreq * 0.72 : startFreq * (0.94 + jitter * 0.14);
@@ -67,15 +71,17 @@ export function createVoiceBlip() {
 
       osc.connect(filter);
       filter.connect(env);
-      env.connect(audio.destination);
+      env.connect(dest);
 
       osc.start(now);
       osc.stop(now + p.dur + 0.015);
     },
 
     playCoinChime() {
-      const audio = ensureContext();
-      if (!audio) return;
+      const out = getOutput('sfx');
+      if (!out) return;
+      if (audioEngine && !audioEngine.tryAcquireVoice(0.28)) return;
+      const { audio, dest } = out;
       const now = audio.currentTime;
       for (const [idx, freq] of [
         [0, 660],
@@ -87,10 +93,10 @@ export function createVoiceBlip() {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, t0);
         env.gain.setValueAtTime(0.0001, t0);
-        env.gain.linearRampToValueAtTime(0.06, t0 + 0.01);
+        env.gain.linearRampToValueAtTime(0.075, t0 + 0.01);
         env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
         osc.connect(env);
-        env.connect(audio.destination);
+        env.connect(dest);
         osc.start(t0);
         osc.stop(t0 + 0.2);
       }

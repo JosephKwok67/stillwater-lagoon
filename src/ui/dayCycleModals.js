@@ -1,0 +1,148 @@
+import { PORTRAITS, getFishIconUrl } from '../core/assetRegistry.js';
+
+/**
+ * Cozy Watercolor Storybook Day-Cycle Cards:
+ *  1. Morning Postcard (早安明信片) — today's deterministic weather, hot high-price fish,
+ *     active lagoon fish-run rumor, and a daily village neighbor greeting!
+ *  2. Bedtime Summary Card (睡前结算卡) — today's haul, biggest fish, earned coins/echo,
+ *     plus tomorrow's forecast hook ("再玩一天就睡")!
+ */
+export function createDayCycleModals({ gameState, gameClock, specMap, eventBus, onConfirmSleep }) {
+  const postcardEl = document.getElementById('morning-postcard-modal');
+  const postcardDayEl = document.getElementById('postcard-day-stamp');
+  const postcardWeatherEl = document.getElementById('postcard-weather-badge');
+  const postcardHotEl = document.getElementById('postcard-hot-fish');
+  const postcardRumorEl = document.getElementById('postcard-run-rumor');
+  const postcardPortraitEl = document.getElementById('postcard-npc-portrait');
+  const postcardSpeakerEl = document.getElementById('postcard-npc-name');
+  const postcardQuoteEl = document.getElementById('postcard-npc-quote');
+  const btnClosePostcard = document.getElementById('btn-close-postcard');
+
+  const bedtimeEl = document.getElementById('bedtime-summary-modal');
+  const bedtimeTitleEl = document.getElementById('bedtime-title');
+  const bedtimeStatsEl = document.getElementById('bedtime-stats-grid');
+  const bedtimeBestWrapEl = document.getElementById('bedtime-best-wrap');
+  const bedtimeBestImgEl = document.getElementById('bedtime-best-img');
+  const bedtimeBestTextEl = document.getElementById('bedtime-best-text');
+  const bedtimeTomorrowEl = document.getElementById('bedtime-tomorrow-preview');
+  const btnBedSleep = document.getElementById('btn-bedtime-sleep');
+  const btnBedStay = document.getElementById('btn-bedtime-stay');
+
+  let openKind = null; // null | 'postcard' | 'bedtime'
+
+  function openMorningPostcard(forecast = null) {
+    if (!postcardEl) return;
+    const f = forecast || gameClock.getTodayForecast();
+    openKind = 'postcard';
+
+    if (postcardDayEl) postcardDayEl.textContent = `静水泻湖 · 第 ${f.day} 天`;
+    if (postcardWeatherEl) {
+      const icon = f.dayWeather === 'overcast' ? '☁️' : '☀️';
+      postcardWeatherEl.textContent = `${icon} 今日预报：${f.dayWeatherLabel}`;
+    }
+    if (postcardHotEl) {
+      postcardHotEl.textContent = f.hotNames.length ? f.hotNames.join(' · ') : '静水锦鲤';
+    }
+    if (postcardRumorEl) {
+      postcardRumorEl.textContent = `「${f.featured.nameZh}」今日在${f.zoneHint}格外活跃（推荐：${f.baitHint}）`;
+    }
+    if (postcardPortraitEl) {
+      const pSet = PORTRAITS[f.quote.speakerId] || PORTRAITS.npc_market;
+      postcardPortraitEl.src = pSet[f.quote.mood] || pSet.happy || pSet.neutral;
+    }
+    if (postcardSpeakerEl) postcardSpeakerEl.textContent = `来自 ${f.quote.speakerName} 的清晨问候`;
+    if (postcardQuoteEl) postcardQuoteEl.textContent = `“${f.quote.text}”`;
+
+    bedtimeEl?.classList.add('hidden');
+    postcardEl.classList.remove('hidden');
+    gameState.markPostcardShown(f.day);
+    eventBus.emit('ui:cardOpen', { kind: 'postcard', day: f.day });
+  }
+
+  function openBedtimeSummary() {
+    if (!bedtimeEl) {
+      if (onConfirmSleep) onConfirmSleep();
+      return;
+    }
+    openKind = 'bedtime';
+    const sum = gameState.getDailySummarySnapshot();
+    const tomorrow = gameClock.getTomorrowForecast();
+
+    if (bedtimeTitleEl) bedtimeTitleEl.textContent = `第 ${sum.day} 天 · 渔村夜话小结`;
+    if (bedtimeStatsEl) {
+      bedtimeStatsEl.innerHTML = `
+        <div class="summary-stat"><span>今日钓获</span><b>${sum.caughtCount} 条</b></div>
+        <div class="summary-stat"><span>温柔放生</span><b>${sum.releasedCount} 条</b></div>
+        <div class="summary-stat"><span>今日贝币</span><b>+${sum.coinsEarned}</b></div>
+        <div class="summary-stat"><span>放生回响</span><b>+${sum.echoEarned}</b></div>
+        <div class="summary-stat"><span>图鉴进度</span><b>${sum.dexCount} / 25</b></div>
+        <div class="summary-stat"><span>新增鱼种</span><b>${sum.newSpecies.length} 种</b></div>
+      `;
+    }
+
+    if (bedtimeBestWrapEl && bedtimeBestTextEl) {
+      if (sum.biggest && sum.biggest.speciesId) {
+        const sp = specMap.get(sum.biggest.speciesId);
+        const iconUrl = sp ? getFishIconUrl(sp.id, sp) : null;
+        if (bedtimeBestImgEl && iconUrl) {
+          bedtimeBestImgEl.src = iconUrl;
+          bedtimeBestImgEl.classList.remove('hidden');
+        }
+        bedtimeBestTextEl.textContent = `今日最大渔获：${sp?.nameZh || sum.biggest.speciesId}（${sum.biggest.lengthCm} cm · ${sum.biggest.grade}）`;
+        bedtimeBestWrapEl.classList.remove('hidden');
+      } else {
+        bedtimeBestWrapEl.classList.add('hidden');
+      }
+    }
+
+    if (bedtimeTomorrowEl) {
+      bedtimeTomorrowEl.textContent = `💌 第 ${tomorrow.day} 天预告：${tomorrow.tomorrowLine}`;
+    }
+
+    postcardEl?.classList.add('hidden');
+    bedtimeEl.classList.remove('hidden');
+    eventBus.emit('ui:cardOpen', { kind: 'bedtime', day: sum.day });
+  }
+
+  function close() {
+    if (!openKind) return;
+    openKind = null;
+    postcardEl?.classList.add('hidden');
+    bedtimeEl?.classList.add('hidden');
+  }
+
+  btnClosePostcard?.addEventListener('click', close);
+  btnBedStay?.addEventListener('click', close);
+  btnBedSleep?.addEventListener('click', () => {
+    close();
+    if (onConfirmSleep) onConfirmSleep();
+  });
+
+  // Allow clicking backdrop to dismiss casually
+  postcardEl?.addEventListener('click', (e) => {
+    if (e.target === postcardEl) close();
+  });
+  bedtimeEl?.addEventListener('click', (e) => {
+    if (e.target === bedtimeEl) close();
+  });
+
+  return {
+    isOpen: () => openKind !== null,
+    getOpenKind: () => openKind,
+    openMorningPostcard,
+    openBedtimeSummary,
+    close,
+    confirmActive() {
+      if (openKind === 'postcard') {
+        close();
+        return true;
+      }
+      if (openKind === 'bedtime') {
+        close();
+        if (onConfirmSleep) onConfirmSleep();
+        return true;
+      }
+      return false;
+    },
+  };
+}

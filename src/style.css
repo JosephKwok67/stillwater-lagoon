@@ -1411,3 +1411,232 @@ body,
   font-size: 13px;
   color: #6e635a;
 }
+
+/* ---- Day Cycle Clock Pill, Morning Postcard & Bedtime Summary Card (v0.9.5) ---- */
+.day-pill-btn {
+  appearance: none;
+  border: 1px solid rgba(246, 224, 172, 0.35);
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.day-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 232, 174, 0.72);
+  background: rgba(255, 224, 152, 0.28);
+}
+
+.weather-grid-5 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.weather-grid-5 .weather-btn:last-child {
+  grid-column: 1 / -1;
+}
+
+.storybook-card {
+  width: min(468px, 92vw);
+  background: linear-gradient(165deg, #fbf4e4 0%, #f3e6cc 100%);
+  color: #3a2d21;
+  border-radius: 22px;
+  border: 2px solid rgba(188, 148, 92, 0.55);
+  box-shadow: 0 22px 60px rgba(10, 26, 36, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: cardPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.postcard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px dashed rgba(154, 118, 72, 0.35);
+}
+
+.postcard-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: #c84b34;
+  color: #fffaf0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(152, 48, 30, 0.28);
+}
+
+.postcard-weather {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f5b63;
+  background: rgba(47, 138, 128, 0.14);
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.postcard-section {
+  background: rgba(255, 252, 244, 0.72);
+  border: 1px solid rgba(184, 150, 98, 0.28);
+  border-radius: 13px;
+  padding: 10px 13px;
+}
+
+.postcard-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b6a44;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.postcard-highlight {
+  font-size: 16px;
+  font-weight: 700;
+  color: #b4432a;
+}
+
+.postcard-rumor {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #364a4c;
+}
+
+.postcard-quote-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 249, 236, 0.88);
+  border: 1px solid rgba(184, 150, 98, 0.32);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.postcard-portrait {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid rgba(184, 144, 88, 0.45);
+  background: #e9dcc2;
+  flex-shrink: 0;
+}
+
+.postcard-quote-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.postcard-speaker {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7d5b34;
+  margin-bottom: 3px;
+}
+
+.postcard-quote {
+  font-size: 13px;
+  line-height: 1.48;
+  color: #3c2f22;
+}
+
+.postcard-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.postcard-actions .catch-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.bedtime-card {
+  background: linear-gradient(165deg, #1b2f47 0%, #142438 100%);
+  color: #eef5fa;
+  border-color: rgba(154, 198, 232, 0.35);
+  box-shadow: 0 24px 66px rgba(4, 10, 18, 0.72);
+}
+
+.bedtime-title {
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: #ffe8b0;
+  letter-spacing: 0.04em;
+}
+
+.bedtime-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.summary-stat {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(186, 224, 245, 0.16);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.summary-stat span {
+  font-size: 11px;
+  color: rgba(206, 230, 246, 0.76);
+}
+
+.summary-stat b {
+  font-size: 16px;
+  color: #fff6dc;
+}
+
+.bedtime-best-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 232, 166, 0.12);
+  border: 1px solid rgba(255, 224, 148, 0.28);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.bedtime-best-img {
+  width: 42px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.bedtime-best-text {
+  font-size: 12.5px;
+  color: #ffefc8;
+  font-weight: 600;
+}
+
+.bedtime-tomorrow {
+  background: rgba(111, 211, 196, 0.14);
+  border: 1px solid rgba(132, 228, 214, 0.28);
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: #daf8f2;
+}

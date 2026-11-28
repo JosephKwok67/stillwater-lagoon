@@ -16,7 +16,9 @@
           <img class="player-avatar-img" src="./assets/portraits/player/neutral.png" alt="草帽垂钓者" />
           <div class="player-badge-meta">
             <div class="player-badge-row">
-              <span id="hud-day-badge" class="day-pill">第 1 天</span>
+              <button id="hud-day-badge" class="day-pill day-pill-btn" type="button" title="点击查看今日早安明信片与渔讯预报">
+                第 1 天 · 🌅 07:30
+              </button>
               <span id="hud-mode-badge" class="mode-pill">划船出海</span>
             </div>
             <div class="resource-row">
@@ -39,11 +41,62 @@
 
       <!-- Compact top-right navigation & look-dev bar -->
       <div class="hud-top-right">
-        <button id="btn-toggle-voice" class="pill-btn" title="开关 NPC 轻柔拟声哼鸣">拟声: 开</button>
+        <button id="btn-toggle-voice" class="pill-btn" title="一键开关全部环境音、音效与 NPC 拟声">声音: 开</button>
         <button id="btn-toggle-fish" class="pill-btn" title="查看水下全部 25 种生物并点击跟踪观察">鱼种图鉴</button>
         <button id="btn-focus-town" class="pill-btn" title="切换至岸边小镇与自家小屋视角">看岸边小镇</button>
         <button id="btn-reset-cam" class="pill-btn" title="恢复标准跟随视角">重置视角</button>
-        <button id="btn-toggle-panel" class="pill-btn" title="展开画风与天气参数">画风与天气</button>
+        <button id="btn-toggle-panel" class="pill-btn" title="展开画风、天气、时钟与音量设置">画风与天气</button>
+      </div>
+
+      <!-- Watercolor Morning Postcard Modal (早安明信片) -->
+      <div id="morning-postcard-modal" class="catch-modal-backdrop hidden">
+        <div class="storybook-card postcard-card">
+          <div class="postcard-top">
+            <span id="postcard-day-stamp" class="postcard-stamp">静水泻湖 · 第 1 天</span>
+            <span id="postcard-weather-badge" class="postcard-weather">☀️ 今日预报：晴朗午后</span>
+          </div>
+          <div class="postcard-section">
+            <div class="postcard-kicker">今日渔市高价鱼（1.5 倍收购）</div>
+            <div id="postcard-hot-fish" class="postcard-highlight">静水锦鲤 · 真鲷</div>
+          </div>
+          <div class="postcard-section">
+            <div class="postcard-kicker">静水潮汐鱼讯</div>
+            <div id="postcard-run-rumor" class="postcard-rumor">今天东侧礁石区水波清亮，适合下竿！</div>
+          </div>
+          <div class="postcard-quote-box">
+            <img id="postcard-npc-portrait" class="postcard-portrait" src="./assets/portraits/npc_market/happy.png" alt="" />
+            <div class="postcard-quote-body">
+              <div id="postcard-npc-name" class="postcard-speaker">来自阿莲的清晨问候</div>
+              <div id="postcard-npc-quote" class="postcard-quote">“早安呀小渔夫！”</div>
+            </div>
+          </div>
+          <div class="postcard-actions">
+            <button id="btn-close-postcard" class="catch-btn catch-btn-primary" type="button">
+              <span>出发去静水泻湖！ <em>Space / Enter</em></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cozy Bedtime Summary Card Modal (睡前结算卡) -->
+      <div id="bedtime-summary-modal" class="catch-modal-backdrop hidden">
+        <div class="storybook-card bedtime-card">
+          <div id="bedtime-title" class="bedtime-title">第 1 天 · 渔村夜话小结</div>
+          <div id="bedtime-stats-grid" class="bedtime-stats-grid"></div>
+          <div id="bedtime-best-wrap" class="bedtime-best-wrap hidden">
+            <img id="bedtime-best-img" class="bedtime-best-img hidden" src="" alt="" />
+            <span id="bedtime-best-text" class="bedtime-best-text"></span>
+          </div>
+          <div id="bedtime-tomorrow-preview" class="bedtime-tomorrow"></div>
+          <div class="catch-actions">
+            <button id="btn-bedtime-sleep" class="catch-btn catch-btn-primary" type="button">
+              <span>🌙 美美睡到明天早晨 <em>Enter</em></span>
+            </button>
+            <button id="btn-bedtime-stay" class="catch-btn catch-btn-secondary" type="button">
+              <span>再逛一会儿 <em>Esc</em></span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Dreamy cozy sleep transition overlay & floating Zzz indicator -->
@@ -227,12 +280,18 @@
         </div>
 
         <div class="section-label">天气与时段预设</div>
-        <div class="weather-grid">
+        <div class="weather-grid weather-grid-5">
           <button class="weather-btn active" data-weather="sunny">晴朗午后</button>
           <button class="weather-btn" data-weather="morning">清晨微光</button>
           <button class="weather-btn" data-weather="sunset">黄金日落</button>
+          <button class="weather-btn" data-weather="night">静谧星夜</button>
           <button class="weather-btn" data-weather="overcast">薄雾微阴</button>
         </div>
+
+        <label class="control-row">
+          <span>时钟昼夜流转</span>
+          <input id="ctrl-auto-clock" type="checkbox" checked />
+        </label>
 
         <label class="control-row">
           <span>太阳高度</span>
@@ -269,6 +328,22 @@
         <label class="control-row">
           <span>伴游小狗</span>
           <input id="ctrl-companion" type="checkbox" checked />
+        </label>
+
+        <div class="panel-divider"></div>
+
+        <div class="section-label">声音与环境氛围</div>
+        <label class="control-row">
+          <span>海浪与微风</span>
+          <input id="ctrl-vol-ambient" type="range" min="0" max="1" step="0.05" value="0.72" />
+        </label>
+        <label class="control-row">
+          <span>互动与钓鱼音效</span>
+          <input id="ctrl-vol-sfx" type="range" min="0" max="1" step="0.05" value="0.85" />
+        </label>
+        <label class="control-row">
+          <span>NPC 角色拟声</span>
+          <input id="ctrl-vol-voice" type="range" min="0" max="1" step="0.05" value="0.80" />
         </label>
 
         <div class="panel-divider"></div>

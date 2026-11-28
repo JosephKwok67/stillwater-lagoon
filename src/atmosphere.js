@@ -94,6 +94,29 @@ export const WEATHER_PRESETS = {
     exposure: 1.02,
     nightGlow: 0.6,
   },
+  night: {
+    label: '静谧星夜',
+    elevation: 36,
+    azimuth: -28,
+    sunColor: '#a8cdf8',
+    sunIntensity: 0.96,
+    hemiSky: '#43699e',
+    hemiGround: '#0d2b40',
+    hemiIntensity: 0.78,
+    fillColor: '#5c8bc2',
+    fillIntensity: 0.30,
+    skyZenith: '#0c1d3b',
+    skyHorizon: '#234469',
+    sunGlow: '#d7ebff',
+    fogColor: '#1b3a57',
+    fogNear: 46,
+    fogFar: 132,
+    cloudShadow: 0.08,
+    sparkleBoost: 1.24,
+    exposure: 1.02,
+    nightGlow: 1.42,
+    isNight: true,
+  },
 };
 
 const SKY_VERTEX_SHADER = /* glsl */ `
@@ -113,6 +136,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSunGlowColor;
   uniform float uTime;
   uniform float uCloudStrength;
+  uniform float uNightAmount;
   varying vec3 vWorldDir;
 
   float hash21(vec2 p) {
@@ -150,22 +174,41 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     // Painterly sky vertical gradient
     vec3 col = mix(uSkyHorizon, uSkyZenith, pow(up, 0.62));
 
-    // Warm sun corona, atmospheric scatter & crisp glowing sun disc
+    // Warm sun corona (or luminous silver moon halo at night) & crisp glowing orb
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-    float scatter = pow(sunDot, 5.0) * 0.36;
-    float halo = pow(sunDot, 42.0) * 0.62;
+    float scatter = pow(sunDot, 5.0) * mix(0.36, 0.22, uNightAmount);
+    float halo = pow(sunDot, 42.0) * mix(0.62, 0.48, uNightAmount);
     float disc = smoothstep(0.9965, 0.9985, sunDot);
 
     col += uSunGlowColor * (scatter + halo);
-    col = mix(col, vec3(1.0, 0.99, 0.94) * 1.45, disc);
+    vec3 orbCol = mix(vec3(1.0, 0.99, 0.94) * 1.45, vec3(0.92, 0.96, 1.0) * 1.38, uNightAmount);
+    col = mix(col, orbCol, disc);
+
+    // Delicate Ghibli twinkling starfield across upper night sky
+    if (uNightAmount > 0.02 && dir.y > 0.08) {
+      vec2 starUV = dir.xz / (dir.y + 0.35) * 46.0;
+      vec2 cell = floor(starUV);
+      vec2 f = fract(starUV) - 0.5;
+      float rnd = hash21(cell);
+      if (rnd > 0.935) {
+        vec2 off = vec2(hash21(cell + 19.3) - 0.5, hash21(cell + 73.1) - 0.5) * 0.52;
+        float d = length(f - off);
+        float twinkle = 0.65 + 0.35 * sin(uTime * (1.8 + fract(rnd * 31.0) * 2.5) + rnd * 90.0);
+        float star = smoothstep(0.16, 0.02, d) * smoothstep(0.08, 0.32, dir.y) * twinkle;
+        vec3 starTint = mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.95, 0.82), fract(rnd * 17.0));
+        col += starTint * star * uNightAmount * 0.92;
+      }
+    }
 
     // Soft Ghibli-like painterly clouds floating across upper sky
     if (dir.y > 0.03) {
       vec2 cloudUV = dir.xz / (dir.y + 0.22) * 1.15 + vec2(uTime * 0.012, -uTime * 0.008);
       float c = fbm(cloudUV * 1.65);
       float cloudMask = smoothstep(0.48, 0.74, c) * smoothstep(0.03, 0.22, dir.y);
-      vec3 cloudCol = mix(vec3(0.96, 0.97, 0.98), uSunGlowColor, 0.35 + scatter * 0.6);
-      col = mix(col, cloudCol, cloudMask * clamp(0.48 + uCloudStrength * 1.1, 0.0, 0.85));
+      vec3 dayCloud = mix(vec3(0.96, 0.97, 0.98), uSunGlowColor, 0.35 + scatter * 0.6);
+      vec3 nightCloud = mix(vec3(0.18, 0.28, 0.44), uSunGlowColor * 0.45, 0.25 + scatter * 0.5);
+      vec3 cloudCol = mix(dayCloud, nightCloud, uNightAmount);
+      col = mix(col, cloudCol, cloudMask * clamp(0.48 + uCloudStrength * 1.1, 0.0, 0.85) * mix(1.0, 0.55, uNightAmount));
     }
 
     gl_FragColor = vec4(col, 1.0);
@@ -247,6 +290,7 @@ export function createAtmosphereSystem(scene, renderer) {
     uSunGlowColor: { value: new THREE.Color(WEATHER_PRESETS.sunny.sunGlow) },
     uTime: { value: 0 },
     uCloudStrength: { value: WEATHER_PRESETS.sunny.cloudShadow },
+    uNightAmount: { value: 0.0 },
   };
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(145, 32, 20),
@@ -281,17 +325,21 @@ export function createAtmosphereSystem(scene, renderer) {
 
     skyUniforms.uSunDir.value.copy(state.sunDir);
 
-    // Subtle automatic warmth shift when the user lowers the sun manually
+    // Subtle automatic warmth shift when the user lowers the sun manually (kept cool silver at night!)
     const lowSun = 1.0 - clamp((state.elevation - 10) / 30, 0, 1);
     const preset = WEATHER_PRESETS[state.presetKey];
     const baseSun = new THREE.Color(preset.sunColor);
-    const warmAmber = new THREE.Color('#ff964a');
-    state.sunColor.copy(baseSun).lerp(warmAmber, lowSun * 0.52);
+    if (preset.isNight) {
+      state.sunColor.copy(baseSun);
+    } else {
+      const warmAmber = new THREE.Color('#ff964a');
+      state.sunColor.copy(baseSun).lerp(warmAmber, lowSun * 0.52);
+    }
 
     sunLight.color.copy(state.sunColor);
     sharedUniforms.uSunColor.value.copy(state.sunColor);
 
-    // Auto-brighten cozy house windows & dock lanterns when sun dips low!
+    // Auto-brighten cozy house windows & dock lanterns when sun dips low or at night!
     state.nightGlow = Math.max(preset.nightGlow, lowSun * 0.95);
   }
 
@@ -316,6 +364,7 @@ export function createAtmosphereSystem(scene, renderer) {
     skyUniforms.uSkyHorizon.value.set(p.skyHorizon);
     skyUniforms.uSunGlowColor.value.set(p.sunGlow);
     skyUniforms.uCloudStrength.value = p.cloudShadow;
+    skyUniforms.uNightAmount.value = p.isNight ? 1.0 : 0.0;
     sharedUniforms.uCloudShadow.value = p.cloudShadow;
 
     fog.color.set(p.fogColor);

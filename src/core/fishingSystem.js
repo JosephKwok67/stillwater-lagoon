@@ -356,6 +356,8 @@ export function createFishingSystem({
       state.duration = 0.44;
       bobberGroup.visible = true;
       fishingLine.visible = true;
+      if (gameState.recordCast) gameState.recordCast();
+      eventBus.emit('fish:cast', { charge: effectiveCharge });
       eventBus.emit('fishing:stateChanged', { phase: 'casting' });
       return true;
     }
@@ -386,13 +388,22 @@ export function createFishingSystem({
         grade: info.grade,
         price: info.price,
       });
+      const fishCount = gameState.data.inventory.filter((i) => i.kind === 'fish').length;
+      const basketHint =
+        fishCount >= 60
+          ? '（随身鱼护快装满啦，记得带去阿莲渔市卖掉或放进家里鱼缸哦！）'
+          : '带回家可以放进大鱼缸饲养哦';
       eventBus.emit('ui:toast', {
-        text: `已将「${info.spec.nameZh}（${info.lengthCm}cm · ${info.grade}）」收入随身鱼护！带回家可以放进大鱼缸饲养哦`,
+        text: `已将「${info.spec.nameZh}（${info.lengthCm}cm · ${info.grade}）」收入随身鱼护！${basketHint}`,
         portrait: 'dog',
         mood: 'excited',
       });
     } else {
-      gameState.addEcho(info.echo);
+      if (gameState.recordReleasedFish) {
+        gameState.recordReleasedFish(info);
+      } else {
+        gameState.addEcho(info.echo);
+      }
       if (addRipple) {
         addRipple({
           x: state.castOrigin.x + state.castDirX * 1.8,
@@ -405,7 +416,7 @@ export function createFishingSystem({
         });
       }
       eventBus.emit('ui:toast', {
-        text: `温柔放生了「${info.spec.nameZh}」，收获 +${info.echo} 放生回响灵气！`,
+        text: `温柔放生了「${info.spec.nameZh}」，图鉴已记录并收获 +${info.echo} 放生回响灵气！`,
         portrait: 'player',
         mood: 'happy',
       });
@@ -507,6 +518,7 @@ export function createFishingSystem({
           const baitId = gameState.data.equipment.baitId;
           const attracted = ecosystem.attractFishToBobber(state.bobberPos.x, state.bobberPos.z, baitId);
           state.hooked = attracted;
+          eventBus.emit('fish:splash', { x: state.bobberPos.x, z: state.bobberPos.z });
           eventBus.emit('fishing:stateChanged', {
             phase: 'waiting',
             spec: attracted?.spec || null,
@@ -550,6 +562,7 @@ export function createFishingSystem({
                 // First playful nibble dip!
                 bobDip = -0.07;
                 state.nibbleTimer = 0.65 + Math.random() * 0.45;
+                eventBus.emit('fish:nibble', { spec: state.hooked.spec });
                 if (addRipple) {
                   addRipple({
                     x: state.bobberPos.x,
@@ -577,6 +590,7 @@ export function createFishingSystem({
                     intensity: 1.0,
                   });
                 }
+                eventBus.emit('fish:hooked', { spec: state.hooked.spec });
                 eventBus.emit('fishing:stateChanged', {
                   phase: 'bite',
                   spec: state.hooked.spec,
@@ -732,6 +746,7 @@ export function createFishingSystem({
 
         // Line Snap check
         if (state.tension >= 0.995) {
+          eventBus.emit('fish:lineSnap', { spec: state.hooked?.spec || null });
           eventBus.emit('ui:toast', {
             text: '哎呀！鱼线拉力过载崩断了，下次鱼猛烈挣扎时记得松手卸力哦～',
             portrait: 'player',

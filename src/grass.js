@@ -30,7 +30,7 @@ const TERRAIN_HALF = TERRAIN_SIZE / 2;
 const CHUNK_SIZE = 8;
 const GRID_STEP = 0.255; // Lush painterly carpet (~15 candidate tufts / m² before masks)
 
-const WIND_BY_PRESET = { sunny: 0.56, morning: 0.36, sunset: 0.44, overcast: 0.86 };
+const WIND_BY_PRESET = { sunny: 0.56, morning: 0.36, sunset: 0.44, overcast: 0.86, night: 0.30 };
 
 export const meadowUniforms = {
   uTime: { value: 0 },

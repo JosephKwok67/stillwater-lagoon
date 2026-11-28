@@ -1,16 +1,13 @@
 import * as THREE from 'three';
 import { clamp } from '../noise.js';
+import { WEATHER_LABELS } from './worldRng.js';
 
-export const WEATHER_CYCLE = ['morning', 'sunny', 'sunset', 'overcast'];
-export const WEATHER_NAMES = {
-  morning: '清晨微光',
-  sunny: '晴朗午后',
-  sunset: '黄金日落',
-  overcast: '薄雾微阴',
-};
+export const WEATHER_CYCLE = ['morning', 'sunny', 'sunset', 'night', 'overcast'];
+export const WEATHER_NAMES = WEATHER_LABELS;
 
 /**
- * Cozy Bed Sleeping Animation Sequence (Hop in -> Zzz breathing -> Twilight Fade -> Wake up!)
+ * Cozy Bed Sleeping Animation Sequence (Hop in -> Zzz breathing -> Starry Fade
+ * -> Advance to Next Morning 07:00 -> Hop out -> Morning Postcard!).
  */
 export function createSleepSequence({
   camera,
@@ -19,8 +16,9 @@ export function createSleepSequence({
   playerController,
   atmosphere,
   gameState,
+  gameClock,
   syncWeatherUI,
-  showToast,
+  onWakeMorning,
 }) {
   const sleepZzzEl = document.getElementById('sleep-zzz');
   const sleepOverlayEl = document.getElementById('sleep-overlay');
@@ -29,36 +27,34 @@ export function createSleepSequence({
   const sleepSeq = {
     active: false,
     elapsed: 0,
-    swappedWeather: false,
+    swappedDay: false,
     startPos: new THREE.Vector3(),
     bedPos: new THREE.Vector3(),
     wakePos: new THREE.Vector3(),
     bedYaw: 0,
-    nextWeather: 'morning',
-    newDay: false,
+    nextForecast: null,
   };
 
   const zzzProj = new THREE.Vector3();
 
   function start() {
     if (sleepSeq.active || !town.playerHome?.worldAnchors?.bedLie) return;
-    const curIdx = WEATHER_CYCLE.indexOf(gameState.data.weather);
-    const nextIdx = (curIdx + 1) % WEATHER_CYCLE.length;
-    sleepSeq.nextWeather = WEATHER_CYCLE[nextIdx];
-    sleepSeq.newDay = nextIdx === 0;
     sleepSeq.active = true;
     sleepSeq.elapsed = 0;
-    sleepSeq.swappedWeather = false;
+    sleepSeq.swappedDay = false;
+    sleepSeq.nextForecast = null;
     sleepSeq.startPos.copy(playerController.walkerState.pos);
     sleepSeq.bedPos.copy(town.playerHome.worldAnchors.bedLie);
     sleepSeq.wakePos.copy(town.playerHome.worldAnchors.bedWake);
     sleepSeq.bedYaw = town.playerHome.rotY;
 
     playerController.clearKeys();
+    const nextDay = gameState.data.day + 1;
+    const tomorrow = gameClock ? gameClock.getTomorrowForecast() : null;
     if (sleepOverlayTextEl) {
-      sleepOverlayTextEl.textContent = sleepSeq.newDay
-        ? `美美睡上一觉 · 静候第 ${gameState.data.day + 1} 天的${WEATHER_NAMES[sleepSeq.nextWeather]}...`
-        : `小憩片刻 · 窗外渐渐迎来「${WEATHER_NAMES[sleepSeq.nextWeather]}」...`;
+      sleepOverlayTextEl.textContent = tomorrow
+        ? `美美睡上一觉 · 静候第 ${nextDay} 天的清晨（预告：${tomorrow.dayWeatherLabel}）...`
+        : `美美睡上一觉 · 静候第 ${nextDay} 天的清晨微光...`;
     }
   }
 
@@ -81,8 +77,8 @@ export function createSleepSequence({
       return true;
     }
 
-    // Stage 2: Peaceful sleep + Zzz + twilight curtain fade
-    if (t < 2.15) {
+    // Stage 2: Peaceful sleep + Zzz + twilight curtain fade -> advance to next morning!
+    if (t < 2.2) {
       playerAvatar.root.position.copy(sleepSeq.bedPos);
       playerAvatar.root.rotation.y = sleepSeq.bedYaw;
       playerAvatar.updateAnimation('Sleep_Bed', dt, elapsedTime);
@@ -97,19 +93,26 @@ export function createSleepSequence({
         sleepZzzEl.classList.remove('hidden');
       }
 
-      if (t >= 0.85 && t < 1.8) {
+      if (t >= 0.85 && t < 1.82) {
         sleepOverlayEl?.classList.remove('hidden');
         requestAnimationFrame(() => sleepOverlayEl?.classList.add('visible'));
       }
 
-      if (t >= 1.38 && !sleepSeq.swappedWeather) {
-        sleepSeq.swappedWeather = true;
-        atmosphere.applyPreset(sleepSeq.nextWeather);
-        syncWeatherUI(sleepSeq.nextWeather);
-        gameState.setWeather(sleepSeq.nextWeather, sleepSeq.newDay);
+      if (t >= 1.38 && !sleepSeq.swappedDay) {
+        sleepSeq.swappedDay = true;
+        if (gameClock) {
+          const res = gameClock.advanceToNextMorning();
+          sleepSeq.nextForecast = res.forecast;
+          atmosphere.applyPreset(res.weather);
+          syncWeatherUI(res.weather);
+        } else {
+          atmosphere.applyPreset('morning');
+          syncWeatherUI('morning');
+          gameState.setWeather('morning', true);
+        }
       }
 
-      if (t >= 1.78) {
+      if (t >= 1.80) {
         sleepOverlayEl?.classList.remove('visible');
       }
       return true;
@@ -117,8 +120,8 @@ export function createSleepSequence({
 
     // Stage 3: Hop out of bed onto rug
     sleepZzzEl?.classList.add('hidden');
-    if (t < 2.62) {
-      const p = clamp((t - 2.15) / 0.47, 0, 1);
+    if (t < 2.66) {
+      const p = clamp((t - 2.2) / 0.46, 0, 1);
       const arc = Math.sin(p * Math.PI) * 0.36;
       playerAvatar.root.position.set(
         THREE.MathUtils.lerp(sleepSeq.bedPos.x, sleepSeq.wakePos.x, p),
@@ -135,13 +138,10 @@ export function createSleepSequence({
     playerController.walkerState.pos.copy(sleepSeq.wakePos);
     playerController.walkerState.yaw = sleepSeq.bedYaw + Math.PI * 0.35;
     playerAvatar.root.position.copy(sleepSeq.wakePos);
-    showToast({
-      text: sleepSeq.newDay
-        ? `精神饱满！迎来了第 ${gameState.data.day} 天的${WEATHER_NAMES[sleepSeq.nextWeather]}，渔市高价鱼也刷新啦！`
-        : `小憩醒来，窗外已是「${WEATHER_NAMES[sleepSeq.nextWeather]}」时分`,
-      portrait: 'player',
-      mood: 'happy',
-    });
+
+    if (onWakeMorning) {
+      onWakeMorning(sleepSeq.nextForecast);
+    }
     return false;
   }
 
