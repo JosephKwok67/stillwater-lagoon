@@ -1640,3 +1640,595 @@ body,
   line-height: 1.52;
   color: #daf8f2;
 }
+
+/* ---- v1.0 Depth Zone Pill, Noticeboard Hub, Ecology Collector Card & Dex Milestones ---- */
+.depth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(70, 198, 162, 0.22);
+  border: 1px solid rgba(118, 226, 196, 0.42);
+  color: #dffcf3;
+  white-space: nowrap;
+}
+
+.depth-pill.zone-reef {
+  background: rgba(95, 168, 214, 0.24);
+  border-color: rgba(138, 204, 245, 0.46);
+  color: #e2f4ff;
+}
+
+.depth-pill.zone-deep {
+  background: rgba(77, 111, 214, 0.30);
+  border-color: rgba(140, 174, 255, 0.52);
+  color: #e4ecff;
+}
+
+.pill-btn-hub {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: rgba(255, 224, 152, 0.44);
+  background: rgba(34, 82, 92, 0.78);
+}
+
+.hub-badge-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e65c40;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.hub-card,
+.shop-card.hub-card {
+  width: min(568px, 94vw);
+  max-height: 84vh;
+  padding: 18px 20px;
+  background: linear-gradient(165deg, rgba(13, 44, 56, 0.96), rgba(9, 31, 42, 0.97));
+  border: 1.5px solid rgba(138, 224, 212, 0.44);
+  box-shadow: 0 24px 64px rgba(3, 14, 22, 0.68), inset 0 1px 0 rgba(176, 238, 230, 0.16);
+  color: #eef9f7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(154, 224, 218, 0.18);
+}
+
+.hub-header .shop-title {
+  color: #fff8e4;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+
+.hub-header .shop-close {
+  color: rgba(218, 242, 240, 0.8);
+}
+
+.hub-header .shop-close:hover {
+  color: #ffe39e;
+}
+
+.hub-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hub-tab-btn {
+  appearance: none;
+  border: 1px solid rgba(164, 224, 220, 0.24);
+  background: rgba(22, 70, 84, 0.68);
+  color: rgba(222, 246, 244, 0.88);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.hub-tab-btn:hover {
+  background: rgba(34, 94, 108, 0.82);
+  color: #ffffff;
+}
+
+.hub-tab-btn.active {
+  background: linear-gradient(135deg, rgba(48, 152, 140, 0.92), rgba(36, 122, 120, 0.96));
+  border-color: #9bf0df;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(24, 118, 108, 0.35);
+}
+
+.hub-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 3px;
+}
+
+.hub-run-banner,
+.hub-echo-banner {
+  background: linear-gradient(135deg, rgba(255, 206, 112, 0.2), rgba(76, 186, 170, 0.18));
+  border: 1px solid rgba(255, 222, 146, 0.46);
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #fff6dc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hub-run-sub {
+  font-size: 11.5px;
+  color: rgba(224, 246, 244, 0.9);
+}
+
+.hub-req-card,
+.hub-stage-card,
+.hub-npc-card {
+  background: rgba(18, 60, 74, 0.74);
+  border: 1px solid rgba(166, 226, 224, 0.22);
+  border-radius: 13px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-req-card.ready,
+.hub-stage-card.next {
+  border-color: rgba(126, 227, 210, 0.62);
+  background: rgba(18, 72, 84, 0.78);
+}
+
+.hub-req-card.done,
+.hub-stage-card.unlocked {
+  opacity: 0.86;
+  border-color: rgba(122, 214, 168, 0.42);
+}
+
+.hub-req-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hub-req-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 226, 168, 0.45);
+  background: rgba(255, 248, 232, 0.15);
+  flex-shrink: 0;
+}
+
+.hub-req-avatar.lg {
+  width: 54px;
+  height: 54px;
+}
+
+.hub-req-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.hub-req-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 3px;
+}
+
+.hub-tag,
+.hub-zone-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.hub-tag.tag-ecology {
+  background: rgba(100, 152, 242, 0.3);
+  color: #dce9ff;
+}
+
+.hub-tag.tag-market {
+  background: rgba(232, 134, 86, 0.3);
+  color: #ffe2d1;
+}
+
+.hub-tag.tag-cozy {
+  background: rgba(102, 206, 154, 0.28);
+  color: #d8ffea;
+}
+
+.hub-zone-tag {
+  background: rgba(255, 255, 255, 0.1);
+  color: #d7f2f0;
+  font-weight: 500;
+}
+
+.hub-req-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.hub-req-desc {
+  font-size: 12px;
+  line-height: 1.52;
+  color: rgba(226, 245, 244, 0.9);
+}
+
+.hub-req-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-req-reward {
+  font-size: 11.5px;
+  color: #ffe39e;
+  font-weight: 600;
+}
+
+.hub-action-btn {
+  appearance: none;
+  border: 1px solid rgba(142, 232, 218, 0.45);
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #ffffff;
+  background: rgba(46, 146, 134, 0.88);
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.hub-action-btn:hover:not(:disabled) {
+  background: rgba(58, 170, 156, 0.98);
+  transform: translateY(-1px);
+}
+
+.hub-action-btn.disabled,
+.hub-action-btn:disabled {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(214, 234, 236, 0.65);
+  cursor: default;
+}
+
+.hub-action-btn.subtle {
+  background: rgba(255, 236, 190, 0.16);
+  border-color: rgba(255, 224, 152, 0.36);
+  color: #fff2ce;
+}
+
+.hub-done-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9bf0c2;
+  background: rgba(74, 186, 128, 0.22);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.hub-locked-pill {
+  font-size: 11px;
+  color: rgba(200, 224, 228, 0.65);
+}
+
+.hub-stage-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-stage-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+}
+
+.hub-stage-icon {
+  font-size: 24px;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.hub-stage-effect {
+  font-size: 11.5px;
+  color: #97e8d8;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.hub-stage-right {
+  flex-shrink: 0;
+}
+
+.hub-npc-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.hub-npc-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hub-npc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: #fff;
+}
+
+.hub-hearts {
+  font-size: 12px;
+  color: #ffd0c6;
+}
+
+/* ---- Marine Ecology Collector Card ---- */
+.eco-card {
+  width: min(490px, 92vw);
+}
+
+.eco-ribbon {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fffaf0;
+  background: linear-gradient(90deg, #2d7d7e, #3f9888);
+  padding: 6px 12px;
+  border-radius: 10px;
+  letter-spacing: 0.04em;
+}
+
+.eco-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.eco-img-frame {
+  width: 116px;
+  height: 92px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e4f3f0 100%);
+  border: 2px solid rgba(114, 178, 170, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+.eco-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(18, 52, 62, 0.25));
+}
+
+.eco-title-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.eco-name-zh {
+  font-size: 21px;
+  font-weight: 800;
+  color: #263638;
+}
+
+.eco-name-en {
+  font-size: 12px;
+  color: #6b6356;
+}
+
+.eco-zone-pill {
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #214a56;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(70, 160, 170, 0.5);
+}
+
+.eco-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.eco-meta-chip {
+  background: rgba(255, 253, 246, 0.78);
+  border: 1px solid rgba(182, 152, 102, 0.28);
+  border-radius: 10px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eco-meta-chip span {
+  font-size: 10px;
+  color: #846a47;
+}
+
+.eco-meta-chip b {
+  font-size: 11.5px;
+  color: #2c4144;
+  line-height: 1.3;
+}
+
+.eco-fact-box {
+  background: rgba(255, 252, 244, 0.85);
+  border: 1px solid rgba(182, 152, 102, 0.34);
+  border-radius: 12px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eco-trait {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8c4d2e;
+  line-height: 1.45;
+}
+
+.eco-fact {
+  font-size: 12.5px;
+  line-height: 1.56;
+  color: #344446;
+}
+
+.eco-quest-note {
+  background: rgba(47, 138, 128, 0.14);
+  border-left: 3px solid #2f8a80;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 12px;
+  color: #24504e;
+  font-weight: 600;
+}
+
+.eco-record {
+  text-align: center;
+  font-size: 11.5px;
+  color: #6b5a42;
+}
+
+/* ---- Catch Card Ecology Fact & Fish Guide Milestone Strip ---- */
+.catch-fish-fact {
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #5b4d3c;
+  background: rgba(255, 251, 240, 0.72);
+  border: 1px solid rgba(182, 148, 96, 0.28);
+  border-radius: 10px;
+  padding: 7px 11px;
+  margin-top: -2px;
+}
+
+.dex-milestones-bar {
+  background: rgba(14, 58, 72, 0.62);
+  border: 1px solid rgba(132, 224, 214, 0.25);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dex-ms-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #e4f9f7;
+}
+
+.dex-ms-next {
+  font-size: 10.5px;
+  color: #ffe39e;
+}
+
+.dex-ms-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.dex-ms-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #56cfa8, #92f0d4);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.dex-ms-fill.warm {
+  background: linear-gradient(90deg, #f0956a, #ffd685);
+}
+
+.dex-claim-btn {
+  appearance: none;
+  margin-top: 3px;
+  border: 1px solid rgba(255, 228, 152, 0.65);
+  background: linear-gradient(90deg, #cf673a, #e28d45);
+  color: #fffef9;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.species-row-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.species-eco-btn {
+  appearance: none;
+  flex-shrink: 0;
+  border: 1px solid rgba(164, 226, 220, 0.26);
+  background: rgba(22, 74, 88, 0.65);
+  color: #d6f5f0;
+  font-size: 10.5px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.species-eco-btn:hover {
+  background: rgba(46, 128, 134, 0.85);
+  color: #fff;
+}
+
+.species-zone-dot {
+  font-size: 10px;
+  opacity: 0.9;
+  margin-right: 2px;
+}

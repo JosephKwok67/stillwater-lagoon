@@ -22,6 +22,9 @@ import { createSleepSequence } from './core/sleepSequence.js';
 import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
 import { createDayCycleModals } from './ui/dayCycleModals.js';
+import { createV1HubModals } from './ui/v1HubModals.js';
+import { installGameplaySystems } from './systems/index.js';
+import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAmbientBed } from './audio/ambientBed.js';
 import { attachSfxListeners } from './audio/sfxMap.js';
@@ -134,6 +137,24 @@ const gameClock = createGameClock({
   gameState,
   eventBus,
   speciesCatalog: ecosystem.speciesCatalog,
+});
+const gameplaySystems = installGameplaySystems({
+  eventBus,
+  gameState,
+  speciesCatalog: ecosystem.speciesCatalog,
+  adapters: {
+    setSpawnModifiers: (mods) => ecosystem.setSpawnModifiers?.(mods),
+    setFishRunMarker: (runInfo) => environment.setFishRunMarker?.(runInfo),
+    setRestorationStage: (level) => {
+      environment.setRestorationStage?.(level);
+      if (level >= 3) {
+        underwaterSharedUniforms.uCausticsIntensity.value = Math.max(
+          underwaterSharedUniforms.uCausticsIntensity.value,
+          0.95
+        );
+      }
+    },
+  },
 });
 town.syncHomeAquarium(gameState.data.aquariumFish);
 atmosphere.applyPreset(gameState.data.weather);
@@ -289,7 +310,9 @@ const catchFishImgEl = document.getElementById('catch-fish-img');
 const catchFishFallbackEl = document.getElementById('catch-fish-fallback');
 const catchFishNameEl = document.getElementById('catch-fish-name');
 const catchFishMetaEl = document.getElementById('catch-fish-meta');
+const catchFishFactEl = document.getElementById('catch-fish-fact');
 const catchReleaseLabelEl = document.getElementById('catch-release-label');
+const hudDepthBadgeEl = document.getElementById('hud-depth-badge');
 
 let toastTimeout = null;
 function showToast({ text, portrait = 'player', mood = 'neutral' }) {
@@ -368,6 +391,7 @@ if (autoClockCheck) autoClockCheck.checked = gameState.data.clock?.autoAdvance !
 // ---------------------------------------------------------------------------
 let uiModals = null;
 let dayCycleModals = null;
+let v1HubModals = null;
 const cameraDirector = createCameraDirector({
   camera,
   canvas,
@@ -402,9 +426,19 @@ dayCycleModals = createDayCycleModals({
   onConfirmSleep: () => sleepSequence.start(),
 });
 
+v1HubModals = createV1HubModals({
+  gameState,
+  systems: gameplaySystems,
+  specMap,
+  eventBus,
+  playerController,
+  showToast,
+});
+
 uiModals = createShopAndModals({
   gameState,
   gameClock,
+  systems: gameplaySystems,
   ecosystem,
   specMap,
   playerAvatar,
@@ -415,6 +449,8 @@ uiModals = createShopAndModals({
   cameraDirector,
   syncWeatherUI,
   showToast,
+  onOpenEcologyCard: (speciesId) => v1HubModals.openEcologyCard(speciesId),
+  onOpenHub: (tab) => v1HubModals.openHub(tab),
 });
 
 // Automatic atmosphere transition when the 20-minute cozy game clock crosses morning -> day -> sunset -> night!
@@ -453,6 +489,7 @@ const isBusyModalOrSeq = () =>
   dialogueSystem.isOpen() ||
   uiModals.isShopOpen() ||
   dayCycleModals.isOpen() ||
+  v1HubModals.isAnyOpen() ||
   sleepSequence.isActive();
 
 for (const dock of town.docks) {
@@ -561,6 +598,20 @@ if (town.playerHome?.worldAnchors?.bed) {
   });
 }
 
+if (town.noticeboardAnchor) {
+  interactionSystem.register({
+    id: 'village_noticeboard',
+    modes: ['walking'],
+    radius: 2.3,
+    priority: 5,
+    promptYOffset: 0.72,
+    getPosition: () => town.noticeboardAnchor,
+    canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
+    getLabel: () => '查看渔村公告板（每日委托 & 泻湖修复）',
+    onInteract: () => v1HubModals.openHub('requests'),
+  });
+}
+
 interactionSystem.register({
   id: 'future_farm_plot',
   modes: ['walking'],
@@ -596,6 +647,8 @@ document.getElementById('hud-day-badge')?.addEventListener('click', () => {
   if (dayCycleModals.isOpen()) {
     dayCycleModals.close();
   } else {
+    v1HubModals.closeHub();
+    v1HubModals.closeEcologyCard();
     dayCycleModals.openMorningPostcard();
   }
 });
@@ -671,6 +724,7 @@ eventBus.on('fishing:caught', (info) => {
 
   const { spec, lengthCm, grade, price, echo, isNewSpecies, isNewRecord } = info;
   const iconUrl = getFishIconUrl(spec.id, spec);
+  const eco = getSpeciesEcology(spec.id);
 
   if (catchBadgesEl) {
     const badges = [];
@@ -679,7 +733,7 @@ eventBus.on('fishing:caught', (info) => {
     const gradeCls =
       grade === '王冠' ? 'catch-pill-crown' : grade === '大物' ? 'catch-pill-large' : 'catch-pill-normal';
     badges.push(`<span class="catch-pill ${gradeCls}">${grade}</span>`);
-    badges.push(`<span class="catch-pill catch-pill-normal">${spec.category}</span>`);
+    badges.push(`<span class="catch-pill catch-pill-normal">${eco.zoneInfo.icon} ${eco.zoneInfo.nameZh}</span>`);
     catchBadgesEl.innerHTML = badges.join('');
   }
 
@@ -693,6 +747,9 @@ eventBus.on('fishing:caught', (info) => {
   if (catchFishNameEl) catchFishNameEl.textContent = spec.nameZh;
   if (catchFishMetaEl) {
     catchFishMetaEl.textContent = `体长 ${lengthCm} cm · ${grade} · 渔市估价约 ${price} 贝币`;
+  }
+  if (catchFishFactEl) {
+    catchFishFactEl.textContent = `📖 科普小记：${eco.scienceFact}`;
   }
   if (catchReleaseLabelEl) {
     catchReleaseLabelEl.innerHTML = `温柔放生 (+${echo} 回响) <em>2</em>`;
@@ -800,6 +857,8 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
   fishingSystem.cancel();
   dialogueSystem.close();
   dayCycleModals.close();
+  v1HubModals.closeHub();
+  v1HubModals.closeEcologyCard();
   uiModals.closeShop();
   uiModals.closeAquariumView();
   playerController.warpToHomeDock();
@@ -808,6 +867,21 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || sleepSequence.isActive()) return;
+
+  if (v1HubModals.isEcoOpen()) {
+    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      v1HubModals.closeEcologyCard();
+    }
+    return;
+  }
+
+  if (v1HubModals.isHubOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyJ') {
+      v1HubModals.closeHub();
+    }
+    return;
+  }
 
   if (dayCycleModals.isOpen()) {
     if (e.code === 'Escape') {
@@ -857,6 +931,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     document.getElementById('btn-open-basket')?.click();
+    return;
+  }
+
+  if (e.code === 'KeyJ') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    v1HubModals.openHub('requests');
     return;
   }
 
@@ -996,6 +1076,7 @@ const actorPosTmp = new THREE.Vector3();
 let savePoseTimer = 0;
 let oarAudioTimer = 0;
 let stepAudioTimer = 0;
+let depthHudTimer = 0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1010,11 +1091,17 @@ function animate() {
     dialogueSystem.isOpen() ||
     uiModals.isShopOpen() ||
     dayCycleModals.isOpen() ||
+    v1HubModals.isAnyOpen() ||
     sleepSequence.isActive();
 
   // 0. Cozy 1Hz Day Clock & Procedural Ambient Soundscape + Ducking
   gameClock.update(dt, inputLocked || fishingActive);
-  audioEngine.setDucking(dialogueSystem.isOpen() || dayCycleModals.isOpen() || fishingSystem.state.phase === 'modal');
+  audioEngine.setDucking(
+    dialogueSystem.isOpen() ||
+      dayCycleModals.isOpen() ||
+      v1HubModals.isAnyOpen() ||
+      fishingSystem.state.phase === 'modal'
+  );
   ambientBed.update(dt, {
     weatherKey: atmosphere.state.presetKey,
     insideBuilding: Boolean(gameState.data.insideBuildingId),
@@ -1100,9 +1187,31 @@ function animate() {
     dt,
     elapsed,
     boat.state,
-    companion.root.visible && !isWalking ? companion.pos : null
+    companion.root.visible && !isWalking ? companion.pos : null,
+    atmosphere.state.nightGlow
   );
   ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
+
+  // Live ecological depth zone HUD indicator (4 Hz, zero allocations!)
+  depthHudTimer -= dt;
+  if (depthHudTimer <= 0 && hudDepthBadgeEl) {
+    depthHudTimer = 0.25;
+    if (gameState.data.insideBuildingId) {
+      hudDepthBadgeEl.classList.add('hidden');
+    } else {
+      // On piers/shore sample slightly seaward of the actor; on boat sample right under boat!
+      const sx = isWalking ? actorPosTmp.x : boat.state.pos.x;
+      const sz = isWalking ? actorPosTmp.z + 2.8 : boat.state.pos.z;
+      const wInfo = getWaterZoneAt(sx, sz);
+      if (wInfo.isWater) {
+        hudDepthBadgeEl.classList.remove('hidden');
+        hudDepthBadgeEl.textContent = `${wInfo.zone.icon} ${wInfo.zone.nameZh} · ${wInfo.depth.toFixed(1)}m`;
+        hudDepthBadgeEl.className = `depth-pill zone-${wInfo.zoneId}`;
+      } else {
+        hudDepthBadgeEl.classList.add('hidden');
+      }
+    }
+  }
 
   savePoseTimer += dt;
   if (savePoseTimer > 2.5 && !isWalking) {

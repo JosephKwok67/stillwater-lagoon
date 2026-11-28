@@ -1105,11 +1105,173 @@ export function buildLagoonEnvironment(scene) {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // 6. v1.0 Living World Magic:
+  //    (a) Golden Daily Fish-Run Water Shimmer Ring (shows today's active fishing spot!)
+  //    (b) Restoration Lv.1 Extra Blooming Lotus Cluster
+  //    (c) Restoration Lv.2+ GPU Twilight & Starlight Fireflies (1 draw call, zero GC!)
+  // -------------------------------------------------------------------------
+  const fishRunGroup = new THREE.Group();
+  fishRunGroup.name = 'Lagoon_FishRunShimmer';
+  const runOuterRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.55, 1.82, 40),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe896,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  runOuterRing.rotation.x = -Math.PI / 2;
+  const runInnerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.75, 0.92, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xbefcf0,
+      transparent: true,
+      opacity: 0.32,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  runInnerRing.rotation.x = -Math.PI / 2;
+  fishRunGroup.add(runOuterRing, runInnerRing);
+  fishRunGroup.position.set(2.2, 0.045, -4.2);
+  envGroup.add(fishRunGroup);
+
+  // Restoration Lv.1+: Extra Pink Lotus Sanctuary Cluster in the cozy foreground cove!
+  const restorationLotusGroup = new THREE.Group();
+  restorationLotusGroup.name = 'Lagoon_RestorationLotus';
+  restorationLotusGroup.visible = false;
+  const extraLotusCoords = [
+    [-2.8, 1.8, 0.42, true],
+    [-3.5, 2.3, 0.36, true],
+    [-2.2, 2.5, 0.34, false],
+    [4.4, -1.6, 0.40, true],
+    [5.1, -1.1, 0.33, true],
+    [3.8, -0.9, 0.32, false],
+    [-1.4, -6.4, 0.38, true],
+  ];
+  for (const [lx, lz, r, hasFlower] of extraLotusCoords) {
+    const pg = new THREE.Group();
+    const pm = new THREE.Mesh(lilyPadGeo, lilyPadMat);
+    pm.scale.set(r, 1, r * 0.96);
+    pg.add(pm);
+    if (hasFlower) {
+      const fl = lotusTemplate.clone();
+      fl.scale.setScalar(0.95);
+      fl.position.y = 0.025;
+      pg.add(fl);
+    }
+    pg.position.set(lx, 0.02, lz);
+    pg.rotation.y = rng() * Math.PI * 2;
+    restorationLotusGroup.add(pg);
+  }
+  envGroup.add(restorationLotusGroup);
+
+  // Restoration Lv.2+: 64 GPU Glowing Ghibli Fireflies drifting over meadow & shore at twilight/night!
+  const FIREFLY_COUNT = 64;
+  const ffPositions = new Float32Array(FIREFLY_COUNT * 3);
+  const ffPhases = new Float32Array(FIREFLY_COUNT);
+  const ffScales = new Float32Array(FIREFLY_COUNT);
+  for (let i = 0; i < FIREFLY_COUNT; i++) {
+    const fx = -24 + rng() * 48;
+    const fz = -30 + rng() * 34;
+    const fy = Math.max(0.45, getWorldElevation(fx, fz) + 0.55 + rng() * 1.9);
+    ffPositions[i * 3] = fx;
+    ffPositions[i * 3 + 1] = fy;
+    ffPositions[i * 3 + 2] = fz;
+    ffPhases[i] = rng() * Math.PI * 2;
+    ffScales[i] = 0.65 + rng() * 0.9;
+  }
+  const ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPositions, 3));
+  ffGeo.setAttribute('aPhase', new THREE.BufferAttribute(ffPhases, 1));
+  ffGeo.setAttribute('aScale', new THREE.BufferAttribute(ffScales, 1));
+
+  const fireflyUniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+  };
+  const ffMat = new THREE.ShaderMaterial({
+    uniforms: fireflyUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aScale;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying float vPulse;
+      void main() {
+        vec3 p = position;
+        p.x += sin(uTime * 0.55 + aPhase * 3.1) * 0.85;
+        p.y += sin(uTime * 0.92 + aPhase * 5.7) * 0.42;
+        p.z += cos(uTime * 0.48 + aPhase * 2.3) * 0.85;
+        vPulse = 0.42 + 0.58 * pow(0.5 + 0.5 * sin(uTime * 2.4 + aPhase * 9.0), 2.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp((135.0 * aScale * uPixelRatio) / max(1.0, -mv.z), 3.0, 22.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying float vPulse;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float glow = smoothstep(0.5, 0.05, d);
+        float core = smoothstep(0.22, 0.0, d);
+        vec3 col = mix(vec3(0.75, 0.96, 0.42), vec3(1.0, 0.96, 0.72), core);
+        gl_FragColor = vec4(col, (glow * 0.65 + core * 0.5) * vPulse * uOpacity);
+      }
+    `,
+  });
+  const fireflyPoints = new THREE.Points(ffGeo, ffMat);
+  fireflyPoints.visible = false;
+  fireflyPoints.frustumCulled = false;
+  envGroup.add(fireflyPoints);
+
+  let restorationLevel = 0;
+
   return {
     envGroup,
     isletColliders,
     attachIsletGlbs,
-    update(dt, elapsedTime, boatState, dogPos) {
+    setRestorationStage(level = 0) {
+      restorationLevel = level;
+      restorationLotusGroup.visible = level >= 1;
+      fireflyPoints.visible = level >= 2;
+    },
+    setFishRunMarker(runInfo) {
+      if (!runInfo || !runInfo.center) {
+        fishRunGroup.visible = false;
+        return;
+      }
+      fishRunGroup.visible = true;
+      fishRunGroup.position.set(runInfo.center.x, 0.045, runInfo.center.z);
+    },
+    update(dt, elapsedTime, boatState, dogPos, nightGlow = 0.2) {
+      // Animate golden fish-run shimmer ring & twilight/starlight fireflies
+      if (fishRunGroup.visible) {
+        const p1 = 0.92 + Math.sin(elapsedTime * 1.8) * 0.14;
+        const p2 = 0.85 + Math.cos(elapsedTime * 2.3) * 0.16;
+        runOuterRing.scale.setScalar(p1);
+        runInnerRing.scale.setScalar(p2);
+        runOuterRing.material.opacity = 0.22 + (0.5 + 0.5 * Math.sin(elapsedTime * 1.8)) * 0.24;
+        runInnerRing.material.opacity = 0.20 + (0.5 + 0.5 * Math.cos(elapsedTime * 2.3)) * 0.22;
+      }
+      if (restorationLotusGroup.visible) {
+        restorationLotusGroup.position.y = Math.sin(elapsedTime * 1.25) * 0.012;
+      }
+      if (fireflyPoints.visible) {
+        fireflyUniforms.uTime.value = elapsedTime;
+        const nightVis = smoothstep(0.45, 1.05, nightGlow);
+        const minAmbient = restorationLevel >= 4 ? 0.32 : 0.12;
+        fireflyUniforms.uOpacity.value = Math.max(minAmbient, nightVis);
+      }
       const clampedDt = Math.min(dt, 0.05);
       const boatPos = boatState ? boatState.pos : null;
       const boatFwdX = boatState ? Math.cos(boatState.yaw) : 1;

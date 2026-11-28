@@ -20,6 +20,7 @@
                 第 1 天 · 🌅 07:30
               </button>
               <span id="hud-mode-badge" class="mode-pill">划船出海</span>
+              <span id="hud-depth-badge" class="depth-pill" title="当前所在水域水深与生态带：浅水小鱼 / 中水礁鱼 / 深海巨物">🌿 浅水内湾 · 1.2m</span>
             </div>
             <div class="resource-row">
               <span class="res-chip" title="渔村贝币">
@@ -41,11 +42,59 @@
 
       <!-- Compact top-right navigation & look-dev bar -->
       <div class="hud-top-right">
+        <button id="btn-open-hub" class="pill-btn pill-btn-hub" title="查看每日委托公告板、放生回响修复泻湖与邻里羁绊（快捷键 J）">
+          委托与泻湖 <span id="hub-badge-dot" class="hub-badge-dot hidden"></span>
+        </button>
         <button id="btn-toggle-voice" class="pill-btn" title="一键开关全部环境音、音效与 NPC 拟声">声音: 开</button>
-        <button id="btn-toggle-fish" class="pill-btn" title="查看水下全部 25 种生物并点击跟踪观察">鱼种图鉴</button>
+        <button id="btn-toggle-fish" class="pill-btn" title="查看水下全部 25 种生物、水层科普卡与图鉴里程碑">鱼种图鉴</button>
         <button id="btn-focus-town" class="pill-btn" title="切换至岸边小镇与自家小屋视角">看岸边小镇</button>
         <button id="btn-reset-cam" class="pill-btn" title="恢复标准跟随视角">重置视角</button>
         <button id="btn-toggle-panel" class="pill-btn" title="展开画风、天气、时钟与音量设置">画风与天气</button>
+      </div>
+
+      <!-- v1.0 Village Noticeboard, Lagoon Restoration & Neighbor Friendship Hub -->
+      <div id="village-hub-modal" class="catch-modal-backdrop hidden">
+        <div class="shop-card hub-card">
+          <div class="hub-header">
+            <div id="hub-title" class="shop-title">渔村公告板 · 每日委托</div>
+            <button id="btn-close-hub" class="icon-close shop-close" aria-label="关闭">×</button>
+          </div>
+          <div class="hub-tabs">
+            <button class="hub-tab-btn active" data-hub-tab="requests" type="button">📋 每日委托</button>
+            <button class="hub-tab-btn" data-hub-tab="restoration" type="button">🪷 泻湖修复</button>
+            <button class="hub-tab-btn" data-hub-tab="neighbors" type="button">❤️ 邻里羁绊</button>
+          </div>
+          <div id="hub-body" class="hub-body"></div>
+        </div>
+      </div>
+
+      <!-- v1.0 Collectible Marine Ecology Card Modal (海洋生态科普典藏卡) -->
+      <div id="ecology-card-modal" class="catch-modal-backdrop hidden">
+        <div class="storybook-card eco-card">
+          <div id="eco-card-ribbon" class="eco-ribbon">📖 静水泻湖 · 海洋生态典藏卡</div>
+          <div class="eco-hero-row">
+            <div class="eco-img-frame">
+              <img id="eco-card-img" class="eco-card-img" src="" alt="" />
+            </div>
+            <div class="eco-title-col">
+              <div id="eco-card-name-zh" class="eco-name-zh">黄鳍金枪鱼</div>
+              <div id="eco-card-name-en" class="eco-name-en">Yellowfin Tuna · 大型远洋鱼</div>
+              <span id="eco-card-zone-pill" class="eco-zone-pill">🐋 远洋深海（水深 ≥ 2.35m）</span>
+            </div>
+          </div>
+          <div id="eco-card-meta-grid" class="eco-meta-grid"></div>
+          <div class="eco-fact-box">
+            <div id="eco-card-trait" class="eco-trait"></div>
+            <div id="eco-card-fact" class="eco-fact"></div>
+          </div>
+          <div id="eco-card-quest-note" class="eco-quest-note hidden"></div>
+          <div id="eco-card-record" class="eco-record"></div>
+          <div class="postcard-actions">
+            <button id="btn-close-eco" class="catch-btn catch-btn-primary" type="button">
+              <span>收入静水博物手账 <em>Space / Esc</em></span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Watercolor Morning Postcard Modal (早安明信片) -->
@@ -200,6 +249,7 @@
           </div>
           <div id="catch-fish-name" class="catch-fish-name">静水锦鲤</div>
           <div id="catch-fish-meta" class="catch-fish-meta">体长 42 cm · 普通 · 约 95 贝币</div>
+          <div id="catch-fish-fact" class="catch-fish-fact"></div>
           <div class="catch-actions">
             <button id="btn-catch-keep" class="catch-btn catch-btn-primary" type="button">
               <img src="./assets/icons/ui/basket.png" alt="" />
@@ -268,7 +318,8 @@
           <span>水域图鉴 <em id="fish-total-badge" class="badge-count"></em></span>
           <button id="btn-close-fish" class="icon-close" aria-label="关闭">×</button>
         </div>
-        <div class="fish-guide-tip">点击任意鱼种，镜头会自动贴近跟踪游动实景（按 WASD 回到主角）</div>
+        <div id="dex-milestones-bar" class="dex-milestones-bar"></div>
+        <div class="fish-guide-tip">点击鱼名可镜头跟踪实景游动 · 点击右侧「科普」查看栖息水深与海洋百科</div>
         <div id="fish-catalog-list" class="species-list"></div>
       </aside>
 

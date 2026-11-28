@@ -578,6 +578,53 @@ export function buildLakesideTown(scene) {
   addLandCollider({ x: stallX, z: stallZ, radius: MARKET_STALL_SPEC.colliderRadius });
   addLandCollider({ x: MARKET_STALL_SPEC.rackX, z: MARKET_STALL_SPEC.rackZ, radius: MARKET_STALL_SPEC.rackRadius });
 
+  // Handcrafted 3D Village Quest Noticeboard right beside Ah Lian's Fish Market!
+  const nbX = -5.55;
+  const nbZ = -19.05;
+  const nbY = getWorldElevation(nbX, nbZ);
+  const noticeboard = new THREE.Group();
+  noticeboard.name = 'Village_Noticeboard';
+  const nbPostGeo = new THREE.BoxGeometry(0.11, 1.68, 0.11);
+  for (const sx of [-0.54, 0.54]) {
+    const post = new THREE.Mesh(nbPostGeo, darkTimberMat);
+    post.position.set(sx, 0.84, 0);
+    post.castShadow = true;
+    noticeboard.add(post);
+  }
+  const nbBoard = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.82, 0.08), timberMat);
+  nbBoard.position.set(0, 1.18, 0);
+  nbBoard.castShadow = true;
+  nbBoard.receiveShadow = true;
+  noticeboard.add(nbBoard);
+  const nbCork = new THREE.Mesh(
+    new THREE.BoxGeometry(1.04, 0.68, 0.025),
+    new THREE.MeshStandardMaterial({ color: 0xd6b788, roughness: 0.92 })
+  );
+  nbCork.position.set(0, 1.18, 0.045);
+  noticeboard.add(nbCork);
+  // Small peaked wooden rain canopy over the noticeboard
+  const nbRoof = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.08, 0.42), roofMats.terracotta);
+  nbRoof.position.set(0, 1.66, 0.04);
+  nbRoof.rotation.x = 0.22;
+  nbRoof.castShadow = true;
+  noticeboard.add(nbRoof);
+  // 3 colorful pinned quest parchments!
+  const noteColors = [0xfff8e6, 0xe8f7f3, 0xffefd6];
+  for (let i = 0; i < 3; i++) {
+    const note = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 0.32),
+      new THREE.MeshStandardMaterial({ color: noteColors[i], roughness: 0.88 })
+    );
+    note.position.set(-0.32 + i * 0.32, 1.2 + (i % 2 === 0 ? 0.04 : -0.05), 0.062);
+    note.rotation.z = (i - 1) * 0.08;
+    noticeboard.add(note);
+  }
+  noticeboard.position.set(nbX, nbY, nbZ);
+  noticeboard.rotation.y = 0.14;
+  inlandVisualGroup.add(noticeboard);
+  addLandCollider({ x: nbX, z: nbZ, radius: 0.46 });
+  const noticeboardAnchor = new THREE.Vector3(nbX, nbY + 1.05, nbZ + 0.25);
+
   buildInstancedFlagstones({ inlandVisualGroup, cobbleMat, rng });
 
   for (const [lx, lz] of getLanternPostSpots()) {
@@ -728,6 +775,7 @@ export function buildLakesideTown(scene) {
     enterableBuildings,
     playerHome,
     farmPlotAnchor,
+    noticeboardAnchor,
     homeViewTarget: new THREE.Vector3(2.0, 5.2, -20.5),
     pierDockSpot: docks[0].boatMoorPos,
     isWalkableDeck,

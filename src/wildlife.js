@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
 import { FISH_SPECIES, buildSpeciesGeometry, createSpeciesTexture } from './fishCatalog.js';
+import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 
 /**
  * Builds a custom GPU-animated material tailored to each species' archetype:
@@ -209,9 +210,23 @@ export function buildAquaticEcosystem(scene) {
   const ali = new THREE.Vector3();
   let splashRippleCooldown = 0;
 
+  const spawnMods = {
+    runSpeciesId: null,
+    runCenter: null,
+    restorationLevel: 0,
+    weatherKey: 'sunny',
+  };
+
   return {
     speciesCatalog: FISH_SPECIES,
     totalCount: speciesRuntimes.reduce((sum, r) => sum + r.agents.length, 0),
+
+    setSpawnModifiers(mods = {}) {
+      if ('runSpeciesId' in mods) spawnMods.runSpeciesId = mods.runSpeciesId;
+      if ('runCenter' in mods) spawnMods.runCenter = mods.runCenter;
+      if (typeof mods.restorationLevel === 'number') spawnMods.restorationLevel = mods.restorationLevel;
+      if (mods.weatherKey) spawnMods.weatherKey = mods.weatherKey;
+    },
 
     /**
      * Returns the live world position of a specimen of the given species (for the interactive Species Guide camera!)
@@ -242,43 +257,93 @@ export function buildAquaticEcosystem(scene) {
     },
 
     /**
-     * Selects a real underwater fish near the bobber (preferring bait affinity!)
-     * and switches it into 'approaching' mode so the player literally sees it swim to the hook!
+     * Selects a real underwater fish near the bobber respecting:
+     *  1. Authentic shallow / reef / deep-sea ecological water depth at (x, z)
+     *  2. Bait affinity (dough / shrimp / lure / glow)
+     *  3. Daily Fish Run boost & Lagoon Restoration perks!
      */
     attractFishToBobber(x, z, baitId = 'bait_dough') {
+      const waterInfo = getWaterZoneAt(x, z);
+      const bobberZone = waterInfo.zoneId;
+      const bobberDepth = waterInfo.depth;
+      const restLv = spawnMods.restorationLevel || 0;
+
       const baitMatchBonus = (spec) => {
         if (baitId === 'bait_dough') {
-          return spec.category === '彩绘淡水鱼' || spec.category === '群游鱼类' ? 2.6 : 0;
+          return spec.category === '彩绘淡水鱼' || spec.category === '群游鱼类' ? 2.8 : 0;
         }
         if (baitId === 'bait_shrimp') {
-          return spec.category === '礁石鱼类' || spec.category === '底栖生物' || spec.category === '头足与虾类' ? 2.8 : 0;
+          return spec.category === '礁石鱼类' || spec.category === '底栖生物' || spec.category === '头足与虾类' ? 3.1 : 0;
         }
         if (baitId === 'bait_lure') {
-          return spec.category === '大型远洋鱼' || spec.category === '奇特鱼类' ? 3.2 : 0;
+          return spec.category === '大型远洋鱼' || spec.category === '奇特鱼类' ? 3.5 : 0;
         }
         if (baitId === 'bait_glow') {
-          return spec.category === '奇特鱼类' || spec.category === '头足与虾类' || spec.baseScale > 1.5 ? 3.2 : 0;
+          const nightBoost = spawnMods.weatherKey === 'night' || spawnMods.weatherKey === 'sunset' ? 1.4 : 0;
+          return (spec.category === '奇特鱼类' || spec.category === '头足与虾类' || spec.baseScale > 1.5 ? 3.2 : 0) + nightBoost;
         }
         return 0;
       };
 
-      let best = null;
-      let bestScore = Infinity;
+      const evaluateCandidate = (allowRelaxedDepth) => {
+        let best = null;
+        let bestScore = Infinity;
 
-      for (const rt of speciesRuntimes) {
-        const bonus = baitMatchBonus(rt.spec);
-        for (const agent of rt.agents) {
-          if (agent.hookState !== 'free') continue;
-          const d = Math.hypot(agent.pos.x - x, agent.pos.z - z);
-          if (d > 18.0) continue;
-          const score = d - bonus + (agent.spookTimer > 0.2 ? 4.0 : 0);
-          if (score < bestScore) {
-            bestScore = score;
-            best = { spec: rt.spec, agent, dist: d };
+        for (const rt of speciesRuntimes) {
+          const eco = getSpeciesEcology(rt.spec.id);
+          const spZone = eco.depthZone;
+
+          // Authentic ecological depth gate: giant deep-sea predators live in deep water!
+          if (!allowRelaxedDepth) {
+            if (spZone === 'deep') {
+              const deepReefEdgeOk =
+                bobberDepth >= 2.08 && (baitId === 'bait_lure' || baitId === 'bait_glow' || restLv >= 4);
+              if (bobberZone !== 'deep' && !deepReefEdgeOk) continue;
+            }
+          }
+
+          let zoneBonus = 0;
+          if (spZone === bobberZone) {
+            zoneBonus = 4.4;
+          } else if (
+            (spZone === 'reef' && bobberZone === 'shallow') ||
+            (spZone === 'reef' && bobberZone === 'deep')
+          ) {
+            zoneBonus = -1.2;
+          } else {
+            // Shallow minnow in deep sea or vice versa -> strongly deprioritized
+            zoneBonus = -6.8;
+          }
+
+          // Daily Fish Run active boost!
+          let runBonus = 0;
+          if (spawnMods.runSpeciesId && rt.spec.id === spawnMods.runSpeciesId) {
+            const nearRun =
+              spawnMods.runCenter &&
+              Math.hypot(x - spawnMods.runCenter.x, z - spawnMods.runCenter.z) < 13.5;
+            runBonus = nearRun ? 6.2 : 3.2;
+          }
+
+          // Restoration Lv.1 gentle shallow fish friendliness
+          const restBonus = restLv >= 1 && spZone === 'shallow' ? 1.2 : 0;
+          const bonus = baitMatchBonus(rt.spec) + zoneBonus + runBonus + restBonus;
+          const maxSearchR = spZone === bobberZone ? 24.0 : 18.0;
+
+          for (const agent of rt.agents) {
+            if (agent.hookState !== 'free') continue;
+            const d = Math.hypot(agent.pos.x - x, agent.pos.z - z);
+            if (d > maxSearchR) continue;
+            const score = d - bonus + (agent.spookTimer > 0.2 ? 4.0 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              best = { spec: rt.spec, agent, dist: d, waterZone: bobberZone, depth: bobberDepth };
+            }
           }
         }
-      }
+        return best;
+      };
 
+      const best = evaluateCandidate(false) || evaluateCandidate(true);
       if (!best) return null;
 
       best.agent.hookState = 'approaching';
@@ -325,14 +390,15 @@ export function buildAquaticEcosystem(scene) {
           break;
         }
       }
-      // Roll a fresh size for the newly spawned lagoon replacement
+      // Roll a fresh size for the newly spawned lagoon replacement (Restoration Lv.3 boosts trophy odds!)
       const roll = Math.random();
+      const trophyBoost = (spawnMods.restorationLevel || 0) >= 3 ? 0.05 : 0;
       let sizeVar = 0.78 + Math.random() * 0.36;
       let grade = '普通';
-      if (roll > 0.94) {
+      if (roll > 0.94 - trophyBoost * 0.7) {
         sizeVar = 1.38 + Math.random() * 0.18;
         grade = '王冠';
-      } else if (roll > 0.74) {
+      } else if (roll > 0.74 - trophyBoost * 1.8) {
         sizeVar = 1.15 + Math.random() * 0.22;
         grade = '大物';
       }

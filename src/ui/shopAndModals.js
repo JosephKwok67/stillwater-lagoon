@@ -6,6 +6,7 @@ import {
 } from '../core/assetRegistry.js';
 import { WEATHER_CYCLE, WEATHER_NAMES } from '../core/sleepSequence.js';
 import { getDailyForecast } from '../core/worldRng.js';
+import { getSpeciesEcology } from '../data/speciesEcology.js';
 
 /**
  * Village UI Modals & Drawers Controller:
@@ -17,6 +18,7 @@ import { getDailyForecast } from '../core/worldRng.js';
 export function createShopAndModals({
   gameState,
   gameClock,
+  systems,
   ecosystem,
   specMap,
   playerAvatar,
@@ -27,6 +29,8 @@ export function createShopAndModals({
   cameraDirector,
   syncWeatherUI,
   showToast,
+  onOpenEcologyCard,
+  onOpenHub,
 }) {
   const shopModalEl = document.getElementById('shop-modal');
   const shopNpcPortraitEl = document.getElementById('shop-npc-portrait');
@@ -55,7 +59,8 @@ export function createShopAndModals({
   function getFishSellPrice(fishRec) {
     const base = fishRec.price || 28;
     const hot = getDailyHotSpeciesIds().has(fishRec.speciesId);
-    return hot ? Math.round(base * 1.5) : base;
+    const friendMul = systems?.npcRelations ? systems.npcRelations.getMarketSellBonus() : 1.0;
+    return Math.round(base * (hot ? 1.5 : 1.0) * friendMul);
   }
 
   function openShop(mode) {
@@ -208,15 +213,19 @@ export function createShopAndModals({
       baitHeader.textContent = '🪱 特制鱼饵（每包 5 份，吸引对应水层鱼群）';
       shopContentEl.appendChild(baitHeader);
 
+      const baitDiscount = systems?.npcRelations ? systems.npcRelations.getArtisanBaitDiscount() : 1.0;
       for (const bait of BAIT_CATALOG) {
         const curQty = gameState.data.equipment.baitCounts[bait.id] || 0;
-        const packPrice = bait.price * 5;
+        const discountedUnit = Math.max(1, Math.round(bait.price * baitDiscount));
+        const packPrice = discountedUnit * 5;
         const row = document.createElement('div');
         row.className = 'shop-row';
         row.innerHTML = `
           <img class="shop-item-img" src="${bait.icon}" alt="${bait.nameZh}" />
           <div class="shop-item-info">
-            <div class="shop-item-name">${bait.nameZh} <span class="aq-grade">持有 ${curQty}</span></div>
+            <div class="shop-item-name">${bait.nameZh} <span class="aq-grade">持有 ${curQty}</span>${
+              baitDiscount < 0.99 ? ` <span class="shop-hot-tag">挚友 ${Math.round(baitDiscount * 100)}%</span>` : ''
+            }</div>
             <div class="shop-item-desc">吸引：${bait.targetHint}</div>
           </div>
         `;
@@ -224,7 +233,7 @@ export function createShopAndModals({
         btn.className = 'shop-buy-btn';
         btn.textContent = `${packPrice} 贝币 / 5份`;
         btn.addEventListener('click', () => {
-          const res = gameState.buyBaitPack(bait, 5);
+          const res = gameState.buyBaitPack({ ...bait, price: discountedUnit }, 5);
           if (!res.ok) {
             showToast({ text: res.reason, portrait: 'npc_artisan', mood: 'thinking' });
             return;
@@ -253,6 +262,7 @@ export function createShopAndModals({
     playerController.clearKeys();
     npc.setTalking(true);
     cameraDirector.setMode('dialogue', npc.id);
+    systems?.npcRelations?.recordDailyTalk(npc.id);
 
     const restoreCamera = () => {
       npc.setTalking(false);
@@ -287,6 +297,7 @@ export function createShopAndModals({
           ],
           choices: [
             { label: `🐟 出售鱼护里的渔获（${fishCount} 条）`, primary: true, onSelect: () => openShop('market') },
+            { label: '📋 查看渔村公告板每日委托', onSelect: () => onOpenHub?.('requests') },
             {
               label: '💬 聊聊大房子和镇上近况',
               onSelect: () => {
@@ -389,14 +400,15 @@ export function createShopAndModals({
                     speakerName: '灯塔守望者 · 海伯',
                     role: '天气潮汐与巨物传说',
                     lines: [
-                      { mood: 'mysterious', text: '划船经过浅滩时动作轻一点，猛划桨会把胆小的鱼群吓散；静静漂着靠近，才能钓到真正罕见的「王冠」体型！' },
-                      { mood: 'happy', text: '要是偶尔把钓上的鱼温柔放生，泻湖会记住你的善意——积攒下的放生回响灵气，迟早会带来意想不到的好运气。' },
+                      { mood: 'mysterious', text: '记住海洋的铁律：浅水内湾住着娇小的彩鱼和虾，礁石中水藏着真鲷和鱿鱼，唯有划去水深 2.35 米以上的远洋深海，才能遇上金枪鱼和银带鱼！' },
+                      { mood: 'happy', text: '要是把钓上的鱼温柔放生，攒下的放生回响能拿去「泻湖修复」让睡莲盛开、夜晚升起漫天萤火虫呢。' },
                     ],
                   },
                   restoreCamera
                 );
               },
             },
+            { label: '🪷 查看泻湖修复与海伯悬赏', onSelect: () => onOpenHub?.('restoration') },
             { label: '👋 谢谢海伯，我去钓鱼啦', onSelect: () => {} },
           ],
         },
@@ -555,13 +567,17 @@ export function createShopAndModals({
 
       for (const sp of list) {
         const iconUrl = getFishIconUrl(sp.id, sp);
+        const eco = getSpeciesEcology(sp.id);
+        const wrap = document.createElement('div');
+        wrap.className = 'species-row-wrap';
+
         const btn = document.createElement('button');
         btn.className = 'species-item';
         btn.dataset.speciesId = sp.id;
         btn.innerHTML = `
           <img class="species-thumb" src="${iconUrl || ''}" alt="${sp.nameZh}" />
-          <span class="species-name">${sp.nameZh}</span>
-          <span class="species-meta">${sp.sizeLabel} ×${sp.count}</span>
+          <span class="species-name"><span class="species-zone-dot" title="${eco.zoneInfo.nameZh}">${eco.zoneInfo.icon}</span>${sp.nameZh}</span>
+          <span class="species-meta">${eco.zoneInfo.shortZh}</span>
         `;
         btn.addEventListener('click', () => {
           if (cameraDirector.state.mode === 'fish' && cameraDirector.state.watchSpeciesId === sp.id) {
@@ -570,7 +586,19 @@ export function createShopAndModals({
             cameraDirector.setMode('fish', sp.id);
           }
         });
-        fishListContainer.appendChild(btn);
+
+        const ecoBtn = document.createElement('button');
+        ecoBtn.type = 'button';
+        ecoBtn.className = 'species-eco-btn';
+        ecoBtn.title = `查看「${sp.nameZh}」的海洋生态科普典藏卡`;
+        ecoBtn.textContent = '科普';
+        ecoBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onOpenEcologyCard?.(sp.id);
+        });
+
+        wrap.append(btn, ecoBtn);
+        fishListContainer.appendChild(wrap);
       }
     }
   }
