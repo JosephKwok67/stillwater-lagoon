@@ -30,34 +30,42 @@ export function getShoreZ(x) {
  */
 export function getWorldElevation(x, z) {
   // -------------------------------------------------------------------------
-  // 1. Base Lagoon Seabed Depth (preserves iconic Stillwater starting lagoon around (0,0)!)
+  // 1. Natural Coastal Shelf Bathymetry (Village Shallow Cove -> Reef Mid-Water -> Open Sapphire Deep Sea!)
+  //    Strictly governs underwater seabed elevation; all village land (inland >= 0) stays 100% unchanged!
   // -------------------------------------------------------------------------
   const macro = fbm2D(x * 0.042 + 3.1, z * 0.042 - 2.4, 4);
   const detail = fbm2D(x * 0.13 - 7.3, z * 0.13 + 5.2, 3);
 
-  let depth = 1.98 + (macro - 0.5) * 1.4 + (detail - 0.5) * 0.34;
+  // Smooth seaward gradient radiating south from the crescent village shore (z ≈ -18) into open ocean (z ≥ +15)
+  const coveToReef = smoothstep(-15.5, -3.0, z); // 0 in village pier cove -> 1 in mid-lagoon reef
+  const reefToDeepSouth = smoothstep(10.5, 22.0, z); // 0 in mid-lagoon -> 1 in southern open deep sea
+  const radialSea = Math.hypot(x * 0.86, Math.max(0, z + 5.5));
+  const outerFlankDeep = smoothstep(23.0, 33.5, radialSea) * smoothstep(-8.0, 3.0, z);
+  const deepBelt = clamp(Math.max(reefToDeepSouth, outerFlankDeep * 0.94), 0, 1);
 
-  // Curated deep sapphire-teal basin in upper-center & upper-right of starting view
-  const deepDx = (x - 1.6) / 7.8;
-  const deepDz = (z + 4.2) / 5.0;
-  depth += Math.exp(-(deepDx * deepDx + deepDz * deepDz)) * 1.52;
+  let depth =
+    1.16 +
+    coveToReef * 0.78 +
+    deepBelt * 1.48 +
+    (macro - 0.5) * 0.52 +
+    (detail - 0.5) * 0.2;
 
-  // Curated shallow luminous shelf along left & bottom-left
-  const s1Dx = (x + 6.4) / 7.5;
-  const s1Dz = (z - 2.6) / 6.2;
-  depth -= Math.exp(-(s1Dx * s1Dx + s1Dz * s1Dz)) * 0.7;
+  // Keep village crescent cove, 3 wooden piers & lily-pad shallows brightly luminous (< 1.55m!)
+  const coveDx = x / 17.5;
+  const coveDz = (z + 11.4) / 6.6;
+  depth -= Math.exp(-(coveDx * coveDx + coveDz * coveDz)) * 0.34;
 
-  // Curated shallow shelf in lower-right
-  const s2Dx = (x - 7.2) / 6.2;
-  const s2Dz = (z - 3.0) / 5.6;
-  depth -= Math.exp(-(s2Dx * s2Dx + s2Dz * s2Dz)) * 0.54;
+  // Natural shallower sandy shelf around the hero upper-left mossy islets
+  const isletDx = (x + 8.3) / 4.8;
+  const isletDz = (z + 4.8) / 4.2;
+  depth -= Math.exp(-(isletDx * isletDx + isletDz * isletDz)) * 0.32;
 
-  // Shallow rise under hero upper-left islets
-  const isletDx = (x + 8.3) / 4.2;
-  const isletDz = (z + 5.0) / 3.6;
-  depth -= Math.exp(-(isletDx * isletDx + isletDz * isletDz)) * 0.82;
+  // Curated sapphire deep-sea ocean trench south of the outer mossy islets (z ≈ +20 .. +34)
+  const trenchDx = (x - 1.5) / 14.5;
+  const trenchDz = (z - 25.5) / 9.5;
+  depth += Math.exp(-(trenchDx * trenchDx + trenchDz * trenchDz)) * 0.58;
 
-  let elevation = -clamp(depth, 0.78, 4.2);
+  let elevation = -clamp(depth, 0.72, 4.2);
 
   // -------------------------------------------------------------------------
   // 2. v2.1 Sculpted Crescent Bay Village Peninsula & Segmented Shoreline

@@ -14,8 +14,8 @@ export const DEPTH_ZONES = {
     icon: '🌿',
     color: '#46c6a2',
     depthLabel: '水深 < 1.65m',
-    hintZh: '睡莲丛、红顶小屋木栈桥与近岸浅滩，适合钓取小型淡水与群游鱼。',
-    sampleSpot: { x: -4.2, z: 2.2 },
+    hintZh: '渔村三座木栈桥、睡莲丛与近岸浅滩，栖息活泼的小型淡水与群游鱼。',
+    sampleSpot: { x: -1.8, z: -9.5 },
   },
   reef: {
     id: 'reef',
@@ -23,9 +23,9 @@ export const DEPTH_ZONES = {
     shortZh: '中水礁区',
     icon: '🪨',
     color: '#5fa8d6',
-    depthLabel: '水深 1.65–2.35m',
-    hintZh: '苔藓小岛、海岸花岗岩岩裙与海角缓坡，栖息丰富的鲷类、底栖鱼与头足类。',
-    sampleSpot: { x: 8.5, z: -6.2 },
+    depthLabel: '水深 1.65–2.45m',
+    hintZh: '泻湖中段苔藓小岛、暗礁岩群与海角外缘，栖息丰富的鲷类、底栖鱼与头足类。',
+    sampleSpot: { x: 8.5, z: 3.5 },
   },
   deep: {
     id: 'deep',
@@ -33,9 +33,9 @@ export const DEPTH_ZONES = {
     shortZh: '深海',
     icon: '🐋',
     color: '#4d6fd6',
-    depthLabel: '水深 ≥ 2.35m',
-    hintZh: '湖心深蓝海沟与灯塔外海深水区，出没大型远洋掠食鱼与银色深海奇鱼。',
-    sampleSpot: { x: 2.2, z: -4.2 },
+    depthLabel: '水深 ≥ 2.45m',
+    hintZh: '越过湖心小岛向南划向深蓝外海与远海沟，才能邂逅大型远洋掠食鱼与银色深海奇鱼。',
+    sampleSpot: { x: 2.0, z: 24.5 },
   },
 };
 
@@ -46,7 +46,7 @@ export function getWaterZoneAt(x, z) {
   const elev = getWorldElevation(x, z);
   const depth = Math.max(0, -elev);
   let zoneId = 'shallow';
-  if (depth >= 2.35) zoneId = 'deep';
+  if (depth >= 2.45) zoneId = 'deep';
   else if (depth >= 1.65) zoneId = 'reef';
   return {
     zoneId,

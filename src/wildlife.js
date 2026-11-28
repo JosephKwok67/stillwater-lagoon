@@ -109,6 +109,10 @@ export function buildAquaticEcosystem(scene) {
   for (const spec of FISH_SPECIES) {
     const geo = buildSpeciesGeometry(spec);
     const mat = createSpeciesMaterial(spec, fishTimeUniform);
+    const eco = getSpeciesEcology(spec.id);
+    const ecoZone = eco.depthZone;
+    const minSpawnDepth = ecoZone === 'deep' ? -2.35 : ecoZone === 'reef' ? -1.55 : -0.52;
+    const maxSpawnDepth = ecoZone === 'shallow' ? -1.78 : ecoZone === 'reef' ? -2.65 : -9.0;
     const agents = [];
 
     for (let i = 0; i < spec.count; i++) {
@@ -117,14 +121,14 @@ export function buildAquaticEcosystem(scene) {
       let z = zone.cz;
       let sbY = getWorldElevation(x, z);
 
-      // Search for a safe navigable water spawn inside this species' preferred habitat zone
-      for (let attempt = 0; attempt < 24; attempt++) {
+      // Search for a safe navigable water spawn strictly inside this species' ecological depth band
+      for (let attempt = 0; attempt < 32; attempt++) {
         const a = rng() * Math.PI * 2;
         const r = Math.sqrt(rng()) * zone.r;
         const cx = zone.cx + Math.cos(a) * r;
         const cz = zone.cz + Math.sin(a) * r;
         const elev = getWorldElevation(cx, cz);
-        if (elev < -0.62) {
+        if (elev < minSpawnDepth && elev > maxSpawnDepth) {
           x = cx;
           z = cz;
           sbY = elev;
@@ -198,7 +202,7 @@ export function buildAquaticEcosystem(scene) {
     inst.frustumCulled = false; // agents roam across the wide lagoon
     scene.add(inst);
 
-    const runtime = { spec, inst, agents };
+    const runtime = { spec, ecoZone, inst, agents };
     speciesRuntimes.push(runtime);
     speciesById.set(spec.id, runtime);
   }
@@ -297,7 +301,7 @@ export function buildAquaticEcosystem(scene) {
           if (!allowRelaxedDepth) {
             if (spZone === 'deep') {
               const deepReefEdgeOk =
-                bobberDepth >= 2.08 && (baitId === 'bait_lure' || baitId === 'bait_glow' || restLv >= 4);
+                bobberDepth >= 2.24 && (baitId === 'bait_lure' || baitId === 'bait_glow' || restLv >= 4);
               if (bobberZone !== 'deep' && !deepReefEdgeOk) continue;
             }
           }
@@ -327,7 +331,7 @@ export function buildAquaticEcosystem(scene) {
           // Restoration Lv.1 gentle shallow fish friendliness
           const restBonus = restLv >= 1 && spZone === 'shallow' ? 1.2 : 0;
           const bonus = baitMatchBonus(rt.spec) + zoneBonus + runBonus + restBonus;
-          const maxSearchR = spZone === bobberZone ? 24.0 : 18.0;
+          const maxSearchR = spZone === bobberZone ? 16.5 : 10.5;
 
           for (const agent of rt.agents) {
             if (agent.hookState !== 'free') continue;
@@ -378,14 +382,17 @@ export function buildAquaticEcosystem(scene) {
       if (!agent || !spec) return;
       agent.hookState = 'free';
       agent.spookTimer = 0;
+      const ecoZone = getSpeciesEcology(spec.id).depthZone;
+      const minRespawnElev = ecoZone === 'deep' ? -2.35 : ecoZone === 'reef' ? -1.55 : -0.52;
+      const maxRespawnElev = ecoZone === 'shallow' ? -1.78 : ecoZone === 'reef' ? -2.65 : -9.0;
       const z = agent.zone;
-      for (let attempt = 0; attempt < 20; attempt++) {
+      for (let attempt = 0; attempt < 28; attempt++) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * z.r;
         const cx = z.cx + Math.cos(a) * r;
         const cz = z.cz + Math.sin(a) * r;
         const elev = getWorldElevation(cx, cz);
-        if (elev < -0.65) {
+        if (elev < minRespawnElev && elev > maxRespawnElev) {
           agent.pos.set(cx, clamp(agent.targetDepth, elev + 0.24, -0.3), cz);
           break;
         }
@@ -420,7 +427,7 @@ export function buildAquaticEcosystem(scene) {
       const boatFwdZ = boatState ? -Math.sin(boatState.yaw) : 0;
 
       for (const rt of speciesRuntimes) {
-        const { spec, inst, agents } = rt;
+        const { spec, ecoZone, inst, agents } = rt;
         const isSchooling = spec.behavior === 'school';
         const isBottom = spec.behavior === 'bottom';
         const isDiscus = spec.archetype === 'discus';
@@ -704,22 +711,28 @@ export function buildAquaticEcosystem(scene) {
             f.vel.z = (f.vel.z / spd) * maxSpd;
           }
 
-          // Advance XZ position while staying strictly inside deep enough navigable water
+          // Advance XZ position while staying strictly inside this species' authentic ecological depth zone!
+          // (Prevents giant deep-sea tuna/cutlassfish from ever wandering into the shallow village pier cove!)
           const nextX = f.pos.x + f.vel.x * clampedDt;
           const nextZ = f.pos.z + f.vel.z * clampedDt;
-          const minRequiredDepth = spec.baseScale > 1.7 ? -0.95 : -0.46;
+          const minRequiredDepth =
+            ecoZone === 'deep' ? -2.35 : ecoZone === 'reef' ? -1.55 : -0.46;
+          const maxAllowedDepth =
+            ecoZone === 'shallow' ? -1.95 : ecoZone === 'reef' ? -2.85 : -9.5;
           const nextSb = getWorldElevation(nextX, nextZ);
+          const tooShallow = nextSb > minRequiredDepth;
+          const tooDeep = nextSb < maxAllowedDepth;
 
-          if (nextSb > minRequiredDepth) {
-            const eps = 0.5;
-            const gx = getWorldElevation(f.pos.x + eps, f.pos.z) - getWorldElevation(f.pos.x - eps, f.pos.z);
-            const gz = getWorldElevation(f.pos.x, f.pos.z + eps) - getWorldElevation(f.pos.x, f.pos.z - eps);
-            const gLen = Math.hypot(gx, gz) || 1;
-            const bounceSpd = Math.max(0.55, spd * 0.8);
-            f.vel.x = -(gx / gLen) * bounceSpd;
-            f.vel.z = -(gz / gLen) * bounceSpd;
-            f.spookDirX = -(gx / gLen);
-            f.spookDirZ = -(gz / gLen);
+          if (tooShallow || tooDeep) {
+            // Smoothly steer back toward the species' authentic ecological home patrol zone
+            const backX = f.zone.cx - f.pos.x;
+            const backZ = f.zone.cz - f.pos.z;
+            const bLen = Math.hypot(backX, backZ) || 1;
+            const bounceSpd = Math.max(0.55, spd * 0.78);
+            f.vel.x = (backX / bLen) * bounceSpd;
+            f.vel.z = (backZ / bLen) * bounceSpd;
+            f.spookDirX = backX / bLen;
+            f.spookDirZ = backZ / bLen;
             f.wanderAngle = Math.atan2(f.vel.z, f.vel.x);
           } else {
             f.pos.x = nextX;
