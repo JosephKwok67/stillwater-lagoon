@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
+import { isIslandDataReady } from './world/islandData.js';
 import { createWoodPlankTexture } from './textures.js';
 
 /**
@@ -632,11 +633,15 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         state.angVel *= Math.exp(-4.0 * clampedDt);
       } else {
         // Gentle rhythmic rowing acceleration with natural stroke surge & cozy water drag
+        // On v2.0 360m Full Island, allow breezier open-sea cruising speed for 360° circumnavigation!
+        const fullIsland = isIslandDataReady();
         const pullBoost = activeInput && Math.cos(state.rowPhase) < 0.15 ? 1.24 : 0.88;
-        const accel = (throttle > 0 ? 4.8 : throttle < 0 ? 3.1 : 0) * pullBoost;
+        const fwdAccel = fullIsland ? 6.6 : 4.8;
+        const maxFwd = fullIsland ? 6.2 : 4.1;
+        const accel = (throttle > 0 ? fwdAccel : throttle < 0 ? 3.4 : 0) * pullBoost;
         state.speed += throttle * accel * clampedDt;
         state.speed *= Math.exp(-1.52 * clampedDt);
-        state.speed = clamp(state.speed, -2.0, 4.1);
+        state.speed = clamp(state.speed, -2.4, maxFwd);
 
         const turnRate = 2.15;
         state.angVel += steer * turnRate * clampedDt * 2.9;
@@ -648,13 +653,14 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         state.pos.x += fwdX * state.speed * clampedDt;
         state.pos.z += fwdZ * state.speed * clampedDt;
 
-        // Keep inside expanded playable lagoon bounds (radius 44)
+        // Keep inside navigable ocean bounds (radius 172m on v2.0 Full Island for 360° circumnavigation!)
+        const maxSeaR = fullIsland ? 172.0 : 44.0;
         const distFromOrigin = Math.hypot(state.pos.x, state.pos.z);
-        if (distFromOrigin > 44.0) {
+        if (distFromOrigin > maxSeaR) {
           const nx = state.pos.x / distFromOrigin;
           const nz = state.pos.z / distFromOrigin;
-          state.pos.x = nx * 44.0;
-          state.pos.z = nz * 44.0;
+          state.pos.x = nx * maxSeaR;
+          state.pos.z = nz * maxSeaR;
           state.speed *= 0.85;
         }
 

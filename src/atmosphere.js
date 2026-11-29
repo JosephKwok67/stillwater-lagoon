@@ -21,8 +21,8 @@ export const WEATHER_PRESETS = {
     skyHorizon: '#cdeee9',
     sunGlow: '#fff4cb',
     fogColor: '#84c9d2',
-    fogNear: 52,
-    fogFar: 138,
+    fogNear: 195,
+    fogFar: 495,
     cloudShadow: 0.14,
     sparkleBoost: 1.08,
     exposure: 1.08,
@@ -43,8 +43,8 @@ export const WEATHER_PRESETS = {
     skyHorizon: '#f8e6ce',
     sunGlow: '#ffe5b0',
     fogColor: '#b9dcd9',
-    fogNear: 44,
-    fogFar: 126,
+    fogNear: 175,
+    fogFar: 455,
     cloudShadow: 0.10,
     sparkleBoost: 1.18,
     exposure: 1.06,
@@ -65,8 +65,8 @@ export const WEATHER_PRESETS = {
     skyHorizon: '#f8ae76',
     sunGlow: '#ffd485',
     fogColor: '#cf9f88',
-    fogNear: 46,
-    fogFar: 128,
+    fogNear: 180,
+    fogFar: 460,
     cloudShadow: 0.12,
     sparkleBoost: 1.32,
     exposure: 1.04,
@@ -87,8 +87,8 @@ export const WEATHER_PRESETS = {
     skyHorizon: '#c8d9dc',
     sunGlow: '#edf4f5',
     fogColor: '#9ebec4',
-    fogNear: 34,
-    fogFar: 105,
+    fogNear: 145,
+    fogFar: 395,
     cloudShadow: 0.28,
     sparkleBoost: 0.55,
     exposure: 1.02,
@@ -109,8 +109,8 @@ export const WEATHER_PRESETS = {
     skyHorizon: '#234469',
     sunGlow: '#d7ebff',
     fogColor: '#1b3a57',
-    fogNear: 46,
-    fogFar: 132,
+    fogNear: 185,
+    fogFar: 470,
     cloudShadow: 0.08,
     sparkleBoost: 1.24,
     exposure: 1.02,
@@ -248,14 +248,14 @@ export function createAtmosphereSystem(scene, renderer) {
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 110;
-  const shadowBound = 34;
+  sunLight.shadow.camera.far = 190;
+  const shadowBound = 48;
   sunLight.shadow.camera.left = -shadowBound;
   sunLight.shadow.camera.right = shadowBound;
   sunLight.shadow.camera.top = shadowBound;
   sunLight.shadow.camera.bottom = -shadowBound;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.035;
+  sunLight.shadow.bias = -0.00045;
+  sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -293,7 +293,7 @@ export function createAtmosphereSystem(scene, renderer) {
     uNightAmount: { value: 0.0 },
   };
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(145, 32, 20),
+    new THREE.SphereGeometry(480, 32, 20),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       vertexShader: SKY_VERTEX_SHADER,
@@ -417,7 +417,7 @@ export function createAtmosphereSystem(scene, renderer) {
           .addScaledVector(_lightUp, snapV)
           .addScaledVector(state.sunDir, w);
 
-        const sunDist = 54;
+        const sunDist = 78;
         sunLight.position.set(
           _snappedTarget.x + state.sunDir.x * sunDist,
           _snappedTarget.y + state.sunDir.y * sunDist,

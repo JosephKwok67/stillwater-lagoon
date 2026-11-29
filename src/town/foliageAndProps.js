@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { getWorldElevation, getShoreZ } from '../terrain.js';
+import { getWorldElevation, getShoreZ, getTerrainSlope } from '../terrain.js';
+import {
+  isIslandDataReady,
+  getIslandLots,
+  sampleIslandSplat,
+  getDistanceToIslandRoad,
+  isPointNearIslandStructure,
+} from '../world/islandData.js';
 import {
   QUAY_SPEC,
   SHORE_BOULDERS,
@@ -229,22 +236,53 @@ export function buildInstancedTreesAndBushes({
   houseExclusion,
   addLandCollider,
 }) {
+  const useFullIsland = isIslandDataReady();
+  const islandLots = useFullIsland ? getIslandLots() : null;
+  const splatTmp = { road: 0, grass: 1, sandRock: 0, farm: 0 };
+
   const treeSpots = CURATED_TREE_SPOTS.map((p) => [p[0], p[1]]);
   for (let i = 0; i < 64; i++) {
     treeSpots.push([-30 + rng() * 60, -15 - rng() * 24]);
   }
-  // Natural alpine conifer treeline belt along the upper northern hill (z ∈ [-35, -45])
-  // framing the foothill transition into the backdrop mountain with zero terrain changes!
-  for (let i = 0; i < 26; i++) {
-    const tx = -36 + (i / 25) * 72 + (rng() - 0.5) * 2.4;
-    const tz = -35.5 - rng() * 9.5;
-    treeSpots.push([tx, tz]);
-  }
-  for (let i = 0; i < 16; i++) {
-    const a = rng() * Math.PI * 2;
-    const r = rng() * 4.2;
-    treeSpots.push([34 + Math.cos(a) * r, 14 + Math.sin(a) * r]);
-    treeSpots.push([-34 + Math.cos(a) * r, 12 + Math.sin(a) * r]);
+  if (!useFullIsland) {
+    // Legacy northern ridge treeline belt
+    for (let i = 0; i < 26; i++) {
+      const tx = -36 + (i / 25) * 72 + (rng() - 0.5) * 2.4;
+      const tz = -35.5 - rng() * 9.5;
+      treeSpots.push([tx, tz]);
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = rng() * 4.2;
+      treeSpots.push([34 + Math.cos(a) * r, 14 + Math.sin(a) * r]);
+      treeSpots.push([-34 + Math.cos(a) * r, 12 + Math.sin(a) * r]);
+    }
+  } else {
+    // v2.0 Full 360m Island Woodland Scattering (~380-430 GPU-instanced trees in just 6 draw calls!)
+    // 1. Mid-island rolling hills, town fringes, West Valley edges & East Harbor bluffs
+    for (let i = 0; i < 360; i++) {
+      const tx = -112 + rng() * 224;
+      const tz = -164 + rng() * 150;
+      treeSpots.push([tx, tz]);
+    }
+    // 2. Dense Twin Peaks Alpine Conifer Woodland across the northern mountain ridge (z ∈ [-158, -82])
+    for (let i = 0; i < 240; i++) {
+      const tx = -88 + rng() * 176;
+      const tz = -158 + rng() * 76;
+      treeSpots.push([tx, tz]);
+    }
+    // 3. Scenic coastal pine crowns on the 3 outer resource reefs (杉木礁 / 白石礁 / 贝珠礁)
+    if (Array.isArray(islandLots?.outerIslets)) {
+      for (const isl of islandLots.outerIslets) {
+        const [ix, , iz] = isl.center;
+        const rad = (isl.radius || 8) * 0.55;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + rng() * 0.6;
+          const r = rng() * rad;
+          treeSpots.push([ix + Math.cos(a) * r, iz + Math.sin(a) * r]);
+        }
+      }
+    }
   }
 
   const placedTrees = [];
@@ -260,13 +298,22 @@ export function buildInstancedTreesAndBushes({
 
   for (const [tx, tz] of treeSpots) {
     const ty = getWorldElevation(tx, tz);
-    if (ty < 0.72) continue;
+    if (ty < 0.78) continue;
+    if (useFullIsland) {
+      if (getTerrainSlope(tx, tz) > 0.72) continue;
+      sampleIslandSplat(tx, tz, splatTmp);
+      if (splatTmp.road > 0.16 || splatTmp.farm > 0.16 || splatTmp.sandRock > 0.58) continue;
+      if (isPointNearIslandStructure(tx, tz, 4.4)) continue;
+      if (getDistanceToIslandRoad(tx, tz) < 2.2) continue;
+    }
     if (houseExclusion.some((ex) => Math.hypot(tx - ex.x, tz - ex.z) < ex.r)) continue;
-    if (LANE_POINTS.some(([lx, lz]) => Math.hypot(tx - lx, tz - lz) < 2.0)) continue;
-    // Prevent overlapping tree trunks when combining curated + ridge spots
-    if (placedTrees.some((pt) => Math.hypot(tx - pt.x, tz - pt.z) < 2.15)) continue;
+    if (LANE_POINTS.some(([lx, lz]) => Math.hypot(tx - lx, tz - lz) < 2.1)) continue;
+    // Prevent overlapping tree trunks (keep wider spacing on the big island so canopy rhythm looks lush & airy!)
+    const minSpacing = useFullIsland && tz < -40 ? 4.4 : 2.35;
+    if (placedTrees.some((pt) => Math.hypot(tx - pt.x, tz - pt.z) < minSpacing)) continue;
+    if (placedTrees.length >= (useFullIsland ? 430 : 120)) break;
 
-    const scale = 0.78 + rng() * 0.52;
+    const scale = 0.82 + rng() * 0.58;
     const trunkH = 1.25 * scale;
     const leanZ = (rng() - 0.5) * 0.12;
     const color = LEAF_PALETTE[Math.floor(rng() * LEAF_PALETTE.length)];
@@ -275,15 +322,15 @@ export function buildInstancedTreesAndBushes({
     const sinR = Math.sin(treeRot);
     const baseY = ty - 0.12;
 
-    // Natural ecological species zoning matching lagoon_tree_studies.png & lagoon_mountain_studies.png
+    // Natural ecological species zoning matching lagoon_tree_studies.png & stillwater_island_v2_mastermap.png
     const rSpec = rng();
     let species = 'tree_alder';
-    if (tz < -28.0 || ty > 2.55) {
-      species = rSpec < 0.64 ? 'tree_fir' : rSpec < 0.84 ? 'tree_pine' : 'tree_alder';
-    } else if (Math.abs(tx) > 13.5 || tz > -18.5) {
-      species = rSpec < 0.65 ? 'tree_pine' : rSpec < 0.90 ? 'tree_alder' : 'tree_fir';
+    if (tz < -78.0 || ty > 6.5 || (!useFullIsland && (tz < -28.0 || ty > 2.55))) {
+      species = rSpec < 0.68 ? 'tree_fir' : rSpec < 0.88 ? 'tree_pine' : 'tree_alder';
+    } else if (Math.abs(tx) > 55.0 || ty < 2.1 || Math.hypot(tx, tz + 68) > 85) {
+      species = rSpec < 0.66 ? 'tree_pine' : rSpec < 0.90 ? 'tree_alder' : 'tree_fir';
     } else {
-      species = rSpec < 0.56 ? 'tree_alder' : rSpec < 0.92 ? 'tree_pine' : 'tree_fir';
+      species = rSpec < 0.56 ? 'tree_alder' : rSpec < 0.88 ? 'tree_pine' : 'tree_fir';
     }
 
     placedTrees.push({
@@ -447,11 +494,39 @@ export function buildInstancedTreesAndBushes({
     placedBushes.push({ x: hx, y: hy, z: hz, s: hs, rotY: hrot, kind: 'prop_hydrangea_bush' });
   }
 
-  for (let i = 0; i < 34; i++) {
-    const bx = -20 + rng() * 44;
-    const bz = -16.5 - rng() * 14;
+  // Extra curated hydrangea clusters framing Market Square & East Harbor on v2.0 Full Island!
+  if (useFullIsland) {
+    const v2Hydrangeas = [
+      [-9.2, -41.5, 0.95, 0.3],
+      [9.4, -41.8, 0.92, -0.5],
+      [-10.5, -57.2, 0.98, 0.7],
+      [10.2, -56.8, 0.96, -0.4],
+      [-5.6, -37.2, 0.88, 0.2],
+      [5.8, -37.4, 0.90, -0.3],
+      [44.2, -55.8, 0.94, 0.6],
+      [52.8, -51.4, 0.92, -0.8],
+      [-55.2, -66.5, 0.96, 0.4],
+      [-32.5, -45.2, 0.90, 1.1],
+    ];
+    for (const [hx, hz, hs, hrot] of v2Hydrangeas) {
+      const hy = getWorldElevation(hx, hz);
+      if (hy < 0.55) continue;
+      placedBushes.push({ x: hx, y: hy, z: hz, s: hs, rotY: hrot, kind: 'prop_hydrangea_bush' });
+    }
+  }
+
+  const randomBushAttempts = useFullIsland ? 95 : 34;
+  for (let i = 0; i < randomBushAttempts; i++) {
+    const bx = i < 34 ? -20 + rng() * 44 : -78 + rng() * 168;
+    const bz = i < 34 ? -16.5 - rng() * 14 : -92 + rng() * 68;
     const by = getWorldElevation(bx, bz);
     if (by < 0.55) continue;
+    if (useFullIsland) {
+      sampleIslandSplat(bx, bz, splatTmp);
+      if (splatTmp.road > 0.18 || splatTmp.farm > 0.18 || splatTmp.sandRock > 0.48) continue;
+      if (isPointNearIslandStructure(bx, bz, 1.4)) continue;
+      if (getDistanceToIslandRoad(bx, bz) < 1.1) continue;
+    }
     if (houseExclusion.some((ex) => Math.hypot(bx - ex.x, bz - ex.z) < ex.r * 0.85)) continue;
     if (LANE_POINTS.some(([lx, lz]) => Math.hypot(bx - lx, bz - lz) < 1.5)) continue;
 

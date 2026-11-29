@@ -430,10 +430,10 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     vec3 wakeCol = mix(vec3(0.84, 0.97, 0.96), uSunColor * 1.05, 0.22);
     waterColor = mix(waterColor, wakeCol, clamp(wakeFoam, 0.0, 0.56));
 
-    // Smooth atmospheric horizon blend matching scene fog
+    // Smooth atmospheric horizon blend matching v2.0 360m island & open ocean fog
     float camDist = length(vWorldPos - cameraPosition);
-    float fogFactor = smoothstep(54.0, 136.0, camDist);
-    waterColor = mix(waterColor, uSkyHorizon * 0.72, fogFactor * 0.75);
+    float fogFactor = smoothstep(185.0, 395.0, camDist);
+    waterColor = mix(waterColor, uSkyHorizon * 0.78, fogFactor * 0.88);
 
     gl_FragColor = vec4(waterColor, 1.0);
 
@@ -485,7 +485,7 @@ export function createLagoonWater(scene, renderer, atmosphere) {
     tNormalMap: { value: normalMap },
     uTime: { value: 0 },
     uCameraNear: { value: 0.5 },
-    uCameraFar: { value: 240.0 },
+    uCameraFar: { value: 680.0 },
     uResolution: { value: new THREE.Vector2(Math.max(1, size.x), Math.max(1, size.y)) },
     uSunDir: atmosphere.sharedUniforms.uSunDir,
     uSunColor: atmosphere.sharedUniforms.uSunColor,
@@ -501,7 +501,8 @@ export function createLagoonWater(scene, renderer, atmosphere) {
     uRippleMeta: { value: rippleMeta },
   };
 
-  const waterGeo = new THREE.PlaneGeometry(196, 196, 84, 84);
+  // Expansive seamless ocean disc extending far beyond the 360m island (ZERO visible square horizon!)
+  const waterGeo = new THREE.PlaneGeometry(780, 780, 128, 128);
   waterGeo.rotateX(-Math.PI / 2);
 
   const waterMat = new THREE.ShaderMaterial({

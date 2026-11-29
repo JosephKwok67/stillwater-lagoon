@@ -1,4 +1,9 @@
 import { fbm2D, smoothstep, clamp } from './noise.js';
+import {
+  isIslandDataReady,
+  sampleIslandHeightmap,
+  getSouthBayBlendFactor,
+} from './world/islandData.js';
 
 /**
  * Exact v2.1 Crescent Bay shoreline Z-coordinate as a function of world X.
@@ -28,7 +33,7 @@ export function getShoreZ(x) {
  * - Back-row Hillside Terraces: +2.05m .. +2.90m rising smoothly into rolling Ghibli hills
  * - Eastern Rocky Lighthouse Cliff Plateau: +2.25m overlooking the bay at (21.8, -15.2)
  */
-export function getWorldElevation(x, z) {
+function getLegacySouthBayElevation(x, z) {
   // -------------------------------------------------------------------------
   // 1. Natural Coastal Shelf Bathymetry (Village Shallow Cove -> Reef Mid-Water -> Open Sapphire Deep Sea!)
   //    Strictly governs underwater seabed elevation; all village land (inland >= 0) stays 100% unchanged!
@@ -153,6 +158,37 @@ export function getWorldElevation(x, z) {
   }
 
   return clamp(elevation, -4.5, 9.5);
+}
+
+/**
+ * Unified v2.0 Full 360m Island Elevation Sampler:
+ * - Inside Legacy South Bay lock (`X ∈ [-24, +28], Z ∈ [-34, -8]`): exact v1.1.5 analytic terrain (0.000mm drift!)
+ * - In transition band (`1.127m`): smoothstep blend into 16-bit 512x512 heightmap
+ * - Outside South Bay: exact 16-bit heightmap covering the entire 360m x 360m Stillwater Isle + 3 outer reefs!
+ */
+export function getWorldElevation(x, z) {
+  if (!isIslandDataReady()) {
+    return getLegacySouthBayElevation(x, z);
+  }
+  const blend = getSouthBayBlendFactor(x, z);
+  if (blend <= 0) {
+    return getLegacySouthBayElevation(x, z);
+  }
+  const hmY = sampleIslandHeightmap(x, z);
+  if (blend >= 1) {
+    return hmY;
+  }
+  const legacyY = getLegacySouthBayElevation(x, z);
+  return legacyY * (1 - blend) + hmY * blend;
+}
+
+/**
+ * Estimates local terrain slope gradient magnitude (rise / run) for natural cliff walkability limits.
+ */
+export function getTerrainSlope(x, z, eps = 0.65) {
+  const hx = (getWorldElevation(x + eps, z) - getWorldElevation(x - eps, z)) / (eps * 2);
+  const hz = (getWorldElevation(x, z + eps) - getWorldElevation(x, z - eps)) / (eps * 2);
+  return Math.hypot(hx, hz);
 }
 
 /**

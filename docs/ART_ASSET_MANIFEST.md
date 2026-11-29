@@ -118,3 +118,12 @@
 - [x] 山坡背景小屋 · 2 款共 5 栋全量替换上线：`public/assets/models/environment/house_hillside_dormer.glb`（3,116 tris / 1,401 KB）、`house_hillside_stonebase.glb`（2,996 tris / 1,368 KB），含 `-0.75m` 抗悬空石基与星夜发光窗格。[分镜](../art_pipeline/concepts/storyboards/lagoon_hillside_cottages_studies.png) · [白模](../art_pipeline/blender/lagoon_hillside_cottages_whitebox.blend) · [棚拍验收板](../art_pipeline/staging/hillside_cottages_v1/HILLSIDE_COTTAGES_V1_AUDIT_BOARD.png)
 - [x] 水彩图鉴 · 新增 17 张 `512×512` 透明 RGBA PNG，全图鉴 **25/25** 正式上线。[第二批评审板](../art_pipeline/staging/fish_batch02/review.jpg)
 - [逐网格回读记录](../art_pipeline/staging/final_art_pack/validation.md)
+
+## 七、v2.0 静水群岛美术与地形交接
+
+- [x] 三张概念分镜。[静水主岛鸟瞰](../art_pipeline/concepts/storyboards/stillwater_island_v2_mastermap.png) · [市集与民生建筑](../art_pipeline/concepts/storyboards/stillwater_town_market_studies.png) · [东港工业与商船](../art_pipeline/concepts/storyboards/stillwater_harbor_industry_studies.png)
+- [x] 完整主岛（**已于 `v2.0.0-alpha.1` 里程碑 1 实机上线**）。陆地约 219.80 × 178.94 m，另有三座资源礁岛，并提取运行时无损 16-bit 二进制高程与非预乘 4 通道线性遮罩。统一采用 360 × 360 m 的 Three.js 平面坐标。[16-bit 高程](../public/assets/world/island_heightmap_512.png) · [RGBA 遮罩](../public/assets/world/island_splatmap_512.png) · [运行时高程 BIN](../public/assets/world/island_heightmap_512.bin) · [运行时遮罩 BIN](../public/assets/world/island_splatmap_512.bin) · [坐标清册](../public/assets/world/island_lots_v2.json) · [Blender 工程](../art_pipeline/blender/stillwater_island_v2_terrain.blend) · [四视角评审](../art_pipeline/staging/island_v2_terrain/review.jpg)
+- [x] 镇区四件白模。中央市集交易所 4,496 tris，议事堂 4,168 tris，小酒馆 4,040 tris，风车磨坊 4,484 tris。[Blender 工程](../art_pipeline/blender/stillwater_town_civic_whitebox.blend) · [双视角评审](../art_pipeline/staging/town_civic_whitebox/review.jpg)
+- [x] 东港四件白模。海关货栈 3,948 tris，烟熏罐头工坊 4,488 tris，造船绳索工坊 4,464 tris，双桅商船 3,948 tris。[Blender 工程](../art_pipeline/blender/stillwater_harbor_trade_whitebox.blend) · [双视角评审](../art_pipeline/staging/harbor_trade_whitebox/review.jpg)
+- [x] 十件商品图标均为 256 × 256 RGBA PNG，包含木料、海盐、烟熏鱼、海鲜罐头、面包、玻璃工具、船用帆索、海鲜浓汤、星露果酱和珍珠工艺品。群岛贸易海图为 1600 × 960 RGB PNG。[商品目录](../public/assets/icons/goods/) · [贸易海图](../public/assets/ui/archipelago_trade_map.png) · [2D 评审板](../art_pipeline/staging/economy_icons_v2/review.jpg)
+- [逐网格、南湾衔接及二维文件校验](../art_pipeline/staging/island_v2/validation.md)

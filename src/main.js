@@ -1,3 +1,4 @@
+import './style.css';
 import * as THREE from 'three';
 import { clamp } from './noise.js';
 import { underwaterSharedUniforms } from './underwaterMaterial.js';
@@ -28,6 +29,8 @@ import { createFarmModal } from './ui/farmModal.js';
 import { createLoadingCurtain } from './ui/loadingCurtain.js';
 import { createTutorialGuide } from './ui/tutorialGuide.js';
 import { createTouchControls } from './ui/touchControls.js';
+import { createIslandMinimap } from './ui/islandMinimap.js';
+import { loadIslandWorldData } from './world/islandData.js';
 import { installGameplaySystems } from './systems/index.js';
 import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 import { createAudioEngine } from './audio/audioEngine.js';
@@ -100,7 +103,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.2, 240);
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.2, 680);
+
+// Load full 360m × 360m Stillwater Isle 16-bit heightmap, linear splatmap & lot coordinates BEFORE world build!
+await loadIslandWorldData();
 
 // ---------------------------------------------------------------------------
 // 3. World, Enterable Town, Meadow, 3 Town NPCs, Ecosystem, Avatar, Boat & Water
@@ -588,6 +594,15 @@ const tutorialGuide = createTutorialGuide({
   showToast,
 });
 
+const islandMinimap = createIslandMinimap({
+  gameState,
+  boat,
+  playerController,
+  cameraDirector,
+  eventBus,
+  showToast,
+});
+
 uiModals = createShopAndModals({
   gameState,
   gameClock,
@@ -658,6 +673,7 @@ const isBusyModalOrSeq = () =>
   dayCycleModals.isOpen() ||
   v1HubModals.isAnyOpen() ||
   farmModal.isOpen() ||
+  islandMinimap.isOpen() ||
   photoMode.isOpen() ||
   sleepSequence.isActive();
 
@@ -684,7 +700,22 @@ document.getElementById('btn-open-farm')?.addEventListener('click', () => {
     v1HubModals.closeHub();
     v1HubModals.closeEcologyCard();
     dayCycleModals.close();
+    islandMinimap.close();
     farmModal.open('plots');
+  }
+});
+
+document.getElementById('btn-open-island-map')?.addEventListener('click', () => {
+  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (islandMinimap.isOpen()) {
+    islandMinimap.close();
+  } else {
+    uiModals.closeSidePanels();
+    v1HubModals.closeHub();
+    v1HubModals.closeEcologyCard();
+    dayCycleModals.close();
+    farmModal.close();
+    islandMinimap.open();
   }
 });
 
@@ -835,6 +866,28 @@ interactionSystem.register({
     farmModal.open('plots');
   },
 });
+
+if (Array.isArray(town.vacantLotAnchors)) {
+  for (const vl of town.vacantLotAnchors) {
+    interactionSystem.register({
+      id: `vacant_lot_${vl.id}`,
+      modes: ['walking'],
+      radius: 2.8,
+      priority: 2,
+      promptYOffset: 0.7,
+      getPosition: () => vl.pos,
+      canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
+      getLabel: () => `查看规划牌 · ${vl.nameZh}`,
+      onInteract: () => {
+        showToast({
+          text: `「${vl.nameZh}」已平整完毕并立好木围栏，将在静水经济体系上线后开放建造新工坊！`,
+          portrait: 'npc_artisan',
+          mood: 'happy',
+        });
+      },
+    });
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 7. HUD, Fishing Events & Keyboard/UI Bindings
@@ -1090,6 +1143,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (islandMinimap.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyM') {
+      islandMinimap.close();
+    }
+    return;
+  }
+
   if (farmModal.isOpen()) {
     if (e.code === 'Escape' || e.code === 'KeyG') {
       farmModal.close();
@@ -1173,6 +1233,13 @@ window.addEventListener('keydown', (e) => {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     uiModals.closeSidePanels();
     farmModal.open('plots');
+    return;
+  }
+
+  if (e.code === 'KeyM') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    uiModals.closeSidePanels();
+    islandMinimap.open();
     return;
   }
 
@@ -1339,6 +1406,7 @@ function animate() {
     dayCycleModals.isOpen() ||
     v1HubModals.isAnyOpen() ||
     farmModal.isOpen() ||
+    islandMinimap.isOpen() ||
     photoMode.isOpen() ||
     sleepSequence.isActive();
 
@@ -1513,6 +1581,7 @@ function animate() {
     );
   }
   touchControls.syncContext();
+  islandMinimap.update();
 
   if (fishingSystem.state.phase === 'bite' && biteAlertEl) {
     const pt = fishingSystem.getBobberScreenPos(camera);

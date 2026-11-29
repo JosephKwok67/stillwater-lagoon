@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>钓鱼大冒险 · 静水泻湖</title>
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="app">
@@ -108,6 +107,13 @@
           </span>
           <span class="hud-btn-label">看岸边小镇</span>
         </button>
+        <button id="btn-open-island-map" class="pill-btn" type="button" title="打开静水主岛手绘地图与四大区域路牌传送（快捷键 M）">
+          <span class="hud-svg-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M3 5.2L7.5 3.6L12.5 5.4L17 3.8V14.8L12.5 16.4L7.5 14.6L3 16.2V5.2Z" fill="#F3E2BA" stroke="#6E4622" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 3.8V14.5M12.5 5.4V16.2" stroke="#9C7144" stroke-width="1.2"/><circle cx="10" cy="9.6" r="1.7" fill="#D45034"/></svg>
+          </span>
+          <span class="hud-btn-label">全岛地图</span>
+          <kbd class="mini-kbd">M</kbd>
+        </button>
         <button id="btn-photo-mode" class="pill-btn" type="button" title="进入 4K 超清全景与明信片拍照模式（快捷键 P）">
           <span class="hud-svg-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20" fill="none"><rect x="2.6" y="5.5" width="14.8" height="10.4" rx="2.4" fill="#F2E2BF" stroke="#6E4422" stroke-width="1.5"/><path d="M6.8 5.5L8 3.6H12L13.2 5.5" stroke="#6E4422" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="10.8" r="2.9" fill="#39978E" stroke="#225B55" stroke-width="1.4"/><circle cx="14.6" cy="8.1" r="0.9" fill="#D45034"/></svg>
@@ -133,6 +139,25 @@
             <svg viewBox="0 0 20 20" fill="none"><path d="M4 8.2H7L11.2 4.8V15.2L7 11.8H4V8.2Z" fill="#9A8A7B" stroke="#6B5C50" stroke-width="1.4" stroke-linejoin="round"/><path d="M13.6 7.8L17.2 12.2M17.2 7.8L13.6 12.2" stroke="#C84B34" stroke-width="1.8" stroke-linecap="round"/></svg>
           </span>
         </button>
+      </div>
+
+      <!-- v2.0 Full Stillwater Isle Storybook Cartographic Map & 4-Zone Fast-Travel Signposts -->
+      <div id="island-map-modal" class="catch-modal-backdrop hidden">
+        <div class="shop-card island-map-card">
+          <div class="hub-header">
+            <div>
+              <div class="shop-title">🗺️ 静水主岛全图 · 四区路牌驿站</div>
+              <div id="island-map-coords" class="shop-subtitle">点击任意路牌或图上地标即可一键直达</div>
+            </div>
+            <button id="btn-close-island-map" class="icon-close shop-close" aria-label="关闭">×</button>
+          </div>
+          <div class="island-map-layout">
+            <div class="island-map-canvas-wrap">
+              <canvas id="island-map-canvas" width="440" height="440"></canvas>
+            </div>
+            <div id="island-travel-grid" class="island-travel-grid"></div>
+          </div>
+        </div>
       </div>
 
       <!-- v1.1.5 12-Plot Sunny Garden Workbench, Seed Shop & Fish-Fertilizer / Eco-Bait Crafting Modal -->
@@ -407,9 +432,10 @@
       <!-- 4K Supersampled Panorama & Postcard Photo Mode Viewfinder Bar -->
       <div id="photo-mode-bar" class="photo-mode-bar hidden">
         <div class="photo-preset-row">
-          <button class="photo-preset-btn active" data-photo-preset="panorama_4k" type="button">4K 全景鸟瞰</button>
-          <button class="photo-preset-btn" data-photo-preset="village_postcard" type="button">渔村明信片</button>
-          <button class="photo-preset-btn" data-photo-preset="lighthouse_cape" type="button">海角灯塔画卷</button>
+          <button class="photo-preset-btn active" data-photo-preset="panorama_4k" type="button">4K 整岛全景</button>
+          <button class="photo-preset-btn" data-photo-preset="village_postcard" type="button">南湾渔村明信片</button>
+          <button class="photo-preset-btn" data-photo-preset="lighthouse_cape" type="button">东商港与灯塔</button>
+          <button class="photo-preset-btn" data-photo-preset="west_valley" type="button">西部风车农谷</button>
           <button class="photo-preset-btn" data-photo-preset="current" type="button">当前实景</button>
         </div>
         <div class="photo-controls-row">
@@ -461,7 +487,7 @@
         <div class="title-main">钓鱼大冒险 · 静水泻湖</div>
         <div class="title-sub">
           <span class="legend-line"><kbd>WASD</kbd> 划船/行走 · <kbd>Space</kbd> 抛竿/遛鱼</span>
-          <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>P</kbd> 4K拍照</span>
+          <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>M</kbd> 地图 · <kbd>P</kbd> 4K拍照</span>
         </div>
       </div>
 

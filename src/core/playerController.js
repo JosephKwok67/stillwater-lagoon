@@ -149,6 +149,43 @@ export function createPlayerController({
     eventBus.emit('ui:toast', { text: '已回到自家小屋码头', portrait: 'player', mood: 'neutral' });
   }
 
+  function teleportWalkerTo(x, z, yaw = Math.PI) {
+    transition.active = false;
+    const y = town.getWalkableElevation(x, z);
+    if (gameState.data.playerMode !== 'walking') {
+      const homeDock = town.docks[0];
+      boat.setOccupied(false);
+      boat.moorAt(homeDock.boatMoorPos, homeDock.boatMoorYaw);
+      scene.add(playerAvatar.root);
+      gameState.setPlayerMode('walking');
+    }
+    gameState.setInsideBuilding(null);
+    walkerState.pos.set(x, y, z);
+    walkerState.yaw = yaw;
+    walkerState.speed = 0;
+    playerAvatar.root.position.set(x, y, z);
+    playerAvatar.root.rotation.set(0, yaw, 0);
+    if (companion) {
+      companion.teleportNear(x + 0.75, y, z + 0.55, true);
+    }
+  }
+
+  function teleportBoatTo(x, z, yaw = 0.42) {
+    transition.active = false;
+    boat.state.pos.set(x, 0, z);
+    boat.state.yaw = yaw;
+    boat.state.speed = 0;
+    boat.state.angVel = 0;
+    gameState.setInsideBuilding(null);
+    if (gameState.data.playerMode !== 'sailing') {
+      gameState.setPlayerMode('sailing');
+    }
+    boat.setOccupied(true);
+    boat.seatMount.add(playerAvatar.root);
+    playerAvatar.root.position.set(0, 0, 0);
+    playerAvatar.root.rotation.set(0, 0, 0);
+  }
+
   function getActorWorldPos(out = new THREE.Vector3()) {
     if (gameState.data.playerMode === 'walking' || transition.active) {
       return out.copy(playerAvatar.root.position);
@@ -162,6 +199,8 @@ export function createPlayerController({
     disembarkAtDock,
     boardBoat,
     warpToHomeDock,
+    teleportWalkerTo,
+    teleportBoatTo,
     clearKeys,
     setVirtualInput,
     getActorWorldPos,

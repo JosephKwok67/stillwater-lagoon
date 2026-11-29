@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, clamp } from './noise.js';
-import { getWorldElevation, getShoreZ } from './terrain.js';
+import { getWorldElevation, getShoreZ, getTerrainSlope } from './terrain.js';
+import { isIslandDataReady, getIslandLots } from './world/islandData.js';
 import {
   createWoodPlankTexture,
   createStuccoTexture,
@@ -453,9 +454,30 @@ export function buildLakesideTown(scene) {
   }
 
   // =========================================================================
-  // 2. NEIGHBOR COTTAGES & STAGGERED HILLSIDE BACK ROW
+  // 2. NEIGHBOR COTTAGES, STAGGERED HILLSIDE BACK ROW & v2.0 TOWN NEIGHBORHOOD
   // =========================================================================
-  for (const vh of VILLAGE_HOUSE_SPECS) {
+  const useFullIsland = isIslandDataReady();
+  const islandLots = useFullIsland ? getIslandLots() : null;
+
+  // 10 curated extra residential cottages framing Market Square & Sunny Terrace Valley (v2.0!)
+  const v2ExtraTownHouses = useFullIsland
+    ? [
+        { x: 23.0, z: -44.0, rot: -0.35, w: 3.9, d: 3.1, h: 2.0, rh: 1.3, wallKey: 'peach', roofKey: 'red', shutterKey: 'teal' },
+        { x: -19.0, z: -68.0, rot: 0.25, w: 3.8, d: 3.0, h: 1.98, rh: 1.26, wallKey: 'cream', roofKey: 'slate', shutterKey: 'blue' },
+        { x: 14.0, z: -67.0, rot: -0.22, w: 4.0, d: 3.1, h: 2.04, rh: 1.32, wallKey: 'ochre', roofKey: 'terracotta', shutterKey: 'green' },
+        { x: 32.0, z: -46.0, rot: -0.26, w: 3.7, d: 2.9, h: 1.94, rh: 1.24, wallKey: 'sage', roofKey: 'slate', shutterKey: 'teal' },
+        { x: -34.0, z: -40.0, rot: 0.22, w: 4.0, d: 3.1, h: 2.02, rh: 1.3, wallKey: 'peach', roofKey: 'red', shutterKey: 'green' },
+        { x: -41.0, z: -67.0, rot: 0.16, w: 3.8, d: 3.0, h: 1.96, rh: 1.26, wallKey: 'cream', roofKey: 'terracotta', shutterKey: 'teal' },
+        { x: 38.0, z: -50.0, rot: -0.18, w: 3.7, d: 2.9, h: 1.94, rh: 1.24, wallKey: 'ochre', roofKey: 'slate', shutterKey: 'blue' },
+        { x: -21.0, z: -39.0, rot: 0.34, w: 3.7, d: 2.9, h: 1.92, rh: 1.24, wallKey: 'sage', roofKey: 'terracotta', shutterKey: 'green' },
+        { x: 13.0, z: -38.0, rot: -0.24, w: 3.8, d: 3.0, h: 1.98, rh: 1.28, wallKey: 'cream', roofKey: 'red', shutterKey: 'teal' },
+        { x: -31.5, z: -61.5, rot: 0.28, w: 3.8, d: 3.0, h: 1.96, rh: 1.26, wallKey: 'peach', roofKey: 'slate', shutterKey: 'blue' },
+      ]
+    : [];
+
+  const allHouseSpecs = [...VILLAGE_HOUSE_SPECS, ...v2ExtraTownHouses];
+
+  for (const vh of allHouseSpecs) {
     const vy = getWorldElevation(vh.x, vh.z);
     const house = createCottage({
       id: vh.id || '',
@@ -589,8 +611,102 @@ export function buildLakesideTown(scene) {
 
   buildInstancedFlagstones({ inlandVisualGroup, cobbleMat, rng });
 
+  // v2.0 Vacant Future Workshop Lots (wooden corner posts, rope rails & "待建工坊" signpost!)
+  const vacantLotAnchors = [];
+  if (useFullIsland && Array.isArray(islandLots?.buildingLots)) {
+    const vacantRopeMat = new THREE.MeshStandardMaterial({ color: 0xc9af7d, roughness: 0.92 });
+    const postGeo = new THREE.BoxGeometry(0.14, 0.76, 0.14);
+    for (const lot of islandLots.buildingLots) {
+      if (lot.state !== 'vacant') continue;
+      const [lx, , lz] = lot.position;
+      const ly = getWorldElevation(lx, lz);
+      const rot = lot.rotY || 0;
+      const lw = (lot.size?.[0] || 7.2) * 0.92;
+      const ld = (lot.size?.[1] || 6.0) * 0.92;
+
+      const lotGroup = new THREE.Group();
+      lotGroup.name = `VacantLot_${lot.id}`;
+      lotGroup.position.set(lx, ly, lz);
+      lotGroup.rotation.y = rot;
+
+      // Cozy Animal-Crossing style compacted ochre earth pad + grounded stone skirt + timber perimeter border
+      const padW = lw * 0.86;
+      const padD = ld * 0.86;
+      const skirt = new THREE.Mesh(
+        new THREE.BoxGeometry(padW + 0.18, 0.56, padD + 0.18),
+        stoneMat
+      );
+      skirt.position.y = -0.25;
+      skirt.receiveShadow = true;
+      lotGroup.add(skirt);
+
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(padW, 0.08, padD),
+        new THREE.MeshStandardMaterial({ color: 0xb99b70, roughness: 0.96 })
+      );
+      pad.position.y = 0.04;
+      pad.receiveShadow = true;
+      lotGroup.add(pad);
+
+      for (const sx of [-padW * 0.5, padW * 0.5]) {
+        for (const sz of [-padD * 0.5, padD * 0.5]) {
+          const p = new THREE.Mesh(postGeo, darkTimberMat);
+          p.position.set(sx, 0.36, sz);
+          p.castShadow = true;
+          lotGroup.add(p);
+        }
+      }
+      const railFront = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, padW, 6), vacantRopeMat);
+      railFront.rotation.z = Math.PI / 2;
+      railFront.position.set(0, 0.55, -padD * 0.5);
+      const railLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, padD, 6), vacantRopeMat);
+      railLeft.rotation.x = Math.PI / 2;
+      railLeft.position.set(-padW * 0.5, 0.55, 0);
+      const railRight = railLeft.clone();
+      railRight.position.x = padW * 0.5;
+      lotGroup.add(railFront, railLeft, railRight);
+
+      // Cute front wooden "For Future Workshop" signpost
+      const spPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 7), darkTimberMat);
+      spPost.position.set(0, 0.57, padD * 0.5 + 0.12);
+      const spBoard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.07), timberMat);
+      spBoard.position.set(0, 1.02, padD * 0.5 + 0.12);
+      spBoard.castShadow = true;
+      lotGroup.add(spPost, spBoard);
+
+      inlandVisualGroup.add(lotGroup);
+      vacantLotAnchors.push({
+        id: lot.id,
+        nameZh: lot.name || '待建工坊地块',
+        pos: new THREE.Vector3(lx + Math.sin(rot) * (padD * 0.5 + 0.25), ly + 0.9, lz + Math.cos(rot) * (padD * 0.5 + 0.25)),
+      });
+    }
+  }
+
   for (const [lx, lz] of getLanternPostSpots()) {
     addLanternPost(lx, getWorldElevation(lx, lz), lz, 1.82, false, inlandVisualGroup, -Math.PI * 0.5);
+  }
+  // Extra cozy lantern posts around Market Square, South-to-Plaza slope & East Harbor on v2.0 Full Island!
+  if (useFullIsland) {
+    const v2Lanterns = [
+      [-1.8, -32.2, 0.1],
+      [2.8, -37.2, -0.2],
+      [-9.8, -44.2, 0.65],
+      [9.8, -44.2, -0.65],
+      [-10.2, -54.5, 2.25],
+      [10.2, -54.5, -2.25],
+      [-4.6, -59.5, 0.0],
+      [4.6, -59.5, 0.0],
+      [19.5, -52.8, -1.55],
+      [35.5, -54.2, -1.55],
+      [48.5, -53.2, -1.55],
+      [57.8, -51.2, 1.4],
+      [-19.5, -47.2, 1.4],
+      [-44.5, -58.5, 0.8],
+    ];
+    for (const [lx, lz, rot] of v2Lanterns) {
+      addLanternPost(lx, getWorldElevation(lx, lz), lz, 1.92, false, inlandVisualGroup, rot);
+    }
   }
 
   // =========================================================================
@@ -646,7 +762,7 @@ export function buildLakesideTown(scene) {
     { x: stallX - 2.2, z: stallZ, r: 2.2 },
     { x: lhX, z: lhZ, r: 4.2 },
     { x: 19.65, z: -14.35, r: 2.4 },
-    ...VILLAGE_HOUSE_SPECS.map((h) => ({
+    ...allHouseSpecs.map((h) => ({
       x: h.x,
       z: h.z,
       // Generous canopy clearance so wide fir/pine boughs NEVER clip any hillside cottage roof, porch or chimney!
@@ -717,7 +833,10 @@ export function buildLakesideTown(scene) {
     if (isInsideQuayWallForbiddenZone(x, z, 0)) return false;
     if (isWalkableDeck(x, z)) return true;
     const elev = getWorldElevation(x, z);
-    return elev >= 0.08 && elev <= 4.4;
+    const maxElev = useFullIsland ? 19.5 : 4.4;
+    if (elev < 0.08 || elev > maxElev) return false;
+    if (useFullIsland && elev > 1.8 && getTerrainSlope(x, z) > 0.92) return false;
+    return true;
   }
 
   function resolveLandCollisions(pos, actorRadius = 0.28, extraCircles = null) {
@@ -787,6 +906,7 @@ export function buildLakesideTown(scene) {
     playerHome,
     farmPlotAnchor,
     noticeboardAnchor,
+    vacantLotAnchors,
     homeViewTarget: new THREE.Vector3(2.0, 5.2, -20.5),
     pierDockSpot: docks[0].boatMoorPos,
     isWalkableDeck,
@@ -914,7 +1034,7 @@ export function buildLakesideTown(scene) {
         swapped = true;
       }
 
-      // 4. Curated Scenic Promenade Benches & Terracotta Flower Planters (facing the lagoon!)
+      // 4. Curated Scenic Promenade, Market Square & East Harbor Benches (facing the square/lagoon!)
       const benchAsset = propMap.prop_promenade_bench;
       if (benchAsset?.geo && benchAsset?.mat) {
         const benchSpots = [
@@ -922,6 +1042,18 @@ export function buildLakesideTown(scene) {
           { x: 7.7, y: 1.15, z: getShoreZ(7.7) - 2.45, rot: -0.14, s: 0.96 }, // East promenade overlook
           { x: 20.6, y: getWorldElevation(20.6, -13.35), z: -13.35, rot: -0.58, s: 0.94 }, // Lighthouse cliff scenic seat
         ];
+        if (useFullIsland) {
+          const extraBenches = [
+            [-6.4, -42.5, 0.45],
+            [6.6, -42.6, -0.45],
+            [-6.8, -55.2, 2.5],
+            [6.8, -55.2, -2.5],
+            [52.6, -49.2, 0.85],
+          ];
+          for (const [bx, bz, brot] of extraBenches) {
+            benchSpots.push({ x: bx, y: getWorldElevation(bx, bz), z: bz, rot: brot, s: 0.96 });
+          }
+        }
         const inst = new THREE.InstancedMesh(benchAsset.geo, benchAsset.mat, benchSpots.length);
         inst.castShadow = true;
         inst.receiveShadow = true;
@@ -980,6 +1112,8 @@ export function buildLakesideTown(scene) {
      * the existing northern village hills with ZERO terrain alteration and zero water refraction cost!
      */
     attachBackdropMountainGlb(envData) {
+      // On the v2.0 360m Full Island, the real walkable Twin Peaks mountain ridge replaces the old backdrop mesh!
+      if (useFullIsland) return false;
       if (!envData || !envData.model) return false;
       if (backdropMountainNode) {
         inlandVisualGroup.remove(backdropMountainNode);

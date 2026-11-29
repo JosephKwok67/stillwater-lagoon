@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
+import { isIslandDataReady } from './world/islandData.js';
 import { FISH_SPECIES, buildSpeciesGeometry, createSpeciesTexture } from './fishCatalog.js';
 import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 
@@ -115,8 +116,35 @@ export function buildAquaticEcosystem(scene) {
     const maxSpawnDepth = ecoZone === 'shallow' ? -1.78 : ecoZone === 'reef' ? -2.65 : -9.0;
     const agents = [];
 
-    for (let i = 0; i < spec.count; i++) {
-      const zone = spec.zones[i % spec.zones.length];
+    // On v2.0 360m Full Island, naturally extend all 25 species to East Deepwater Harbor & the 3 outer resource reefs!
+    const v2OuterZones = isIslandDataReady()
+      ? ecoZone === 'deep'
+        ? [
+            { cx: 82, cz: -12, r: 22 },
+            { cx: 74, cz: 58, r: 24 },
+            { cx: 118, cz: -102, r: 22 },
+            { cx: -116, cz: -38, r: 20 },
+          ]
+        : ecoZone === 'reef'
+          ? [
+              { cx: -132, cz: -44, r: 16 },
+              { cx: 128, cz: -110, r: 17 },
+              { cx: 58, cz: 62, r: 15 },
+              { cx: 66, cz: -30, r: 12 },
+            ]
+          : [
+              { cx: -86, cz: 26, r: 12 },
+              { cx: 58, cz: -46, r: 9 },
+              { cx: -126, cz: -46, r: 8 },
+            ]
+      : [];
+    const totalSpawnCount = spec.count + (v2OuterZones.length ? Math.min(4, Math.max(2, Math.round(spec.count * 0.35))) : 0);
+
+    for (let i = 0; i < totalSpawnCount; i++) {
+      const zone =
+        i < spec.count
+          ? spec.zones[i % spec.zones.length]
+          : v2OuterZones[(i - spec.count) % v2OuterZones.length];
       let x = zone.cx;
       let z = zone.cz;
       let sbY = getWorldElevation(x, z);

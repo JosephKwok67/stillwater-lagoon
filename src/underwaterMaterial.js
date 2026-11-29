@@ -24,14 +24,31 @@ export function applyLagoonMaterialShader(
     swaySpeed = 1.4,
     isEmergentIslet = false,
     wetline = true,
+    splatTexture = null,
+    cobbleTexture = null,
+    splatBounds = null,
   } = {}
 ) {
+  const hasSplat = Boolean(splatTexture);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = underwaterSharedUniforms.uTime;
     shader.uniforms.uCausticsIntensity = underwaterSharedUniforms.uCausticsIntensity;
     shader.uniforms.uCausticsScale = { value: causticsScale };
     shader.uniforms.uSwayAmount = { value: swayAmount };
     shader.uniforms.uSwaySpeed = { value: swaySpeed };
+    if (hasSplat) {
+      shader.uniforms.uSplatMap = { value: splatTexture };
+      shader.uniforms.uCobbleMap = { value: cobbleTexture };
+      shader.uniforms.uSplatMin = {
+        value: new THREE.Vector2(splatBounds?.minX ?? -180, splatBounds?.minZ ?? -180),
+      };
+      shader.uniforms.uSplatSpan = {
+        value: new THREE.Vector2(
+          (splatBounds?.maxX ?? 180) - (splatBounds?.minX ?? -180),
+          (splatBounds?.maxZ ?? 180) - (splatBounds?.minZ ?? -180)
+        ),
+      };
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -102,12 +119,73 @@ export function applyLagoonMaterialShader(
         // Subtle darkened wet stone/sand ring right along the waterline
         float wetBand = smoothstep(-0.18, 0.02, vLagoonWorldPos.y) * (1.0 - smoothstep(0.05, 0.24, vLagoonWorldPos.y));
         diffuseColor.rgb *= mix(1.0, 0.72, wetBand * 0.85);
-        // Subtle painterly gouache grass & soil brushstroke variation on land terrain
+        // Organic non-repeating gouache brushstroke mottling on land terrain (zero directional stripes!)
         if (vLagoonWorldPos.y > 0.25) {
-          float brush1 = sin(vLagoonWorldPos.x * 1.9 + cos(vLagoonWorldPos.z * 1.7)) * cos(vLagoonWorldPos.z * 2.1 - sin(vLagoonWorldPos.x * 1.4));
-          float brush2 = sin(vLagoonWorldPos.x * 5.2 - vLagoonWorldPos.z * 4.3);
+          float brush1 = terrainNoise2D(vLagoonWorldPos.xz * 0.34) * 2.0 - 1.0;
+          float brush2 = terrainNoise2D(vLagoonWorldPos.xz * 1.15 + vec2(17.3, -9.1)) * 2.0 - 1.0;
           float landBlend = smoothstep(0.25, 0.75, vLagoonWorldPos.y);
-          diffuseColor.rgb *= 1.0 + (brush1 * 0.075 + brush2 * 0.035) * landBlend;
+          diffuseColor.rgb *= 1.0 + (brush1 * 0.075 + brush2 * 0.04) * landBlend;
+        }
+      `
+      : '';
+
+    const splatUniformDecl = hasSplat
+      ? `
+        uniform sampler2D uSplatMap;
+        uniform sampler2D uCobbleMap;
+        uniform vec2 uSplatMin;
+        uniform vec2 uSplatSpan;
+      `
+      : '';
+
+    const splatSnippet = hasSplat
+      ? `
+        // 4-Channel Ghibli Watercolour Island Splatmap (R=Road/Plaza, G=Meadow, B=Sand/Rock, A=Farm Terrace)
+        float landMask = smoothstep(0.06, 0.36, vLagoonWorldPos.y);
+        if (landMask > 0.001) {
+          vec2 spUV = clamp((vLagoonWorldPos.xz - uSplatMin) / uSplatSpan, 0.0, 1.0);
+          vec4 sp = texture2D(uSplatMap, spUV);
+          float wSum = sp.r + sp.g + sp.b + sp.a;
+          if (wSum > 0.02) {
+            sp /= wSum;
+            float macroN = terrainNoise2D(vLagoonWorldPos.xz * 0.085) * 0.65 + terrainNoise2D(vLagoonWorldPos.xz * 0.21 + vec2(5.2, 11.4)) * 0.35;
+            float microN = terrainNoise2D(vLagoonWorldPos.xz * 0.68 + vec2(-8.3, 4.7));
+
+            // R: Warm cobblestone Market Square & East Harbor vs sunlit dirt roads in West Valley & North Forest
+            vec3 cobTex = texture2D(uCobbleMap, vLagoonWorldPos.xz * 0.28).rgb;
+            float isDirtZone = clamp(
+              smoothstep(-16.0, -24.0, vLagoonWorldPos.x) + smoothstep(-68.0, -78.0, vLagoonWorldPos.z),
+              0.0,
+              1.0
+            );
+            vec3 plazaCol = mix(vec3(0.43, 0.40, 0.34), vec3(0.57, 0.53, 0.45), cobTex.r);
+            vec3 dirtCol = mix(vec3(0.44, 0.33, 0.20), vec3(0.55, 0.43, 0.27), microN * 0.65 + macroN * 0.35);
+            vec3 roadCol = mix(plazaCol, dirtCol, isDirtZone * 0.88);
+
+            // G: Luminous Ghibli meadow green matching grass.js roots + warm sunlit ridge variation
+            float highLift = smoothstep(5.5, 13.5, vLagoonWorldPos.y);
+            vec3 grassCol = mix(vec3(0.09, 0.26, 0.06), vec3(0.19, 0.39, 0.09), macroN * 0.72 + microN * 0.28);
+            grassCol = mix(grassCol, vec3(0.15, 0.34, 0.11), highLift * 0.52);
+
+            // B: Warm coastal golden sand near water -> sunlit weathered coastal granite on steep/high cliffs
+            float slopeAmt = clamp(1.0 - vLagoonWorldNormal.y, 0.0, 1.0);
+            float rockMix = clamp(smoothstep(1.35, 3.6, vLagoonWorldPos.y) + smoothstep(0.15, 0.36, slopeAmt), 0.0, 1.0);
+            vec3 sandCol = mix(vec3(0.66, 0.58, 0.36), vec3(0.76, 0.68, 0.45), microN);
+            vec3 rockCol = mix(vec3(0.28, 0.27, 0.23), vec3(0.45, 0.42, 0.35), macroN * 0.65 + microN * 0.35);
+            vec3 sandRockCol = mix(sandCol, rockCol, rockMix);
+
+            // A: Sun-warmed furrowed farmland terrace soil (with delicate parallel furrow stripes!)
+            float furrow = sin((vLagoonWorldPos.x * 0.14 + vLagoonWorldPos.z * 0.99) * 14.0) * 0.5 + 0.5;
+            vec3 farmCol = mix(vec3(0.22, 0.12, 0.06), vec3(0.35, 0.21, 0.10), furrow * 0.75 + microN * 0.25);
+
+            vec3 splatRgb = roadCol * sp.r + grassCol * sp.g + sandRockCol * sp.b + farmCol * sp.a;
+            // Steep coastal embankments (e.g., East Harbor cliff rim & Twin Peaks outcrops) naturally show warm granite!
+            float steepCliff = smoothstep(0.14, 0.36, slopeAmt) * smoothstep(0.32, 1.45, vLagoonWorldPos.y);
+            splatRgb = mix(splatRgb, rockCol, steepCliff * 0.82);
+
+            // Blend seamlessly over vertex bathymetry color above waterline
+            diffuseColor.rgb = mix(diffuseColor.rgb, splatRgb, landMask);
+          }
         }
       `
       : '';
@@ -119,8 +197,26 @@ export function applyLagoonMaterialShader(
         uniform float uTime;
         uniform float uCausticsIntensity;
         uniform float uCausticsScale;
+        ${splatUniformDecl}
         varying vec3 vLagoonWorldPos;
         varying vec3 vLagoonWorldNormal;
+
+        float terrainHash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float terrainNoise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(terrainHash(i + vec2(0.0, 0.0)), terrainHash(i + vec2(1.0, 0.0)), u.x),
+            mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
 
         // Organic non-grid domain-warped caustic shimmer
         float causticPattern(vec2 uv, float t) {
@@ -142,6 +238,7 @@ export function applyLagoonMaterialShader(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        ${splatSnippet}
         ${isletSnippet}
         ${wetlineSnippet}
         `
@@ -164,7 +261,7 @@ export function applyLagoonMaterialShader(
   };
 
   material.customProgramCacheKey = () =>
-    `lagoon_v2_${causticsScale}_${swayAmount}_${isEmergentIslet ? 1 : 0}_${wetline ? 1 : 0}`;
+    `lagoon_v3_${causticsScale}_${swayAmount}_${isEmergentIslet ? 1 : 0}_${wetline ? 1 : 0}_${hasSplat ? 1 : 0}`;
 
   return material;
 }

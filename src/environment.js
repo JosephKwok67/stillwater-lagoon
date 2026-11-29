@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { mulberry32, fbm2D, fbm3D, smoothstep, clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
+import {
+  isIslandDataReady,
+  createIslandSplatTexture,
+  getIslandBounds,
+} from './world/islandData.js';
 import { applyLagoonMaterialShader } from './underwaterMaterial.js';
 import {
   createSeabedTexture,
   createUnderwaterRockTextures,
   createDryRockTexture,
   createLilyPadTexture,
+  createCobbleTexture,
 } from './textures.js';
 
 export { getWorldElevation as getSeabedHeight };
@@ -359,9 +365,12 @@ export function buildLagoonEnvironment(scene) {
   const lilyPadTex = createLilyPadTexture();
 
   // -------------------------------------------------------------------------
-  // 1. Expanded Lagoon Seabed & Sculpted Coastal Village Terrain (164 x 164)
+  // 1. v2.0 Full 360m × 360m Stillwater Isle Terrain + Seamless Outer Ocean Floor Skirt
   // -------------------------------------------------------------------------
-  const seabedGeo = new THREE.PlaneGeometry(164, 164, 184, 184);
+  const useFullIsland = isIslandDataReady();
+  const terrainSize = useFullIsland ? 360 : 164;
+  const terrainSegs = useFullIsland ? 256 : 184;
+  const seabedGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs);
   seabedGeo.rotateX(-Math.PI / 2);
   const sbPos = seabedGeo.attributes.position;
   for (let i = 0; i < sbPos.count; i++) {
@@ -392,10 +401,10 @@ export function buildLagoonEnvironment(scene) {
       if (depth < 1.95) {
         tmpCol.lerpColors(colShallow, colMid, smoothstep(0.55, 1.95, depth));
       } else {
-        tmpCol.lerpColors(colMid, colDeep, smoothstep(1.95, 3.8, depth));
+        tmpCol.lerpColors(colMid, colDeep, smoothstep(1.95, 4.3, depth));
       }
-      // Warm sandy shoal tint approaching the beach cove
-      tmpCol.lerp(colSand, (1.0 - smoothstep(0.22, 0.95, depth)) * 0.55);
+      // Warm sandy shoal tint approaching coastal beaches & islets
+      tmpCol.lerp(colSand, (1.0 - smoothstep(0.22, 1.05, depth)) * 0.55);
     } else if (y < 0.58) {
       // Sun-warmed sandy coastal beach blending gently into meadow grass
       tmpCol.lerpColors(colSand, colGrassA, smoothstep(0.18, 0.56, y));
@@ -414,17 +423,39 @@ export function buildLagoonEnvironment(scene) {
   }
   seabedGeo.setAttribute('color', new THREE.BufferAttribute(sbColors, 3));
 
+  const splatTex = useFullIsland ? createIslandSplatTexture() : null;
+  const cobbleTex = useFullIsland ? createCobbleTexture() : null;
   const seabedMat = applyLagoonMaterialShader(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.93,
       metalness: 0.0,
     }),
-    { causticsScale: 1.15, wetline: true }
+    {
+      causticsScale: 1.15,
+      wetline: true,
+      splatTexture: splatTex,
+      cobbleTexture: cobbleTex,
+      splatBounds: useFullIsland ? getIslandBounds() : null,
+    }
   );
   const seabedMesh = new THREE.Mesh(seabedGeo, seabedMat);
   seabedMesh.receiveShadow = true;
   envGroup.add(seabedMesh);
+
+  // Seamless deep outer ocean floor skirt extending out to 780m so water refraction never hits void!
+  if (useFullIsland) {
+    const outerFloorGeo = new THREE.RingGeometry(176, 420, 48, 2);
+    outerFloorGeo.rotateX(-Math.PI / 2);
+    const outerFloorMat = new THREE.MeshStandardMaterial({
+      color: 0x0b3f54,
+      roughness: 0.98,
+      metalness: 0.0,
+    });
+    const outerFloorMesh = new THREE.Mesh(outerFloorGeo, outerFloorMat);
+    outerFloorMesh.position.y = -4.92;
+    envGroup.add(outerFloorMesh);
+  }
 
   // -------------------------------------------------------------------------
   // 2. Emergent Mossy Islets (upper-left hero islets + perimeter exploration islets)
@@ -461,7 +492,9 @@ export function buildLagoonEnvironment(scene) {
   procIsletGroup.name = 'Lagoon_ProceduralIslets';
   envGroup.add(procIsletGroup);
 
-  for (const sp of isletSpecs) {
+  const activeIsletSpecs = isletSpecs.filter((sp) => getWorldElevation(sp.x, sp.z) < -0.22);
+
+  for (const sp of activeIsletSpecs) {
     const geo = createIsletGeometry(sp.seed, {
       rx: sp.rx,
       rz: sp.rz,
@@ -496,7 +529,7 @@ export function buildLagoonEnvironment(scene) {
     const peakSpots = [];
     const lowRockSpots = [];
 
-    for (const sp of isletSpecs) {
+    for (const sp of activeIsletSpecs) {
       if (sp.h < 0.5 && assetMap.rock_shore_wide) {
         lowRockSpots.push(sp);
       } else if (sp.peaked && assetMap.islet_peak) {

@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { mulberry32, fbm2D, smoothstep, clamp } from './noise.js';
 import { getWorldElevation, getShoreZ } from './terrain.js';
 import {
+  isIslandDataReady,
+  sampleIslandSplat,
+  isPointNearIslandStructure,
+  getDistanceToIslandRoad,
+} from './world/islandData.js';
+import {
   PROMENADE_SPEC,
   PIER_SPECS,
   FLAGSTONE_LANE,
@@ -21,14 +27,11 @@ import {
  * - 水面折射离屏通道自动跳过草地渲染（零额外开销）
  */
 
-// Mirrors the seabed/terrain PlaneGeometry in environment.js (164 x 164, 184 x 184 segments)
-const TERRAIN_SIZE = 164;
-const TERRAIN_SEGS = 184;
-const TERRAIN_CELL = TERRAIN_SIZE / TERRAIN_SEGS;
-const TERRAIN_HALF = TERRAIN_SIZE / 2;
-
-const CHUNK_SIZE = 8;
-const GRID_STEP = 0.255; // Lush painterly carpet (~15 candidate tufts / m² before masks)
+// Mirrors the seabed/terrain PlaneGeometry in environment.js (auto-scales to 360m on v2.0 Full Island!)
+const LEGACY_TERRAIN_SIZE = 164;
+const LEGACY_TERRAIN_SEGS = 184;
+const FULL_TERRAIN_SIZE = 360;
+const FULL_TERRAIN_SEGS = 256;
 
 const WIND_BY_PRESET = { sunny: 0.56, morning: 0.36, sunset: 0.44, overcast: 0.86, night: 0.30 };
 
@@ -38,8 +41,8 @@ export const meadowUniforms = {
   uWindStrength: { value: 0.56 },
   uPushA: { value: new THREE.Vector4(0, 0, 0.95, 0) },
   uPushB: { value: new THREE.Vector4(0, 0, 0.62, 0) },
-  uFadeNear: { value: 66 },
-  uFadeFar: { value: 92 },
+  uFadeNear: { value: 68 },
+  uFadeFar: { value: 98 },
   uDaylight: { value: 1 },
   uRootCol: { value: new THREE.Color('#2b6b28') },
   uMidCol: { value: new THREE.Color('#519e2e') },
@@ -355,23 +358,25 @@ function createMeadowMaterial(isFlower) {
 // Terrain-exact height sampling (matches environment.js triangle mesh)
 // ---------------------------------------------------------------------------
 
-function createTerrainSampler() {
-  const n = TERRAIN_SEGS + 1;
+function createTerrainSampler(terrainSize, terrainSegs) {
+  const terrainCell = terrainSize / terrainSegs;
+  const terrainHalf = terrainSize / 2;
+  const n = terrainSegs + 1;
   const heights = new Float32Array(n * n);
   for (let iy = 0; iy < n; iy++) {
-    const z = iy * TERRAIN_CELL - TERRAIN_HALF;
+    const z = iy * terrainCell - terrainHalf;
     for (let ix = 0; ix < n; ix++) {
-      heights[iy * n + ix] = getWorldElevation(ix * TERRAIN_CELL - TERRAIN_HALF, z);
+      heights[iy * n + ix] = getWorldElevation(ix * terrainCell - terrainHalf, z);
     }
   }
 
   const out = { y: 0, slope: 0 };
   function sample(x, z) {
-    const u = (x + TERRAIN_HALF) / TERRAIN_CELL;
-    const v = (z + TERRAIN_HALF) / TERRAIN_CELL;
+    const u = (x + terrainHalf) / terrainCell;
+    const v = (z + terrainHalf) / terrainCell;
     const ix = Math.floor(u);
     const iy = Math.floor(v);
-    if (ix < 0 || iy < 0 || ix >= TERRAIN_SEGS || iy >= TERRAIN_SEGS) return null;
+    if (ix < 0 || iy < 0 || ix >= terrainSegs || iy >= terrainSegs) return null;
     const fx = u - ix;
     const fz = v - iy;
     const ha = heights[iy * n + ix];
@@ -389,15 +394,15 @@ function createTerrainSampler() {
       dx = hc - hb;
       dz = hc - hd;
     }
-    out.slope = Math.hypot(dx, dz) / TERRAIN_CELL;
+    out.slope = Math.hypot(dx, dz) / terrainCell;
     return out;
   }
 
   function chunkMaxHeight(x0, z0, size) {
-    const i0 = clamp(Math.floor((x0 + TERRAIN_HALF) / TERRAIN_CELL), 0, TERRAIN_SEGS);
-    const i1 = clamp(Math.ceil((x0 + size + TERRAIN_HALF) / TERRAIN_CELL), 0, TERRAIN_SEGS);
-    const j0 = clamp(Math.floor((z0 + TERRAIN_HALF) / TERRAIN_CELL), 0, TERRAIN_SEGS);
-    const j1 = clamp(Math.ceil((z0 + size + TERRAIN_HALF) / TERRAIN_CELL), 0, TERRAIN_SEGS);
+    const i0 = clamp(Math.floor((x0 + terrainHalf) / terrainCell), 0, terrainSegs);
+    const i1 = clamp(Math.ceil((x0 + size + terrainHalf) / terrainCell), 0, terrainSegs);
+    const j0 = clamp(Math.floor((z0 + terrainHalf) / terrainCell), 0, terrainSegs);
+    const j1 = clamp(Math.ceil((z0 + size + terrainHalf) / terrainCell), 0, terrainSegs);
     let m = -Infinity;
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) m = Math.max(m, heights[j * n + i]);
@@ -446,8 +451,15 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
   group.name = 'MeadowGrass';
   scene.add(group);
 
+  const useFullIsland = isIslandDataReady();
+  const terrainSize = useFullIsland ? FULL_TERRAIN_SIZE : LEGACY_TERRAIN_SIZE;
+  const terrainSegs = useFullIsland ? FULL_TERRAIN_SEGS : LEGACY_TERRAIN_SEGS;
+  const terrainHalf = terrainSize / 2;
+  const chunkSize = useFullIsland ? 14 : 8;
+  const splatTmp = { road: 0, grass: 1, sandRock: 0, farm: 0 };
+
   const rng = mulberry32(20261128);
-  const terrain = createTerrainSampler();
+  const terrain = createTerrainSampler(terrainSize, terrainSegs);
   const tuftGeo = createTuftGeometry(77, 7, 2);
   const flowerGeo = createFlowerGeometry();
   const grassMat = createMeadowMaterial(false);
@@ -463,12 +475,23 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
    * feathers organically instead of ending in a rigid rectangular cutout.
    */
   function getPlacementScale(x, z) {
-    const zShore = getShoreZ(x);
     const edgeJitter = (fbm2D(x * 0.85 + 2.1, z * 0.85 - 1.7, 2) - 0.5) * 0.14;
     let edgeFactor = 1.0;
 
+    // 0. Full v2.0 Island splatmap + plaza/roads/lots/farmland terrace exclusion!
+    if (useFullIsland) {
+      sampleIslandSplat(x, z, splatTmp);
+      if (splatTmp.road > 0.24 || splatTmp.farm > 0.22 || splatTmp.sandRock > 0.46) return 0;
+      if (isPointNearIslandStructure(x, z, 0.35)) return 0;
+      const roadD = getDistanceToIslandRoad(x, z);
+      if (roadD < 0.25) return 0;
+      if (roadD < 0.95) edgeFactor = Math.min(edgeFactor, 0.58 + ((roadD - 0.25) / 0.7) * 0.42);
+    }
+
+    const zShore = getShoreZ(x);
+
     // 1. Cobblestone promenade + stone quay coping (from single-source PROMENADE_SPEC)
-    if (x > PROMENADE_SPEC.startX - 0.18 && x < PROMENADE_SPEC.endX + 0.18) {
+    if (x > PROMENADE_SPEC.startX - 0.18 && x < PROMENADE_SPEC.endX + 0.18 && z > -26.5) {
       const promBack = zShore - promBackOffset + edgeJitter;
       if (z > promBack) return 0;
       const dProm = promBack - z;
@@ -567,26 +590,33 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
     }
   };
 
-  const chunkMin = -TERRAIN_HALF + 2;
-  const chunkMax = TERRAIN_HALF - 2;
+  const chunkMin = -terrainHalf + 4;
+  const chunkMax = terrainHalf - 4;
 
-  for (let x0 = chunkMin; x0 < chunkMax; x0 += CHUNK_SIZE) {
-    for (let z0 = chunkMin; z0 < chunkMax; z0 += CHUNK_SIZE) {
-      if (terrain.chunkMaxHeight(x0, z0, CHUNK_SIZE) < 0.5) continue;
+  for (let x0 = chunkMin; x0 < chunkMax; x0 += chunkSize) {
+    for (let z0 = chunkMin; z0 < chunkMax; z0 += chunkSize) {
+      if (terrain.chunkMaxHeight(x0, z0, chunkSize) < 0.5) continue;
+
+      // Adaptive lushness: finest carpet around South Cove & Central Market Square, broader painterly strokes on outer island hills!
+      const cx = x0 + chunkSize * 0.5;
+      const cz = z0 + chunkSize * 0.5;
+      const inCoreZone = !useFullIsland || (cx > -32 && cx < 36 && cz > -72 && cz < -8);
+      const gridStep = inCoreZone ? 0.275 : 0.54;
+      const widthBoost = inCoreZone ? 1.0 : 1.38;
 
       const tufts = [];
       const flowers = [];
 
-      for (let gx = x0 + GRID_STEP * 0.5; gx < x0 + CHUNK_SIZE; gx += GRID_STEP) {
-        for (let gz = z0 + GRID_STEP * 0.5; gz < z0 + CHUNK_SIZE; gz += GRID_STEP) {
-          const x = gx + (rng() - 0.5) * GRID_STEP * 0.94;
-          const z = gz + (rng() - 0.5) * GRID_STEP * 0.94;
+      for (let gx = x0 + gridStep * 0.5; gx < x0 + chunkSize; gx += gridStep) {
+        for (let gz = z0 + gridStep * 0.5; gz < z0 + chunkSize; gz += gridStep) {
+          const x = gx + (rng() - 0.5) * gridStep * 0.94;
+          const z = gz + (rng() - 0.5) * gridStep * 0.94;
           const s = terrain.sample(x, z);
           if (!s || s.y < 0.5) continue;
           const y = s.y;
 
           // Sand -> grass shoreline fade, bare rocky cliff faces
-          let dens = smoothstep(0.5, 0.82, y) * (1 - smoothstep(1.05, 1.85, s.slope));
+          let dens = smoothstep(0.5, 0.82, y) * (1 - smoothstep(0.95, 1.65, s.slope));
           if (dens <= 0.001) continue;
 
           // Zones: cozy trimmed village lawn vs. lush tall Ghibli meadow hills
@@ -601,11 +631,7 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
           const lawnH = 0.19 + tallN * 0.12;
           const baseHeight = THREE.MathUtils.lerp(meadowH, lawnH, lawnW);
 
-          // Keep village & visible hillside lush; gently thin distant perimeter beyond 46m for fast frame rate
-          const distFromVillage = Math.hypot(x - 2, z + 24);
-          const farFromVillage = smoothstep(42, 66, distFromVillage);
           dens *= THREE.MathUtils.lerp(0.84 + 0.16 * smoothstep(0.28, 0.62, tallN), 1.0, lawnW);
-          dens *= 1 - farFromVillage * 0.52;
           dens *= quality;
           if (rng() > dens) continue;
 
@@ -625,7 +651,7 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
           );
 
           const tuftH = baseHeight * edgeScale * (0.8 + rng() * 0.42);
-          const tuftScale = (1.02 + rng() * 0.58) * (0.82 + 0.18 * edgeScale);
+          const tuftScale = (1.02 + rng() * 0.58) * (0.82 + 0.18 * edgeScale) * widthBoost;
           tufts.push({
             x,
             y: y - 0.025,
