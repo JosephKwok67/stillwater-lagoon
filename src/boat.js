@@ -532,10 +532,47 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
   let rightDragTimer = 0;
   const oarTipWorld = new THREE.Vector3();
 
+  let glbBoatRoot = null;
+  let glbOarPort = null;
+  let glbOarStarboard = null;
+  let glbLanternGlassMat = null;
+
   return {
     root: boatRoot,
     seatMount,
     state,
+
+    /**
+     * Hot-swaps the procedural lofted rowboat hull & oars with Codex+Blender's
+     * hand-painted `rowboat_v1.glb` while keeping seatMount, restingRod, lanternLight,
+     * rowlock-pivoted oar animation, and water-wake ripples 100% synced!
+     */
+    attachRowboatGlb(glbData) {
+      if (!glbData || !glbData.model) return false;
+      if (glbBoatRoot) boatVisual.remove(glbBoatRoot);
+
+      // Hide procedural hull meshes (preserve restingRod & reparent bow lanternLight onto boatVisual!)
+      for (const ch of hullGroup.children) {
+        if (ch === restingRod || ch.isLight) continue;
+        ch.visible = false;
+      }
+      if (lanternLight) {
+        lanternLight.position.set(1.12, 0.56, 0.0);
+        lanternLight.distance = 4.8;
+        boatVisual.add(lanternLight);
+      }
+      oarLeft.visible = false;
+      oarRight.visible = false;
+
+      glbBoatRoot = glbData.model;
+      glbBoatRoot.name = 'Rowboat_GLB';
+      boatVisual.add(glbBoatRoot);
+
+      glbOarPort = glbData.oarPort || null;
+      glbOarStarboard = glbData.oarStarboard || null;
+      glbLanternGlassMat = glbData.lanternGlassMat || null;
+      return true;
+    },
 
     setOccupied(occupied) {
       state.occupied = Boolean(occupied);
@@ -658,8 +695,8 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       boatVisual.rotation.z = THREE.MathUtils.lerp(boatVisual.rotation.z, targetPitch, clampedDt * 5);
 
       lanternLight.intensity =
-        0.65 +
-        nightGlow * 1.25 +
+        0.75 +
+        nightGlow * 2.15 +
         Math.sin(elapsedTime * 4.5) * 0.08 +
         Math.cos(elapsedTime * 7.3) * 0.05;
 
@@ -694,6 +731,14 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         oarLeft.rotation.x = THREE.MathUtils.lerp(oarLeft.rotation.x, 0.06, clampedDt * 5);
         oarRight.rotation.y = THREE.MathUtils.lerp(oarRight.rotation.y, 0.78, clampedDt * 5);
         oarRight.rotation.x = THREE.MathUtils.lerp(oarRight.rotation.x, -0.06, clampedDt * 5);
+        if (glbOarPort) {
+          glbOarPort.rotation.y = THREE.MathUtils.lerp(glbOarPort.rotation.y, -0.32, clampedDt * 5);
+          glbOarPort.rotation.x = THREE.MathUtils.lerp(glbOarPort.rotation.x, 0.04, clampedDt * 5);
+        }
+        if (glbOarStarboard) {
+          glbOarStarboard.rotation.y = THREE.MathUtils.lerp(glbOarStarboard.rotation.y, 0.32, clampedDt * 5);
+          glbOarStarboard.rotation.x = THREE.MathUtils.lerp(glbOarStarboard.rotation.x, -0.04, clampedDt * 5);
+        }
       } else {
         const sweepL = Math.sin(state.rowPhase) * 0.58 * leftPower + Math.sin(elapsedTime * 1.2) * 0.035;
         const dipL = -0.25 + Math.cos(state.rowPhase) * 0.17 * leftPower;
@@ -704,6 +749,18 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         const dipR = -0.25 + Math.cos(state.rowPhase) * 0.17 * rightPower;
         oarRight.rotation.y = 0.22 - sweepR;
         oarRight.rotation.x = dipR;
+
+        if (glbOarPort) {
+          glbOarPort.rotation.y = 0.26 + sweepL * 0.92;
+          glbOarPort.rotation.x = -dipL * 0.88;
+        }
+        if (glbOarStarboard) {
+          glbOarStarboard.rotation.y = -0.26 - sweepR * 0.92;
+          glbOarStarboard.rotation.x = dipR * 0.88;
+        }
+      }
+      if (glbLanternGlassMat) {
+        glbLanternGlassMat.emissiveIntensity = 0.85 + nightGlow * 2.65;
       }
 
       boatRoot.updateMatrixWorld(true);

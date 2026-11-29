@@ -391,3 +391,174 @@ export function loadLagoonRockGlb(url, { causticsScale = 0.85, wetline = true } 
     );
   });
 }
+
+/**
+ * Loads the hero hand-painted wooden rowboat GLB (`rowboat_v1.glb`), extracting:
+ *   - `model`: root scene containing `Boat_Body`, `Boat_Lantern_Glass`, `Boat_Oar_L`, `Boat_Oar_R`
+ *   - `oarLeft` / `oarRight`: exact rowlock-pivoted oar nodes (note Blender +Y -> glTF -Z!)
+ *   - `lanternGlassMat`: warm glowing amber glass material synced with `nightGlow`
+ */
+export function loadRowboatGlb(url) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        const model = gltf.scene;
+        let oarPort = null; // -Z in Three.js (+Y in Blender -> Boat_Oar_R)
+        let oarStarboard = null; // +Z in Three.js (-Y in Blender -> Boat_Oar_L)
+        let lanternGlassMat = null;
+
+        model.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('lantern_glass')) {
+            if (obj.material) {
+              obj.material = obj.material.clone();
+              obj.material.emissive = new THREE.Color(0xffbe4a);
+              obj.material.emissiveIntensity = 1.35;
+              lanternGlassMat = obj.material;
+            }
+          } else if (obj.material && obj.material.isMeshStandardMaterial) {
+            obj.material.roughness = 0.80;
+            obj.material.metalness = 0.04;
+          }
+          // Match Three.js port (-Z) vs starboard (+Z) by actual pivot Z coordinate!
+          if (n.includes('boat_oar')) {
+            if (obj.position.z < 0) oarPort = obj;
+            else oarStarboard = obj;
+          }
+        });
+
+        resolve({ model, oarPort, oarStarboard, lanternGlassMat });
+      },
+      undefined,
+      (err) => reject(err)
+    );
+  });
+}
+
+/**
+ * Loads a GPU-instanceable Village Prop or Flowering Bush GLB (`prop_*.glb`).
+ * Supports optional coastal wind sway (for hydrangea & coastal shrubs) and extracts
+ * separate glowing `Lantern_Glass` mesh when present (`prop_harbor_lantern.glb`).
+ */
+export function loadPropGlb(url, { windSway = false } = {}) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        gltf.scene.updateMatrixWorld(true);
+        let bodyMesh = null;
+        let glassMesh = null;
+        gltf.scene.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('lantern_glass') || n.includes('window_glass')) {
+            glassMesh = obj;
+          } else if (!bodyMesh) {
+            bodyMesh = obj;
+          }
+        });
+        if (!bodyMesh) {
+          reject(new Error(`No body mesh in prop GLB: ${url}`));
+          return;
+        }
+        const geo = bodyMesh.geometry.clone();
+        geo.applyMatrix4(bodyMesh.matrixWorld);
+        const rawMat = Array.isArray(bodyMesh.material) ? bodyMesh.material[0] : bodyMesh.material;
+        const mat = rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff });
+        if (mat.isMeshStandardMaterial) {
+          mat.roughness = windSway ? 0.88 : 0.84;
+          mat.metalness = 0.02;
+        }
+        if (windSway) {
+          mat.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = meadowUniforms.uTime;
+            shader.uniforms.uWindDir = meadowUniforms.uWindDir;
+            shader.uniforms.uWindStrength = meadowUniforms.uWindStrength;
+            shader.vertexShader = shader.vertexShader
+              .replace(
+                '#include <common>',
+                `#include <common>
+                uniform float uTime;
+                uniform vec2 uWindDir;
+                uniform float uWindStrength;
+                `
+              )
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                {
+                  float bW = clamp(position.y * 1.15, 0.0, 1.0);
+                  float bPhase = 0.0;
+                  #ifdef USE_INSTANCING
+                    bPhase = instanceMatrix[3][0] * 0.65 + instanceMatrix[3][2] * 0.55;
+                  #endif
+                  float sway = sin(uTime * 1.65 + bPhase) * 0.65 + sin(uTime * 3.1 + bPhase * 1.7 + position.x * 2.5) * 0.35;
+                  float amp = 0.028 * uWindStrength * bW * bW;
+                  transformed.x += uWindDir.x * sway * amp;
+                  transformed.z += uWindDir.y * sway * amp;
+                }
+                `
+              );
+          };
+          mat.customProgramCacheKey = () => 'coastal_bush_sway_v1';
+        }
+
+        let glassGeo = null;
+        let glassMat = null;
+        if (glassMesh) {
+          glassGeo = glassMesh.geometry.clone();
+          glassGeo.applyMatrix4(glassMesh.matrixWorld);
+          glassMat = new THREE.MeshStandardMaterial({
+            color: 0xfff0b2,
+            emissive: 0xffc04d,
+            emissiveIntensity: 1.5,
+            roughness: 0.22,
+          });
+        }
+        resolve({ geo, mat, glassGeo, glassMat });
+      },
+      undefined,
+      (err) => reject(err)
+    );
+  });
+}
+
+/**
+ * Loads a Hillside Background Cottage GLB (`house_hillside_dormer.glb` / `house_hillside_stonebase.glb`)
+ * returning cloned-ready `{ model, windowMat }` so multiple back-row hillside lots share one shared texture & glowing window material!
+ */
+export function loadHillsideCottageGlb(url) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        const model = gltf.scene;
+        const sharedWinMat = new THREE.MeshStandardMaterial({
+          color: 0xffe4a1,
+          emissive: 0xffb74d,
+          emissiveIntensity: 0.45,
+          roughness: 0.24,
+        });
+        model.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('window_glass')) {
+            obj.material = sharedWinMat;
+          } else if (obj.material && obj.material.isMeshStandardMaterial) {
+            obj.material.roughness = 0.87;
+            obj.material.metalness = 0.0;
+          }
+        });
+        resolve({ model, windowMat: sharedWinMat });
+      },
+      undefined,
+      (err) => reject(err)
+    );
+  });
+}

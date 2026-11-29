@@ -18,6 +18,7 @@ import { createFishingSystem } from './core/fishingSystem.js';
 import { createVoiceBlip } from './core/voiceBlip.js';
 import { createDialogueSystem } from './core/dialogueSystem.js';
 import { createCameraDirector } from './core/cameraDirector.js';
+import { createPhotoMode } from './core/photoMode.js';
 import { createSleepSequence } from './core/sleepSequence.js';
 import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
@@ -44,6 +45,9 @@ import {
   loadTreeGlb,
   loadEnvironmentGlb,
   loadLagoonRockGlb,
+  loadRowboatGlb,
+  loadPropGlb,
+  loadHillsideCottageGlb,
 } from './core/glbLoader.js';
 
 // ---------------------------------------------------------------------------
@@ -269,6 +273,55 @@ fetchAssetManifest().then(async (manifest) => {
         if (town.attachRockGlbs) town.attachRockGlbs(loaded);
         if (environment.attachIsletGlbs) environment.attachIsletGlbs(loaded);
       }
+    });
+  }
+
+  // Hero hand-painted wooden rowboat GLB
+  const propFlags = manifest.props || {};
+  if (propFlags.rowboat_v1 && MODEL_PATHS.props?.rowboat_v1 && boat.attachRowboatGlb) {
+    loadRowboatGlb(MODEL_PATHS.props.rowboat_v1)
+      .then((data) => boat.attachRowboatGlb(data))
+      .catch((err) => console.warn('[GLB] rowboat_v1 load failed:', err));
+  }
+
+  // 6 GPU-Instanced Village Props & Hydrangea Bushes
+  const propIds = [
+    'prop_hydrangea_bush',
+    'prop_coastal_shrub',
+    'prop_pier_crate',
+    'prop_dock_barrel',
+    'prop_harbor_lantern',
+    'prop_promenade_bench',
+  ].filter((id) => propFlags[id] && MODEL_PATHS.props?.[id]);
+  if (propIds.length && town.attachPropGlbs) {
+    Promise.allSettled(
+      propIds.map((id) =>
+        loadPropGlb(MODEL_PATHS.props[id], {
+          windSway: id === 'prop_hydrangea_bush' || id === 'prop_coastal_shrub',
+        }).then((data) => [id, data])
+      )
+    ).then((results) => {
+      const loaded = {};
+      for (const r of results) {
+        if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+      }
+      if (Object.keys(loaded).length) town.attachPropGlbs(loaded);
+    });
+  }
+
+  // 2 Hillside Background Cottage Variants
+  const hillsideIds = ['house_hillside_dormer', 'house_hillside_stonebase'].filter(
+    (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
+  );
+  if (hillsideIds.length && town.attachHillsideCottageGlbs) {
+    Promise.allSettled(
+      hillsideIds.map((id) => loadHillsideCottageGlb(MODEL_PATHS.environment[id]).then((data) => [id, data]))
+    ).then((results) => {
+      const loaded = {};
+      for (const r of results) {
+        if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+      }
+      if (Object.keys(loaded).length) town.attachHillsideCottageGlbs(loaded);
     });
   }
 });
@@ -502,6 +555,19 @@ uiModals = createShopAndModals({
   onOpenHub: (tab) => v1HubModals.openHub(tab),
 });
 
+const photoMode = createPhotoMode({
+  renderer,
+  scene,
+  camera,
+  water,
+  cameraDirector,
+  gameState,
+  gameClock,
+  getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group],
+  onRestoreQuality: () => applyQualityPreset(activeQualityKey, false),
+  showToast,
+});
+
 // Automatic atmosphere transition when the 20-minute cozy game clock crosses morning -> day -> sunset -> night!
 eventBus.on('clock:phaseChanged', ({ weatherPreset, nextPhase }) => {
   if (!WEATHER_PRESETS[weatherPreset]) return;
@@ -539,6 +605,7 @@ const isBusyModalOrSeq = () =>
   uiModals.isShopOpen() ||
   dayCycleModals.isOpen() ||
   v1HubModals.isAnyOpen() ||
+  photoMode.isOpen() ||
   sleepSequence.isActive();
 
 for (const dock of town.docks) {
@@ -921,6 +988,17 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || sleepSequence.isActive()) return;
 
+  if (photoMode.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      e.preventDefault();
+      photoMode.close();
+    } else if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      photoMode.capture4K();
+    }
+    return;
+  }
+
   if (v1HubModals.isEcoOpen()) {
     if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
@@ -990,6 +1068,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     v1HubModals.openHub('requests');
+    return;
+  }
+
+  if (e.code === 'KeyP') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    uiModals.closeSidePanels();
+    photoMode.open('panorama_4k');
     return;
   }
 

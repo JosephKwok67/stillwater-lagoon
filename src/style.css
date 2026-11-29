@@ -2750,3 +2750,128 @@ body,
   opacity: 0.9;
   margin-right: 2px;
 }
+
+/* ---- v1.1 4K Supersampled Panorama & Photo Mode Viewfinder ---- */
+.photo-hud-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.22s ease;
+}
+
+.photo-mode-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(253, 248, 234, 0.96), rgba(242, 228, 198, 0.96));
+  border: 2.5px solid #84522E;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 5px 0 #613A1D,
+    0 18px 38px rgba(8, 22, 30, 0.44);
+  color: #342215;
+}
+
+.photo-mode-bar.hidden {
+  display: none;
+}
+
+.photo-preset-row,
+.photo-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.photo-preset-btn {
+  appearance: none;
+  border: 1.5px solid #C6A06C;
+  background: #FFFDF6;
+  color: #4D3522;
+  border-radius: 10px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #B58B53;
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.photo-preset-btn:hover {
+  background: #FFF5DE;
+  transform: translateY(-1px);
+}
+
+.photo-preset-btn.active {
+  background: linear-gradient(180deg, #3A9E93 0%, #277B72 100%);
+  border-color: #1D5E57;
+  box-shadow: 0 2px 0 #164B45;
+  color: #FFFDF8;
+}
+
+.photo-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #543C28;
+  cursor: pointer;
+}
+
+.photo-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #2E8A80;
+  cursor: pointer;
+}
+
+.photo-snap-btn {
+  appearance: none;
+  border: 2px solid #7E2414;
+  background: linear-gradient(180deg, #EE6F4F 0%, #CC462B 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 226, 208, 0.5), 0 3px 0 #7E2414;
+  color: #FFFDF8;
+  border-radius: 11px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.14s ease;
+}
+
+.photo-snap-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.photo-snap-btn:active {
+  transform: translateY(1.5px);
+}
+
+.photo-exit-btn {
+  appearance: none;
+  border: 1.5px solid #B79364;
+  background: #F7ECDA;
+  color: #5B3E26;
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.photo-exit-btn em {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.78;
+}

@@ -22,7 +22,18 @@
     "rock_shore_wide": true,
     "rock_cliff_crag": true,
     "islet_plateau": true,
-    "islet_peak": true
+    "islet_peak": true,
+    "house_hillside_dormer": true,
+    "house_hillside_stonebase": true
+  },
+  "props": {
+    "rowboat_v1": true,
+    "prop_hydrangea_bush": true,
+    "prop_coastal_shrub": true,
+    "prop_pier_crate": true,
+    "prop_dock_barrel": true,
+    "prop_harbor_lantern": true,
+    "prop_promenade_bench": true
   },
   "fishIconsDelivered": [
     "stillwater_koi",
@@ -32,6 +43,23 @@
     "blue_diamond_discus",
     "cutlassfish",
     "bigfin_reef_squid",
-    "red_bee_shrimp"
+    "red_bee_shrimp",
+    "yellowtail",
+    "kingfish",
+    "spanish_mackerel",
+    "black_sea_bream",
+    "rockfish",
+    "chicken_grunt",
+    "star_snapper",
+    "mackerel",
+    "horse_mackerel",
+    "anchovy",
+    "barracuda",
+    "scorpionfish",
+    "flathead",
+    "cardinal_tetra",
+    "red_turquoise_discus",
+    "pale_chub",
+    "golden_cuttlefish"
   ]
 }

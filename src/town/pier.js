@@ -147,6 +147,8 @@ export function buildWoodenPier({
   }
 
   if (decorations) {
+    const procDecor = new THREE.Group();
+    procDecor.name = 'Pier_ProcDecor';
     const crate1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.38, 0.44), timberMat);
     crate1.position.set(pierX + pierW * 0.32, pierY + 0.24, pierEndZ - 1.65);
     crate1.rotation.y = 0.24;
@@ -154,10 +156,11 @@ export function buildWoodenPier({
     const rope = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 7, 14), ropeMat);
     rope.rotation.x = Math.PI / 2;
     rope.position.set(pierX - pierW * 0.3, pierY + 0.09, pierEndZ - 0.65);
-    pierGroup.add(crate1, rope);
+    procDecor.add(crate1, rope);
+    pierGroup.add(procDecor);
   }
 
-  addLanternPost(pierX + pierW * 0.4, pierY + 0.04, deckStartZ + 0.85, 1.65, decorations, pierGroup);
+  addLanternPost(pierX + pierW * 0.4, pierY + 0.04, deckStartZ + 0.85, 1.65, decorations, pierGroup, Math.PI);
 
   for (let pz = deckStartZ + 0.4; pz <= pierEndZ - 0.1; pz += 1.4) {
     townColliders.push({ x: pierX, z: pz, radius: pierW * 0.54 + 0.22 });

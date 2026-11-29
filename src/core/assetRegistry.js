@@ -13,6 +13,23 @@ export const DELIVERED_FISH_ICONS = new Set([
   'cutlassfish',
   'bigfin_reef_squid',
   'red_bee_shrimp',
+  'yellowtail',
+  'kingfish',
+  'spanish_mackerel',
+  'black_sea_bream',
+  'rockfish',
+  'chicken_grunt',
+  'star_snapper',
+  'mackerel',
+  'horse_mackerel',
+  'anchovy',
+  'barracuda',
+  'scorpionfish',
+  'flathead',
+  'cardinal_tetra',
+  'red_turquoise_discus',
+  'pale_chub',
+  'golden_cuttlefish',
 ]);
 
 export const ROD_CATALOG = [
@@ -147,6 +164,17 @@ export const MODEL_PATHS = {
     rock_cliff_crag: './assets/models/environment/rock_cliff_crag.glb',
     islet_plateau: './assets/models/environment/islet_plateau.glb',
     islet_peak: './assets/models/environment/islet_peak.glb',
+    house_hillside_dormer: './assets/models/environment/house_hillside_dormer.glb',
+    house_hillside_stonebase: './assets/models/environment/house_hillside_stonebase.glb',
+  },
+  props: {
+    rowboat_v1: './assets/models/props/rowboat_v1.glb',
+    prop_hydrangea_bush: './assets/models/props/prop_hydrangea_bush.glb',
+    prop_coastal_shrub: './assets/models/props/prop_coastal_shrub.glb',
+    prop_pier_crate: './assets/models/props/prop_pier_crate.glb',
+    prop_dock_barrel: './assets/models/props/prop_dock_barrel.glb',
+    prop_harbor_lantern: './assets/models/props/prop_harbor_lantern.glb',
+    prop_promenade_bench: './assets/models/props/prop_promenade_bench.glb',
   },
 };
 

@@ -100,7 +100,8 @@ export function createCameraDirector({
     (e) => {
       e.preventDefault();
       const minDist = camState.mode === 'aquarium' ? 1.85 : camState.mode === 'indoor' ? 6.2 : 7.5;
-      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.015, minDist, 42.0);
+      const maxDist = camState.mode === 'photo' ? 62.0 : 42.0;
+      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.015, minDist, maxDist);
     },
     { passive: false }
   );
@@ -138,7 +139,11 @@ export function createCameraDirector({
     let desiredTargetY = 0.0;
     let desiredTargetZ = boat.state.pos.z - 0.65;
 
-    if (camState.mode === 'town') {
+    if (camState.mode === 'photo' && camState.photoTarget) {
+      desiredTargetX = camState.photoTarget.x;
+      desiredTargetY = camState.photoTarget.y;
+      desiredTargetZ = camState.photoTarget.z;
+    } else if (camState.mode === 'town') {
       desiredTargetX = town.homeViewTarget.x;
       desiredTargetY = town.homeViewTarget.y;
       desiredTargetZ = town.homeViewTarget.z;
@@ -207,9 +212,43 @@ export function createCameraDirector({
     updateImmediate();
   }
 
+  function getSnapshot() {
+    return {
+      mode: camState.mode,
+      target: camState.target.clone(),
+      distance: camState.targetDistance,
+      pitchDeg: camState.targetPitchDeg,
+      yawDeg: camState.targetYawDeg,
+    };
+  }
+
+  function enterPhotoPose(pose) {
+    if (!pose) return;
+    camState.mode = 'photo';
+    camState.photoTarget = pose.target ? pose.target.clone() : camState.target.clone();
+    if (typeof pose.distance === 'number') camState.targetDistance = pose.distance;
+    if (typeof pose.pitchDeg === 'number') camState.targetPitchDeg = pose.pitchDeg;
+    if (typeof pose.yawDeg === 'number') camState.targetYawDeg = pose.yawDeg;
+    playerAvatar.root.visible = true;
+  }
+
+  function exitPhotoPose(snap) {
+    camState.photoTarget = null;
+    const prevMode = snap && snap.mode && snap.mode !== 'photo' ? snap.mode : 'boat';
+    setMode(prevMode);
+    if (snap) {
+      camState.targetDistance = snap.distance;
+      camState.targetPitchDeg = snap.pitchDeg;
+      camState.targetYawDeg = snap.yawDeg;
+    }
+  }
+
   return {
     state: camState,
     setMode,
+    getSnapshot,
+    enterPhotoPose,
+    exitPhotoPose,
     updateImmediate,
     update,
   };

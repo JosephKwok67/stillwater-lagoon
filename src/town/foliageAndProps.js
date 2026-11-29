@@ -425,9 +425,28 @@ export function buildInstancedTreesAndBushes({
     return true;
   }
 
-  // Flowering Bushes (2 InstancedMeshes, zero per-flower material clones!)
+  // Flowering Bushes (procedural fallback, hot-swaps to GPU-instanced Hydrangea & Coastal Shrub GLBs!)
   const bushes = [];
   const flowers = [];
+  const placedBushes = [];
+
+  // Curated hero hydrangea spots framing cottages, garden corners & harbor promenade!
+  const curatedHydrangeas = [
+    [-0.1, -24.8, 0.88, 0.35],
+    [6.35, -24.2, 0.94, -0.45],
+    [-4.35, -23.9, 0.84, 0.8],
+    [-11.2, -22.2, 0.96, 0.25],
+    [13.4, -22.4, 0.92, -0.6],
+    [17.2, -16.8, 0.88, 1.1],
+    [-13.2, -17.8, 0.95, 0.55],
+    [7.0, -20.9, 0.78, -0.2],
+  ];
+  for (const [hx, hz, hs, hrot] of curatedHydrangeas) {
+    const hy = getWorldElevation(hx, hz);
+    if (hy < 0.55) continue;
+    placedBushes.push({ x: hx, y: hy, z: hz, s: hs, rotY: hrot, kind: 'prop_hydrangea_bush' });
+  }
+
   for (let i = 0; i < 34; i++) {
     const bx = -20 + rng() * 44;
     const bz = -16.5 - rng() * 14;
@@ -439,6 +458,14 @@ export function buildInstancedTreesAndBushes({
     const color = LEAF_PALETTE[Math.floor(rng() * LEAF_PALETTE.length)];
     const s = 0.65 + rng() * 0.62;
     bushes.push({ x: bx, y: by + 0.16 * s, z: bz, s, color });
+    placedBushes.push({
+      x: bx,
+      y: by,
+      z: bz,
+      s: 0.72 + rng() * 0.36,
+      rotY: rng() * Math.PI * 2,
+      kind: rng() < 0.48 ? 'prop_hydrangea_bush' : 'prop_coastal_shrub',
+    });
 
     if (rng() < 0.55) {
       flowers.push({
@@ -449,6 +476,10 @@ export function buildInstancedTreesAndBushes({
       });
     }
   }
+
+  const procBushGroup = new THREE.Group();
+  procBushGroup.name = 'Town_ProceduralBushes';
+  inlandVisualGroup.add(procBushGroup);
 
   if (bushes.length) {
     const bushGeo = new THREE.IcosahedronGeometry(0.42, 1);
@@ -464,7 +495,7 @@ export function buildInstancedTreesAndBushes({
     });
     bushInst.instanceMatrix.needsUpdate = true;
     if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
-    inlandVisualGroup.add(bushInst);
+    procBushGroup.add(bushInst);
   }
 
   if (flowers.length) {
@@ -481,10 +512,46 @@ export function buildInstancedTreesAndBushes({
     });
     flowerInst.instanceMatrix.needsUpdate = true;
     if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-    inlandVisualGroup.add(flowerInst);
+    procBushGroup.add(flowerInst);
   }
 
-  return { attachTreeGlbs };
+  const glbBushGroup = new THREE.Group();
+  glbBushGroup.name = 'Town_BushGLBs';
+  inlandVisualGroup.add(glbBushGroup);
+
+  function attachBushGlbs(propMap) {
+    if (!propMap || (!propMap.prop_hydrangea_bush && !propMap.prop_coastal_shrub)) return false;
+    while (glbBushGroup.children.length > 0) {
+      glbBushGroup.remove(glbBushGroup.children[0]);
+    }
+    const tintCol = new THREE.Color();
+    for (const kind of ['prop_hydrangea_bush', 'prop_coastal_shrub']) {
+      const asset = propMap[kind];
+      if (!asset?.geo || !asset?.mat) continue;
+      const items = placedBushes.filter((b) => b.kind === kind);
+      if (!items.length) continue;
+      const inst = new THREE.InstancedMesh(asset.geo, asset.mat, items.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      items.forEach((b, i) => {
+        dummy.position.set(b.x, b.y - 0.03, b.z);
+        dummy.rotation.set(0, b.rotY, 0);
+        dummy.scale.setScalar(b.s);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        const w = 0.94 + ((i * 23) % 9) * 0.014;
+        tintCol.setRGB(w, w * 1.01, w * 0.99);
+        inst.setColorAt(i, tintCol);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      glbBushGroup.add(inst);
+    }
+    procBushGroup.visible = false;
+    return true;
+  }
+
+  return { attachTreeGlbs, attachBushGlbs };
 }
 
 /**

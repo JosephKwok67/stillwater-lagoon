@@ -114,8 +114,12 @@ export function buildLakesideTown(scene) {
   const lanternArmGeo = new THREE.BoxGeometry(0.28, 0.04, 0.04);
   const lanternBulbGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.16, 8);
   const lanternCapGeo = new THREE.ConeGeometry(0.11, 0.08, 8);
+  const lanternPostRecords = [];
+  const hillsideCottageRecords = [];
+  const extraWindowMats = [];
+  const extraLanternGlassMats = [];
 
-  const addLanternPost = (x, y, z, height = 1.65, addPointLight = false, parent = inlandVisualGroup) => {
+  const addLanternPost = (x, y, z, height = 1.65, addPointLight = false, parent = inlandVisualGroup, rotY = 0) => {
     const post = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, height, 7), ironMat);
     pole.position.y = height * 0.5;
@@ -129,13 +133,22 @@ export function buildLakesideTown(scene) {
     post.add(pole, arm, bulb, cap);
 
     if (addPointLight) {
-      const pt = new THREE.PointLight(0xffc966, 0.85, 7.5, 1.8);
-      pt.position.set(0.24, height - 0.18, 0);
+      const pt = new THREE.PointLight(0xffcb66, 1.05, 8.2, 1.75);
+      pt.position.set(Math.sin(rotY) * 0.42, height - 0.28, Math.cos(rotY) * 0.42);
       post.add(pt);
-      warmLights.push({ light: pt, base: 0.85, essential: false });
+      warmLights.push({ light: pt, base: 1.05, essential: false });
     }
     post.position.set(x, y, z);
     parent.add(post);
+    lanternPostRecords.push({
+      x,
+      y,
+      z,
+      height,
+      rotY,
+      parent,
+      procMeshes: [pole, arm, bulb, cap],
+    });
   };
 
   /**
@@ -530,6 +543,7 @@ export function buildLakesideTown(scene) {
       house.group.rotation.y = vh.rot;
       inlandVisualGroup.add(house.group);
       addLandCollider({ x: vh.x, z: vh.z, radius: Math.max(vh.w, vh.d) * 0.56 });
+      hillsideCottageRecords.push({ spec: vh, y: vy, procGroup: house.group });
 
       if (house.chimneyTopLocal && rng() < 0.6) {
         house.group.updateMatrixWorld(true);
@@ -628,7 +642,7 @@ export function buildLakesideTown(scene) {
   buildInstancedFlagstones({ inlandVisualGroup, cobbleMat, rng });
 
   for (const [lx, lz] of getLanternPostSpots()) {
-    addLanternPost(lx, getWorldElevation(lx, lz), lz, 1.82, false, inlandVisualGroup);
+    addLanternPost(lx, getWorldElevation(lx, lz), lz, 1.82, false, inlandVisualGroup, -Math.PI * 0.5);
   }
 
   // =========================================================================
@@ -802,6 +816,169 @@ export function buildLakesideTown(scene) {
     },
 
     /**
+     * Hot-swaps all 6 handcrafted Village Props & Flowering Bushes via GPU Instancing:
+     *   - Hydrangea Bush + Coastal Shrub replace procedural bush blobs (2 draw calls)
+     *   - Braced Harbor Timber Lantern Post replaces all 9 iron lamp posts (2 draw calls)
+     *   - Pier Crate + Wicker Creel, Oak Barrel + 3-Layer Rope, Promenade Bench + Planter (3 draw calls)
+     */
+    attachPropGlbs(propMap) {
+      if (!propMap) return false;
+      let swapped = false;
+
+      if (foliageSystem.attachBushGlbs && (propMap.prop_hydrangea_bush || propMap.prop_coastal_shrub)) {
+        if (foliageSystem.attachBushGlbs(propMap)) swapped = true;
+      }
+
+      const dummy = new THREE.Object3D();
+
+      // 1. Replace all 9 procedural iron stick lantern posts with handcrafted Harbor Lantern Post GLBs!
+      const lanternAsset = propMap.prop_harbor_lantern;
+      if (lanternAsset?.geo && lanternAsset?.mat && lanternPostRecords.length) {
+        const postInst = new THREE.InstancedMesh(lanternAsset.geo, lanternAsset.mat, lanternPostRecords.length);
+        postInst.castShadow = true;
+        postInst.receiveShadow = true;
+        const glassInst =
+          lanternAsset.glassGeo && lanternAsset.glassMat
+            ? new THREE.InstancedMesh(lanternAsset.glassGeo, lanternAsset.glassMat, lanternPostRecords.length)
+            : null;
+        if (lanternAsset.glassMat) extraLanternGlassMats.push(lanternAsset.glassMat);
+
+        lanternPostRecords.forEach((rec, i) => {
+          const s = rec.height / 1.95;
+          dummy.position.set(rec.x, rec.y, rec.z);
+          dummy.rotation.set(0, rec.rotY, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          postInst.setMatrixAt(i, dummy.matrix);
+          if (glassInst) glassInst.setMatrixAt(i, dummy.matrix);
+          for (const pm of rec.procMeshes) pm.visible = false;
+        });
+        postInst.instanceMatrix.needsUpdate = true;
+        inlandVisualGroup.add(postInst);
+        if (glassInst) {
+          glassInst.instanceMatrix.needsUpdate = true;
+          inlandVisualGroup.add(glassInst);
+        }
+        swapped = true;
+      }
+
+      // Hide old placeholder box+torus decor on Home Pier before placing sculpted pier props
+      if (propMap.prop_pier_crate || propMap.prop_dock_barrel) {
+        shoreWaterGroup.traverse((o) => {
+          if (o.name === 'Pier_ProcDecor') o.visible = false;
+        });
+      }
+
+      // 2. Curated Pier Crates & Wicker Creels (tucked neatly at deck edges & Fish Market!)
+      const crateAsset = propMap.prop_pier_crate;
+      if (crateAsset?.geo && crateAsset?.mat) {
+        const crateSpots = [
+          { x: 4.88, y: 0.49, z: -13.35, rot: -0.25, s: 0.84 }, // Home pier east deck edge
+          { x: -7.42, y: 0.49, z: -13.15, rot: 0.32, s: 0.82 }, // Market pier west deck edge
+          { x: -6.48, y: getWorldElevation(-6.48, -20.15), z: -20.15, rot: 0.18, s: 0.96 }, // Beside Fish Market stall
+          { x: 14.78, y: 0.49, z: -11.2, rot: -0.42, s: 0.80 }, // Lighthouse pier edge
+        ];
+        const inst = new THREE.InstancedMesh(crateAsset.geo, crateAsset.mat, crateSpots.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        crateSpots.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.setScalar(p.s);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inlandVisualGroup.add(inst);
+        swapped = true;
+      }
+
+      // 3. Curated Oak Barrels & 3-Layer Coiled Ropes
+      const barrelAsset = propMap.prop_dock_barrel;
+      if (barrelAsset?.geo && barrelAsset?.mat) {
+        const barrelSpots = [
+          { x: 3.56, y: 0.49, z: -12.45, rot: 0.6, s: 0.82 }, // Home pier near bollard
+          { x: -6.22, y: 0.49, z: -14.1, rot: -0.45, s: 0.80 }, // Market pier east edge
+          { x: -9.65, y: getWorldElevation(-9.65, -19.55), z: -19.55, rot: 0.3, s: 0.98 }, // Fish Market west corner
+          { x: 19.3, y: getWorldElevation(19.3, -16.25), z: -16.25, rot: -0.7, s: 0.96 }, // Lighthouse keeper shed
+        ];
+        const inst = new THREE.InstancedMesh(barrelAsset.geo, barrelAsset.mat, barrelSpots.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        barrelSpots.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.setScalar(p.s);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inlandVisualGroup.add(inst);
+        swapped = true;
+      }
+
+      // 4. Curated Scenic Promenade Benches & Terracotta Flower Planters (facing the lagoon!)
+      const benchAsset = propMap.prop_promenade_bench;
+      if (benchAsset?.geo && benchAsset?.mat) {
+        const benchSpots = [
+          { x: -1.7, y: 1.15, z: getShoreZ(-1.7) - 2.45, rot: 0.04, s: 0.96 }, // Garden overlook
+          { x: 7.7, y: 1.15, z: getShoreZ(7.7) - 2.45, rot: -0.14, s: 0.96 }, // East promenade overlook
+          { x: 20.6, y: getWorldElevation(20.6, -13.35), z: -13.35, rot: -0.58, s: 0.94 }, // Lighthouse cliff scenic seat
+        ];
+        const inst = new THREE.InstancedMesh(benchAsset.geo, benchAsset.mat, benchSpots.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        benchSpots.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.setScalar(p.s);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inlandVisualGroup.add(inst);
+        swapped = true;
+      }
+
+      return swapped;
+    },
+
+    /**
+     * Replaces all 5 procedural hillside & west-flank background cottages with our
+     * baked Ghibli `house_hillside_dormer.glb` & `house_hillside_stonebase.glb` (deep -0.75m stone bases!).
+     */
+    attachHillsideCottageGlbs(cottageMap) {
+      if (!cottageMap || (!cottageMap.house_hillside_dormer && !cottageMap.house_hillside_stonebase)) return false;
+      if (cottageMap.house_hillside_dormer?.windowMat) extraWindowMats.push(cottageMap.house_hillside_dormer.windowMat);
+      if (cottageMap.house_hillside_stonebase?.windowMat) extraWindowMats.push(cottageMap.house_hillside_stonebase.windowMat);
+
+      for (const rec of hillsideCottageRecords) {
+        const useSlate = rec.spec.roofKey === 'slate';
+        const key =
+          useSlate && cottageMap.house_hillside_stonebase
+            ? 'house_hillside_stonebase'
+            : cottageMap.house_hillside_dormer
+              ? 'house_hillside_dormer'
+              : 'house_hillside_stonebase';
+        const asset = cottageMap[key];
+        if (!asset?.model) continue;
+
+        const clone = asset.model.clone();
+        const baseW = key === 'house_hillside_dormer' ? 4.0 : 3.7;
+        const baseD = key === 'house_hillside_dormer' ? 3.1 : 2.9;
+        const sx = rec.spec.w / baseW;
+        const sz = rec.spec.d / baseD;
+        const sy = (sx + sz) * 0.5;
+        clone.position.set(rec.spec.x, rec.y, rec.spec.z);
+        clone.rotation.y = rec.spec.rot;
+        clone.scale.set(sx, sy, sz);
+        inlandVisualGroup.add(clone);
+        rec.procGroup.visible = false;
+      }
+      return true;
+    },
+
+    /**
      * Places Codex + Blender's hand-painted Ghibli Backdrop Mountain cleanly behind
      * the existing northern village hills with ZERO terrain alteration and zero water refraction cost!
      */
@@ -889,8 +1066,12 @@ export function buildLakesideTown(scene) {
     },
 
     update(dt, elapsedTime, nightGlow = 0.25, walkerPos = null) {
-      windowMat.emissiveIntensity = 0.3 + nightGlow * 1.45;
-      lanternGlassMat.emissiveIntensity = 1.0 + nightGlow * 1.8;
+      const winEmissive = 0.3 + nightGlow * 1.45;
+      const lanEmissive = 1.25 + nightGlow * 2.45;
+      windowMat.emissiveIntensity = winEmissive;
+      lanternGlassMat.emissiveIntensity = lanEmissive;
+      for (const wm of extraWindowMats) wm.emissiveIntensity = winEmissive;
+      for (const lm of extraLanternGlassMats) lm.emissiveIntensity = lanEmissive;
       for (const wl of warmLights) {
         if (!wl.light.visible) continue;
         wl.light.intensity = wl.base * (0.45 + nightGlow * 1.25);

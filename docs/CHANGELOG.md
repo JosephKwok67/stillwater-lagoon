@@ -4,6 +4,26 @@
 
 ---
 
+## [v1.1.0] - 2026-11-29（最终美术补完包全量水粉烘焙实机落地 + 25/25 完整水彩鱼卡 + 4K 超清全景拍照模式）
+- **Codex 最终美术补完包 × Blender 5.3 双轮精雕、水粉+AO 烘焙与四视角棚拍验收（全 9 件精模 `non_mani = 0`）**：
+  - **英雄木划艇（`art_pipeline/blender_ag/build_rowboat_v1.py` → `public/assets/models/props/rowboat_v1.glb`，5,450 tris / 1,216 KB）**：2048px 手绘水粉+AO 图集，红漆鱼鳞板船壳、温润蜂蜜橡木横座板（二轮修正座板木色与船艉红漆）、船头独立暖光玻璃提灯（`Boat_Lantern_Glass`）、船尾藤编鱼篓/木桶/缆绳，以及保留精准桨锁枢轴的左右双桨（`Boat_Oar_L` / `Boat_Oar_R`）。
+  - **6 款海滨花丛与码头道具（`art_pipeline/blender_ag/build_village_props_v1.py` → `public/assets/models/props/prop_*.glb`）**：全部 1024px 水粉+AO 烘焙并在 Blender 二轮精修——彻底重塑自然有机吉卜力叶堆（消除生硬盆底）的 **蓝紫绣球花丛**（`prop_hydrangea_bush.glb`，Voronoi 小花簇纹理）与 **海风开花灌木**（`prop_coastal_shrub.glb`），以及 **栈桥木箱与藤鱼篓**（`prop_pier_crate.glb`）、**升级 3 层螺旋粗缆绳的橡木码头桶**（`prop_dock_barrel.glb`）、**带独立发光灯罩的斜撑木质港口提灯柱**（`prop_harbor_lantern.glb`）和 **带红陶花盆的滨海长椅**（`prop_promenade_bench.glb`）。
+  - **2 款山坡背景小屋（`art_pipeline/blender_ag/build_hillside_cottages_v1.py` → `public/assets/models/environment/house_hillside_*.glb`）**：2048px 水粉+AO 烘焙、`-0.75m` 抗斜坡悬空石基座与独立夜间发光窗格（`Window_Glass`）——**老虎窗陶瓦山坡小屋**（`house_hillside_dormer.glb`，3,116 tris）与 **石基侧廊板岩蓝顶小屋**（`house_hillside_stonebase.glb`，2,996 tris，二轮完全封实烟囱黑缝）。
+  - **25/25 完整手绘水彩鱼种图鉴收官**：Codex 补齐全部剩余 17 张 `512×512` 透明 RGBA 左向水彩鱼卡（`public/assets/icons/fish/`），全图鉴与海洋生态典藏卡 100% 升级为正式手绘水彩画稿。
+- **Three.js 全量接入、GPU 实例化与星夜暖光校准（`src/core/assetRegistry.js`、`src/core/glbLoader.js`、`src/boat.js`、`src/town/foliageAndProps.js`、`src/town.js`、`src/main.js`）**：
+  - 木划艇无缝热替换并保留坐席锚点、休息竹竿、精确桨锁划桨动画、水波尾迹与船头提灯实时点光源（星夜模式下温暖照亮红漆船头与水面）；
+  - 全部绣球花丛、海滨灌木、9 盏木质港口提灯、4 组栈桥鱼箱、4 组橡木桶与 3 座滨海长椅均采用 GPU 实例化渲染（含与草地同步的灌木微风摇曳着色器，同步校准 9 盏港口提灯的悬挂点光源朝向与星夜发光强度）；
+  - 5 栋后排与西翼山坡背景小屋全部替换为 2 款手绘精模，窗格灯光自动随昼夜 `nightGlow` 同步点亮。
+- **4K 超清全景拍照模式与明信片导出（`src/core/photoMode.js`、`src/core/cameraDirector.js`、`index.html`、`src/style.css`）**：
+  - 顶栏新增 `4K拍照` 入口（快捷键 `P` / `Esc` 退出），一键隐藏全部游戏 HUD，内置 4 组经典构图机位（`4K 全景鸟瞰`、`渔村明信片`、`海角灯塔画卷`、`当前实景`）、可选窗口超清预览与水彩落款开关；
+  - 支持单帧离屏 **`3840×2160` 真 4K UHD 超采渲染 + `toBlob` 低内存明信片 PNG 导出**，拍完即刻恢复流畅实时帧率，日常游玩零性能负担。
+- **验证与同步**：`npm run build` 1.22s 零警告通过（主包 `102.67 kB gzip`，严守 `120 kB` 红线）；浏览器全流程实机验收 27/27 GLB 与 25/25 水彩鱼卡 100% HTTP 200、0 控制台/WebGL 报错、晴日/星夜双时段零穿模零悬空，并实测成功导出 13.16 MB `3840×2160` 真 4K 星夜全景明信片 PNG。
+
+## 2026-11-29 · 最终美术补完包（Codex 白模与 17 张水彩鱼卡原稿交付）
+
+- 完成木划艇、六件海滨道具和两款山坡小屋的概念分镜、Blender 白模及多视角评审。记录尺寸、三角面预算、非流形边和点、桨轴及座面、植物和石基的下探深度。[逐网格校验](../art_pipeline/staging/final_art_pack/validation.md)
+- 补齐 17 种水彩图鉴，25 种鱼卡均已登记。新增卡为 512 × 512 RGBA PNG，鱼头朝左。[鱼卡评审板](../art_pipeline/staging/fish_batch02/review.jpg)
+
 ## [v1.0.2] - 2026-11-29（真实浅海/礁岩/深海海底坡度重构 + 25 种鱼类 3D 巡游栖息区严格隔离修复）
 - **修复「大型远洋深海鱼误游入渔村浅水码头与睡莲区」问题（`src/terrain.js`、`src/fishCatalog.js`、`src/wildlife.js`、`src/data/speciesEcology.js`）**：
   - **水下海底自然大陆架坡度重塑（零改动任何陆地/房屋/码头/护岸高程）**：将旧版位于栈桥正前方的深水沟自然移至湖心苔藓小岛以南的外海（`z ≥ +16m`），使三座渔村栈桥与睡莲近岸真正呈现清亮碧绿的 **浅水内湾（`0.6–1.55m`）**、中段苔藓小岛带为 **礁石中水（`1.65–2.45m`）**、越过外岛向南划向深蓝外海为 **远洋深海（`2.45–4.0m`）**，水面色深随水深自然渐变且左上角测深标尺 100% 贴合直觉；

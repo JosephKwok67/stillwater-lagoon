@@ -38,28 +38,28 @@
 |---|---|---|---|---|
 | 大型远洋鱼 | `yellowfin_tuna.png` | 黄鳍金枪鱼 | 巨型 | `[x]` |
 | 大型远洋鱼 | `seabass.png` | 海鲈鱼 | 大型 | `[x]` |
-| 大型远洋鱼 | `yellowtail.png` | 鰤鱼 | 大型 | `[ ]` |
-| 大型远洋鱼 | `kingfish.png` | 黄尾鰤 | 大型 | `[ ]` |
-| 大型远洋鱼 | `spanish_mackerel.png` | 马鲛鱼 | 大型 | `[ ]` |
+| 大型远洋鱼 | `yellowtail.png` | 鰤鱼 | 大型 | `[x]` |
+| 大型远洋鱼 | `kingfish.png` | 黄尾鰤 | 大型 | `[x]` |
+| 大型远洋鱼 | `spanish_mackerel.png` | 马鲛鱼 | 大型 | `[x]` |
 | 礁石鱼类 | `red_sea_bream.png` | 真鲷 | 大型 | `[x]` |
-| 礁石鱼类 | `black_sea_bream.png` | 黑鲷 | 中大型 | `[ ]` |
-| 礁石鱼类 | `rockfish.png` | 眼张鱼 | 中型 | `[ ]` |
-| 礁石鱼类 | `chicken_grunt.png` | 伊佐木 | 中型 | `[ ]` |
-| 礁石鱼类 | `star_snapper.png` | 星笛鲷 | 中大型 | `[ ]` |
-| 群游鱼类 | `mackerel.png` | 青花鲭鱼 | 中型 | `[ ]` |
-| 群游鱼类 | `horse_mackerel.png` | 竹荚鱼 | 小型 | `[ ]` |
-| 群游鱼类 | `anchovy.png` | 银鳀鱼群 | 迷你 | `[ ]` |
+| 礁石鱼类 | `black_sea_bream.png` | 黑鲷 | 中大型 | `[x]` |
+| 礁石鱼类 | `rockfish.png` | 眼张鱼 | 中型 | `[x]` |
+| 礁石鱼类 | `chicken_grunt.png` | 伊佐木 | 中型 | `[x]` |
+| 礁石鱼类 | `star_snapper.png` | 星笛鲷 | 中大型 | `[x]` |
+| 群游鱼类 | `mackerel.png` | 青花鲭鱼 | 中型 | `[x]` |
+| 群游鱼类 | `horse_mackerel.png` | 竹荚鱼 | 小型 | `[x]` |
+| 群游鱼类 | `anchovy.png` | 银鳀鱼群 | 迷你 | `[x]` |
 | 奇特鱼类 | `cutlassfish.png` | 银带鱼 | 细长大型 | `[x]` |
-| 奇特鱼类 | `barracuda.png` | 尖嘴梭鱼 | 中大型 | `[ ]` |
-| 底栖生物 | `scorpionfish.png` | 石狗公 | 中型 | `[ ]` |
-| 底栖生物 | `flathead.png` | 沙鲬 | 中大型 | `[ ]` |
+| 奇特鱼类 | `barracuda.png` | 尖嘴梭鱼 | 中大型 | `[x]` |
+| 底栖生物 | `scorpionfish.png` | 石狗公 | 中型 | `[x]` |
+| 底栖生物 | `flathead.png` | 沙鲬 | 中大型 | `[x]` |
 | 彩绘淡水鱼 | `stillwater_koi.png` | 静水锦鲤 | 中型 | `[x]` |
-| 彩绘淡水鱼 | `cardinal_tetra.png` | 宝莲灯鱼 | 迷你 | `[ ]` |
+| 彩绘淡水鱼 | `cardinal_tetra.png` | 宝莲灯鱼 | 迷你 | `[x]` |
 | 彩绘淡水鱼 | `blue_diamond_discus.png` | 蓝钻七彩神仙 | 中型 | `[x]` |
-| 彩绘淡水鱼 | `red_turquoise_discus.png` | 红松石七彩神仙 | 中型 | `[ ]` |
-| 彩绘淡水鱼 | `pale_chub.png` | 宽鳍鱲（婚姻色） | 小型 | `[ ]` |
+| 彩绘淡水鱼 | `red_turquoise_discus.png` | 红松石七彩神仙 | 中型 | `[x]` |
+| 彩绘淡水鱼 | `pale_chub.png` | 宽鳍鱲（婚姻色） | 小型 | `[x]` |
 | 头足与虾类 | `bigfin_reef_squid.png` | 软丝鱿鱼 | 中大型 | `[x]` |
-| 头足与虾类 | `golden_cuttlefish.png` | 金乌贼 | 中型 | `[ ]` |
+| 头足与虾类 | `golden_cuttlefish.png` | 金乌贼 | 中型 | `[x]` |
 | 头足与虾类 | `red_bee_shrimp.png` | 水晶红白虾 | 迷你 | `[x]` |
 
 ---
@@ -110,3 +110,11 @@
 - [x] [三种岸树的可编辑白模](../art_pipeline/blender/lagoon_tree_whitebox.blend) → 已由 Blender 5.3 轻量化、深根裙防悬空与水粉 AO 烘焙为正式游戏资产：`public/assets/models/environment/tree_pine.glb`（3,849 tris）、`tree_fir.glb`（3,119 tris）、`tree_alder.glb`（3,398 tris），全图 GPU 实例化接入。
 - [x] [渔村背山设定板](../art_pipeline/concepts/storyboards/lagoon_mountain_studies.png)与[可编辑山体白模](../art_pipeline/blender/lagoon_mountain_whitebox.blend) → 已精修为正式游戏资产：`public/assets/models/environment/backdrop_mountain.glb`（10,800 tris / 2048px 手绘草岩 AO 贴图），无缝接入后山远景天际线。
 - [x] 海岸礁石与苔藓小岛套装 · [设定板](../art_pipeline/concepts/storyboards/lagoon_rocks_islets_studies.png) · [白模工程](../art_pipeline/blender/lagoon_rocks_islets_whitebox.blend) → 已由 Blender 5.3 重塑斜向花岗岩块面、贴合式厚苔藓草毯、深 `-3.6m` 水下岩裙与水粉 AO 烘焙为 4 套正式游戏资产：`public/assets/models/environment/rock_shore_wide.glb`（1,850 tris / 215 KB）、`rock_cliff_crag.glb`（2,100 tris / 229 KB）、`islet_plateau.glb`（3,450 tris / 577 KB）、`islet_peak.glb`（3,699 tris / 679 KB），全图 5 Draw Call GPU 实例化接入。 · [四视角棚拍验收板](../art_pipeline/staging/rocks_islets_v1/ROCKS_ISLETS_V1_AUDIT_BOARD.png)
+
+## 六、最终美术补完包（已由 Blender 5.3 水粉+AO 烘焙并全量实机上线 v1.1.0）
+
+- [x] 主角木划艇 · `public/assets/models/props/rowboat_v1.glb`（5,450 tris / 1,216 KB / 2048px 水粉+AO，双桨独立桨锁枢轴 + 船头暖光提灯）。[分镜](../art_pipeline/concepts/storyboards/lagoon_rowboat_studies.png) · [白模](../art_pipeline/blender/lagoon_rowboat_whitebox.blend) · [棚拍验收板](../art_pipeline/staging/rowboat_v1/ROWBOAT_V1_AUDIT_BOARD.png)
+- [x] 海滨灌木与码头道具 · 6 件全量 GPU 实例化上线：`prop_hydrangea_bush.glb`（1,780 tris）、`prop_coastal_shrub.glb`（1,160 tris）、`prop_pier_crate.glb`（1,464 tris）、`prop_dock_barrel.glb`（3,032 tris，3 层螺旋粗缆绳）、`prop_harbor_lantern.glb`（960 tris，含独立发光灯罩）、`prop_promenade_bench.glb`（848 tris）。[分镜](../art_pipeline/concepts/storyboards/lagoon_village_props_studies.png) · [白模](../art_pipeline/blender/lagoon_village_props_whitebox.blend) · [棚拍验收板](../art_pipeline/staging/village_props_v1/PROPS_V1_AUDIT_BOARD.png)
+- [x] 山坡背景小屋 · 2 款共 5 栋全量替换上线：`public/assets/models/environment/house_hillside_dormer.glb`（3,116 tris / 1,401 KB）、`house_hillside_stonebase.glb`（2,996 tris / 1,368 KB），含 `-0.75m` 抗悬空石基与星夜发光窗格。[分镜](../art_pipeline/concepts/storyboards/lagoon_hillside_cottages_studies.png) · [白模](../art_pipeline/blender/lagoon_hillside_cottages_whitebox.blend) · [棚拍验收板](../art_pipeline/staging/hillside_cottages_v1/HILLSIDE_COTTAGES_V1_AUDIT_BOARD.png)
+- [x] 水彩图鉴 · 新增 17 张 `512×512` 透明 RGBA PNG，全图鉴 **25/25** 正式上线。[第二批评审板](../art_pipeline/staging/fish_batch02/review.jpg)
+- [逐网格回读记录](../art_pipeline/staging/final_art_pack/validation.md)
