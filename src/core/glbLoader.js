@@ -562,3 +562,51 @@ export function loadHillsideCottageGlb(url) {
     );
   });
 }
+
+/**
+ * Loads a v2.0 Stillwater Isle Landmark Building or Merchant Schooner GLB.
+ * Preserves matte Ghibli gouache PBR settings, extracts shared glowing `Window_Glass`,
+ * plus animated sub-pivots (`Windmill_Blades` & `Ship_Sails`) when present!
+ */
+export function loadIslandLandmarkGlb(url) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        const model = gltf.scene;
+        const windowMat = new THREE.MeshStandardMaterial({
+          color: 0xffe4a1,
+          emissive: 0xffb74d,
+          emissiveIntensity: 0.45,
+          roughness: 0.24,
+        });
+        let windmillBlades = null;
+        let shipSails = null;
+
+        model.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('window_glass')) {
+            obj.material = windowMat;
+          } else {
+            if (obj.material && obj.material.isMeshStandardMaterial) {
+              obj.material.roughness = 0.86;
+              obj.material.metalness = 0.0;
+            }
+            if (n.includes('windmill_blades')) {
+              windmillBlades = obj;
+            } else if (n.includes('ship_sails')) {
+              shipSails = obj;
+            }
+          }
+        });
+
+        resolve({ model, windowMat, windmillBlades, shipSails });
+      },
+      undefined,
+      (err) => reject(err)
+    );
+  });
+}

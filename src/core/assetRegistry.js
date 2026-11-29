@@ -166,6 +166,13 @@ export const MODEL_PATHS = {
     islet_peak: './assets/models/environment/islet_peak.glb',
     house_hillside_dormer: './assets/models/environment/house_hillside_dormer.glb',
     house_hillside_stonebase: './assets/models/environment/house_hillside_stonebase.glb',
+    landmark_grand_market: './assets/models/environment/landmark_grand_market.glb',
+    landmark_town_hall: './assets/models/environment/landmark_town_hall.glb',
+    landmark_seaside_tavern: './assets/models/environment/landmark_seaside_tavern.glb',
+    landmark_windmill_mill: './assets/models/environment/landmark_windmill_mill.glb',
+    landmark_customs_wharf: './assets/models/environment/landmark_customs_wharf.glb',
+    landmark_smokehouse_cannery: './assets/models/environment/landmark_smokehouse_cannery.glb',
+    landmark_shipyard_guild: './assets/models/environment/landmark_shipyard_guild.glb',
   },
   props: {
     rowboat_v1: './assets/models/props/rowboat_v1.glb',
@@ -175,6 +182,7 @@ export const MODEL_PATHS = {
     prop_dock_barrel: './assets/models/props/prop_dock_barrel.glb',
     prop_harbor_lantern: './assets/models/props/prop_harbor_lantern.glb',
     prop_promenade_bench: './assets/models/props/prop_promenade_bench.glb',
+    prop_merchant_schooner: './assets/models/props/prop_merchant_schooner.glb',
   },
 };
 

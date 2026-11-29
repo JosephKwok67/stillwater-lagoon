@@ -55,6 +55,7 @@ import {
   loadRowboatGlb,
   loadPropGlb,
   loadHillsideCottageGlb,
+  loadIslandLandmarkGlb,
 } from './core/glbLoader.js';
 
 // ---------------------------------------------------------------------------
@@ -361,6 +362,47 @@ fetchAssetManifest()
           }
           if (Object.keys(loaded).length) town.attachHillsideCottageGlbs(loaded);
         })
+      );
+    }
+
+    // v2.0 Milestone 2: 7 Baked Stillwater Isle Civic & East Harbor Landmarks
+    const islandLandmarkIds = [
+      'landmark_grand_market',
+      'landmark_town_hall',
+      'landmark_seaside_tavern',
+      'landmark_windmill_mill',
+      'landmark_customs_wharf',
+      'landmark_smokehouse_cannery',
+      'landmark_shipyard_guild',
+    ].filter((id) => envFlags[id] && MODEL_PATHS.environment?.[id]);
+    if (islandLandmarkIds.length && town.attachIslandLandmarkGlbs) {
+      loadingCurtain.track(
+        Promise.allSettled(
+          islandLandmarkIds.map((id) =>
+            loadIslandLandmarkGlb(MODEL_PATHS.environment[id]).then((data) => [id, data])
+          )
+        ).then((results) => {
+          const loaded = {};
+          for (const r of results) {
+            if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+          }
+          if (Object.keys(loaded).length) town.attachIslandLandmarkGlbs(loaded);
+        })
+      );
+    }
+
+    // v2.0 Milestone 2: Coastal Merchant Schooner (Moored at Berth 01 + Sailing Berth 02 Route!)
+    if (propFlags.prop_merchant_schooner && MODEL_PATHS.props?.prop_merchant_schooner && town.attachMerchantSchoonerGlb) {
+      loadingCurtain.track(
+        loadIslandLandmarkGlb(MODEL_PATHS.props.prop_merchant_schooner)
+          .then((data) => {
+            if (town.attachMerchantSchoonerGlb(data) && Array.isArray(town.schoonerWaterColliders)) {
+              for (const wc of town.schoonerWaterColliders) {
+                allWaterColliders.push(wc);
+              }
+            }
+          })
+          .catch((err) => console.warn('[GLB] prop_merchant_schooner load failed:', err))
       );
     }
 
@@ -883,6 +925,28 @@ if (Array.isArray(town.vacantLotAnchors)) {
           text: `「${vl.nameZh}」已平整完毕并立好木围栏，将在静水经济体系上线后开放建造新工坊！`,
           portrait: 'npc_artisan',
           mood: 'happy',
+        });
+      },
+    });
+  }
+}
+
+if (Array.isArray(town.landmarkAnchors)) {
+  for (const lm of town.landmarkAnchors) {
+    interactionSystem.register({
+      id: `landmark_sign_${lm.id}`,
+      modes: ['walking'],
+      radius: 3.0,
+      priority: 3,
+      promptYOffset: 0.72,
+      getPosition: () => lm.pos,
+      canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
+      getLabel: () => `查看地标牌 · ${lm.nameZh}`,
+      onInteract: () => {
+        showToast({
+          text: lm.previewZh,
+          portrait: lm.portrait || 'player',
+          mood: lm.mood || 'happy',
         });
       },
     });

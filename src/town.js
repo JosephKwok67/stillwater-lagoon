@@ -23,6 +23,7 @@ import { SpatialHash2D } from './world/spatialHash.js';
 import { createCottage } from './town/cottage.js';
 import { buildWoodenPier } from './town/pier.js';
 import { buildFarmGarden3d } from './town/farmGarden3d.js';
+import { buildIslandLandmarksSystem } from './town/islandLandmarks.js';
 import {
   buildInstancedQuayAndBoulders,
   buildInstancedFlagstones,
@@ -896,6 +897,17 @@ export function buildLakesideTown(scene) {
 
   let qualityLevel = 'high';
 
+  const islandLandmarks = buildIslandLandmarksSystem({
+    inlandVisualGroup,
+    shoreWaterGroup,
+    darkTimberMat,
+    timberMat,
+    addLandCollider,
+    warmLights,
+    extraWindowMats,
+    rng,
+  });
+
   return {
     townGroup,
     shoreWaterGroup,
@@ -907,12 +919,22 @@ export function buildLakesideTown(scene) {
     farmPlotAnchor,
     noticeboardAnchor,
     vacantLotAnchors,
+    landmarkAnchors: islandLandmarks.landmarkAnchors,
+    schoonerWaterColliders: islandLandmarks.schoonerWaterColliders,
     homeViewTarget: new THREE.Vector3(2.0, 5.2, -20.5),
     pierDockSpot: docks[0].boatMoorPos,
     isWalkableDeck,
     isWalkableLand,
     getWalkableElevation,
     resolveLandCollisions,
+
+    attachIslandLandmarkGlbs(landmarkMap) {
+      return islandLandmarks.attachIslandLandmarkGlbs(landmarkMap);
+    },
+
+    attachMerchantSchoonerGlb(schoonerAsset) {
+      return islandLandmarks.attachMerchantSchoonerGlb(schoonerAsset);
+    },
 
     setQuality(level = 'high') {
       qualityLevel = level;
@@ -1262,6 +1284,7 @@ export function buildLakesideTown(scene) {
       }
 
       smokeSystem.update(elapsedTime);
+      islandLandmarks.update(dt, elapsedTime);
       if (farmGarden && farmGarden.update) {
         farmGarden.update(elapsedTime, nightGlow);
       }

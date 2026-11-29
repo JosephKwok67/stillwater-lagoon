@@ -24,7 +24,14 @@
     "islet_plateau": true,
     "islet_peak": true,
     "house_hillside_dormer": true,
-    "house_hillside_stonebase": true
+    "house_hillside_stonebase": true,
+    "landmark_grand_market": true,
+    "landmark_town_hall": true,
+    "landmark_seaside_tavern": true,
+    "landmark_windmill_mill": true,
+    "landmark_customs_wharf": true,
+    "landmark_smokehouse_cannery": true,
+    "landmark_shipyard_guild": true
   },
   "props": {
     "rowboat_v1": true,
@@ -33,7 +40,8 @@
     "prop_pier_crate": true,
     "prop_dock_barrel": true,
     "prop_harbor_lantern": true,
-    "prop_promenade_bench": true
+    "prop_promenade_bench": true,
+    "prop_merchant_schooner": true
   },
   "fishIconsDelivered": [
     "stillwater_koi",

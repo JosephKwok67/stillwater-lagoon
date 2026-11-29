@@ -4,6 +4,24 @@
 
 ---
 
+## [v2.0.0] - 2026-11-29（里程碑 2：7 大静水地标 + 双桅贸易商船 Blender 5.3 水粉烘焙全量上线 + 旋转风车 + 东港往返商船 + 四层梯田金黄麦浪）
+- **Codex v2.0 8 件地标与商船白模 × Blender 5.3 Cycles 2048px 水粉+AO 烘焙与四视角棚拍验收（全员 `non_mani = 0`，0 未映射材质）**：
+  - **镇区 4 大地标（`art_pipeline/blender_ag/bake_town_civic_v2.py` → `public/assets/models/environment/landmark_*.glb`）**：
+    - `landmark_grand_market.glb`（静水中央市集交易所，4,496 tris / 1,651 KB）：珊瑚白条纹遮阳篷、钟楼表盘、行情黑板、陶瓦坡顶与暖光窗格；
+    - `landmark_town_hall.glb`（岛屿自治议事堂，4,168 tris / 1,620 KB）：青蓝石板瓦、石阶门廊、深蓝海锚旗与花箱；
+    - `landmark_seaside_tavern.glb`（海滨小酒馆与料理屋，4,040 tris / 1,603 KB）：陶瓦老虎窗、海松灰绿百叶窗、垂挂鱼木牌与露天餐桌；
+    - `landmark_windmill_mill.glb`（向阳风车磨坊，4,484 tris / 1,727 KB）：Voronoi 手砌圆石塔身、木栏露台、圆锥陶瓦帽，并独立保留精准旋转枢轴 `Windmill_Blades`（1024px 亚麻帆布独立烘焙）。
+  - **东港 3 大工业地标 + 双桅商船（`art_pipeline/blender_ag/bake_harbor_trade_v2.py`）**：
+    - `landmark_customs_wharf.glb`（东港海关货栈与吊臂码头，3,948 tris / 1,393 KB）：蜜木仓房、青蓝海雾瓦、斜撑吊臂铁钩、系缆桩与货箱；
+    - `landmark_smokehouse_cannery.glb`（海盐烟熏与罐头工坊，4,488 tris / 1,526 KB）：红砖烤炉与烟囱、琥珀蜜罐展架与海鱼晾晒架；
+    - `landmark_shipyard_guild.glb`（造船与绳索工坊，4,464 tris / 1,412 KB）：海松绿双开大门、干船坞顶棚与木架半成品船肋、盘绕船缆；
+    - `public/assets/models/props/prop_merchant_schooner.glb`（双桅贸易商船，3,948 tris / 1,128 KB）：珊瑚红鱼鳞板船体、乳白腰线、甲板货箱、艉楼暖窗，并独立保留 `Ship_Sails` 扬帆/收帆枢轴。
+- **整岛 3D 实机落位、动态生机与 `[E]` 地标预告交互（`src/town/islandLandmarks.js`、`src/core/assetRegistry.js`、`src/core/glbLoader.js`、`public/assets/models/manifest.json`、`src/town.js`、`src/main.js`）**：
+  - **7 大地标贴地零悬空落位**：严格按 `island_lots_v2.json` 坐标与朝向贴合 16-bit 地形（`-0.75m` 深石基稳嵌地面），自动注册多圆建筑碰撞体、议事堂/小酒馆/海关/烟熏坊 GPU 实例化烟囱炊烟、星夜暖光窗格与炉膛/门廊点光源，并在全部 7 座地标门侧竖立 `[E]` 预告木牌展示 v2.1 经济职能；
+  - **动态风车与东港双桅商船**：向阳风车叶轮随海风实时匀速缓转；东岸深水商港同步部署 **2 艘珊瑚红双桅商船**——1 艘在 1 号海关泊位半收帆随波轻晃（含水面碰撞体可划小船靠近打卡），另 1 艘沿 2 号泊位 `approachWaypoints` 样条航道在 96 秒周期内完成「满帆入港 → 靠泊收帆装货 → 扬帆出航」平滑巡航；
+  - **西部四层梯田 GPU 实例化金黄风吹麦浪**：以 **1 个 Draw Call** 在 `terrace_01`–`terrace_04` 铺展绵密金黄麦穗群落，着色器同步海风波浪摇曳并修正双面法线受光消除暗背条纹，让整片西谷化作吉卜力金色麦海；同步升级 4K 拍照模式镜头响应速度与 `东商港与商船` / `4K 整岛全景` 构图（单帧完整框入 7 大地标、金色麦浪与两艘商船）。
+- **构建与实机验收**：`npm run build` 1.75s 零警告通过（主包 `117.22 kB gzip`，守住 `120 kB` 红线）；浏览器全流程双轮实机验证全部 **35 件 GLB（含 8 件新地标与商船）100% HTTP 200、0 控制台/WebGL 报错**，覆盖 4K 整岛全景、南湾衔接地标、市集地标 `[E]` 交互、西谷风车与双面受光金黄麦浪、东港三工坊与双商船、以及星夜全岛灯火。
+
 ## [v2.0.0-alpha.1] - 2026-11-29（里程碑 1：360m × 360m 完整静水主岛地形上线 + 南岸旧渔湾零漂移锁定 + 环岛 360° 航行 + 羊皮纸全岛地图与四区传送）
 - **16-bit 高精高度图与 4 通道纯线性地表管线（`public/assets/world/island_heightmap_512.bin`、`island_splatmap_512.bin`、`src/world/islandData.js`、`src/terrain.js`）**：
   - 将 Codex 交付的 16-bit 高度图与 4 通道 RGBA 遮罩无损提取为原生态二进制（`Uint16Array` + 非预乘纯线性 `Uint8Array`），彻底规避浏览器 `<canvas>` 预乘 Alpha 在 `A = 0` 区域抹除道路/广场/草地遮罩的陷阱；

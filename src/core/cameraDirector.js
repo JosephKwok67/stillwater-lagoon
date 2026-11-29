@@ -202,12 +202,14 @@ export function createCameraDirector({
       desiredTargetZ = THREE.MathUtils.lerp(desiredTargetZ, focusPt.z, 0.36);
     }
 
-    camState.target.x = THREE.MathUtils.lerp(camState.target.x, desiredTargetX, clamp(dt * 4.2, 0, 1));
-    camState.target.y = THREE.MathUtils.lerp(camState.target.y, desiredTargetY, clamp(dt * 4.2, 0, 1));
-    camState.target.z = THREE.MathUtils.lerp(camState.target.z, desiredTargetZ, clamp(dt * 4.2, 0, 1));
-    camState.distance = THREE.MathUtils.lerp(camState.distance, camState.targetDistance, clamp(dt * 5.2, 0, 1));
-    camState.pitchDeg = THREE.MathUtils.lerp(camState.pitchDeg, camState.targetPitchDeg, clamp(dt * 5.2, 0, 1));
-    camState.yawDeg = THREE.MathUtils.lerp(camState.yawDeg, camState.targetYawDeg, clamp(dt * 5.2, 0, 1));
+    const posLerp = camState.mode === 'photo' ? clamp(dt * 11.5, 0, 1) : clamp(dt * 4.2, 0, 1);
+    const orbitLerp = camState.mode === 'photo' ? clamp(dt * 12.0, 0, 1) : clamp(dt * 5.2, 0, 1);
+    camState.target.x = THREE.MathUtils.lerp(camState.target.x, desiredTargetX, posLerp);
+    camState.target.y = THREE.MathUtils.lerp(camState.target.y, desiredTargetY, posLerp);
+    camState.target.z = THREE.MathUtils.lerp(camState.target.z, desiredTargetZ, posLerp);
+    camState.distance = THREE.MathUtils.lerp(camState.distance, camState.targetDistance, orbitLerp);
+    camState.pitchDeg = THREE.MathUtils.lerp(camState.pitchDeg, camState.targetPitchDeg, orbitLerp);
+    camState.yawDeg = THREE.MathUtils.lerp(camState.yawDeg, camState.targetYawDeg, orbitLerp);
 
     updateImmediate();
   }
