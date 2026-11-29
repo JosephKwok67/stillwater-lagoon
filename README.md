@@ -55,11 +55,11 @@
 | 鼠标左键拖拽 / 滚轮 | 旋转与缩放镜头视角 |
 
 ## 美术与 3D 生产管线
-详见 [GEMINI.md](./GEMINI.md)：
+详见 [GEMINI.md](./GEMINI.md) 与 [docs/CODEX_HANDOFF_TO_V3.md](./docs/CODEX_HANDOFF_TO_V3.md)：
 - **框架设计与结构评审**：Codex `gpt-6.2-astra` (`ultra`)
 - **三视图与细节分镜**：Codex `gpt-6.2-sol` (`medium`) + Image 2.5
 - **有机高精初模**：Tripo MCP 自动化管线（`v3.1-20260211` HD）
-- **清洗减面、水密缝合、UV 渗色膨胀、骨骼绑定与 WebGL 导出**：Blender 5.3 + Antigravity
+- **清洗减面、水密缝合、UV 渗色膨胀、骨骼绑定、自动 QA 与 WebGL 导出**：Blender 5.3 + 内置项目级 `.agents/skills/`（精选集成 `EL4CTEO/blender-skills` 14 项核心 5.3 工作流技能）
 
 ## 项目文档索引
 - 开发与更新日志：[docs/CHANGELOG.md](./docs/CHANGELOG.md)

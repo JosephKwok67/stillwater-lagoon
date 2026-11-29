@@ -4,6 +4,11 @@
 
 ---
 
+## [v2.2.1-tooling] - 2026-11-30（接入 `EL4CTEO/blender-skills` 14 项 Blender 5.3 专业工作流技能 + Codex 交接增强）
+- **项目级集成 14 项精选 Blender 5.3 Agent Skills（`.agents/skills/`，MIT 协议，来源 `EL4CTEO/blender-skills`）**：
+  - 精选引入最契合本项目的 14 项核心游戏资产技能：`blender-core`（含 4.x→5.3 API 变更速查与 `env_report.py`）、`blender-asset-qa`（`qa_check.py` 自动检测 Z-fighting/悬空/非流形/翻转法线/UV/骨骼权重 + `review_shots.py`）、`blender-character-rigging`（Rigify 绑骨、蒙皮与极限姿态质检，直供 `v2.3.0` 四位新 3D NPC）、`blender-animation`（无缝循环校验与动作烘焙）、`blender-retopology-uv`、`blender-texture-baking`、`blender-stylized-npr`、`blender-export-pipelines`（Web/glTF 导出规范）、`blender-game-optimization`、`blender-environment-kits`、`blender-hardsurface-modeling`、`blender-scene-setup`、`blender-lighting-lookdev`、`blender-workflow-recipes`（过滤视频剪辑/Roblox/流体仿真等无关技能以节省 Agent 上下文预算）。
+  - 全部存放于项目仓内 `.agents/skills/`（零占用 `C:` 盘），Codex 与 Antigravity 打开项目即可自动发现；已在本地 Blender 5.3.0 实测跑通 `env_report.py` 与 `qa_check.py`，同步更新 [CODEX_HANDOFF_TO_V3.md](./CODEX_HANDOFF_TO_V3.md) 与 [README.md](../README.md)。
+
 ## [v2.2.0] - 2026-11-29（4 套商贸与角色 2D 美术全量接入 + 4 座待建空地工坊 Blender 5.3 水粉烘焙与实景兴建 + v3.0 路线图）
 - **4 座可建空地工坊 Blender 5.3 Cycles 2048px 水粉+AO 烘焙与四视角棚拍质检（全员 `non_mani = 0`，`art_pipeline/blender_ag/bake_vacant_workshops_v2.py` → `public/assets/models/environment/workshop_*.glb`）**：
   - `workshop_timber_salt.glb`（林盐资源扩建站，4,486 tris / 1,444 KB）：青灰木瓦棚顶、双日晒海盐池与雪白盐堆、杉木原木架与 `-0.75m` 深石基；

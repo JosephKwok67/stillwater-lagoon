@@ -31,15 +31,21 @@
    - 同时可按需把 `src/main.js` 中现有的非首屏弹窗（如 `farmModal`、`islandMinimap`、`photoMode`）顺手改为异步 `import()`，可一次性释放 `15–25 kB gzip` 主包余量。
 2. **独立模块 CSS（避开 Windows Vite CSS 监听坑）**：
    - 不要继续往超大的 `src/style.css` 末尾硬塞新样式；每个新弹窗像 `src/ui/economyModal.css` 一样建独立 `.css` 文件并由对应 `.js` 模块直接 `import`。
-3. **Blender 5.3 无头烘焙与棚拍铁律**：
-   - 本机 Blender 5.3 路径：`"D:\SteamLibrary\steamapps\common\Blender\blender.exe"`
-   - 现有可直接复用的 2048px Cycles 水粉+AO 烘焙脚本模板：`art_pipeline/blender_ag/bake_vacant_workshops_v2.py`、`bake_town_civic_v2.py`、`bake_harbor_trade_v2.py`；有机角色 Tripo 自动化脚本：`tools/codex-bridge/run_tripo_pipeline.py`。
+3. **Blender 5.3 无头烘焙、绑骨与自动 QA 技能库（已内置项目 `.agents/skills/`！）**：
+   - 本机 Blender 5.3 路径：`"D:\SteamLibrary\steamapps\common\Blender\blender.exe"`（已确认本机 `Rigify` 可用、`io_scene_gltf2` 已启用、GPU 为 RTX 5080）；
+   - **已精选集成 `EL4CTEO/blender-skills`（MIT）14 项核心游戏资产 Skill 到本项目 `.agents/skills/`**（Codex 打开本仓库即可自动发现并调用）：
+     - `blender-core`（含 `references/api-changes-5x.md` 5.3 API 速查与 `env_report.py` / `run_in_blender.py`）
+     - `blender-asset-qa`（`qa_check.py` 一键检测 Z-fighting / 悬空孤岛 / 非流形 / 翻转法线 / 权重超限 / `ground_z` + `review_shots.py` 多视角质检）
+     - `blender-character-rigging`（`rigify_build.py` / `bind_mesh.py` / `rig_check.py` / `stress_poses.py` — 专为 `v2.3.0` 4 位新 3D NPC 绑骨！）
+     - `blender-animation`（`bake_action.py` / `loop_check.py` / `retarget.py` — 保证 Idle/Walk/Wave 循环零跳变！）
+     - `blender-retopology-uv`、`blender-texture-baking`、`blender-stylized-npr`、`blender-export-pipelines`（含 `godot-web.md` / `export_asset.py`）、`blender-game-optimization`、`blender-environment-kits`、`blender-hardsurface-modeling`、`blender-scene-setup`、`blender-lighting-lookdev`、`blender-workflow-recipes`。
+   - 现有项目可直接复用的 2048px Cycles 水粉+AO 烘焙脚本模板：`art_pipeline/blender_ag/bake_vacant_workshops_v2.py`、`bake_town_civic_v2.py`、`bake_harbor_trade_v2.py`；有机角色 Tripo 自动化脚本：`tools/codex-bridge/run_tripo_pipeline.py`。
    - **踩坑禁止项**：
      - 禁止设置 `scene.view_settings.look = "AgX - Medium Contrast"`（Blender 5.3 报错，只设 `scene.view_settings.view_transform = "AgX"`）；
-     - 批量处理前必须递归开启所有 `layer_collection.exclude = False` 与 `hide_viewport = False`；
+     - 批量处理或跑 `qa_check.py` 前必须确保目标 Collection 未在 ViewLayer 中隐藏/排除（`layer_collection.exclude = False` 与 `hide_viewport = False`）；
      - 禁止按子串 `"studio"` 删 Collection（会误删含 Studio 字样的模型集合）；
      - 禁止对 `0 non-manifold` 干净白模盲目运行 `remove_doubles`；
-     - 建筑必须保留 `-0.75m` 深石基与独立 `Window_Glass` 网格；广场摆件必须保留 `-0.15m` 贴地基座与独立 `Lamp_Glass` 网格；导出 GLB 前必须四视角 Cycles 棚拍并人工/视觉检查零接缝、零穿模。
+     - 建筑必须保留 `-0.75m` 深石基（`qa_check.py` 报 `ground_z = -0.75` 属预期，可接受）与独立 `Window_Glass` 网格；广场摆件必须保留 `-0.15m` 贴地基座与独立 `Lamp_Glass` 网格；导出 GLB 前必须四视角 Cycles 棚拍并视觉验收。
 4. **地形与旧南湾零漂移锁定**：
    - 严禁破坏 `src/terrain.js` 中 `getSouthBayBlendFactor` 逻辑；`island_splatmap_512.bin` 必须维持 `THREE.DataTexture`（`premultiplyAlpha = false, flipY = false`），切勿改回 `<canvas>` 读取。
 5. **存档向后兼容**：
