@@ -24,6 +24,10 @@ import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
 import { createDayCycleModals } from './ui/dayCycleModals.js';
 import { createV1HubModals } from './ui/v1HubModals.js';
+import { createFarmModal } from './ui/farmModal.js';
+import { createLoadingCurtain } from './ui/loadingCurtain.js';
+import { createTutorialGuide } from './ui/tutorialGuide.js';
+import { createTouchControls } from './ui/touchControls.js';
 import { installGameplaySystems } from './systems/index.js';
 import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 import { createAudioEngine } from './audio/audioEngine.js';
@@ -142,6 +146,8 @@ const gameClock = createGameClock({
   eventBus,
   speciesCatalog: ecosystem.speciesCatalog,
 });
+const loadingCurtain = createLoadingCurtain({ maxWaitMs: 5200 });
+
 const gameplaySystems = installGameplaySystems({
   eventBus,
   gameState,
@@ -149,6 +155,7 @@ const gameplaySystems = installGameplaySystems({
   adapters: {
     setSpawnModifiers: (mods) => ecosystem.setSpawnModifiers?.(mods),
     setFishRunMarker: (runInfo) => environment.setFishRunMarker?.(runInfo),
+    syncFarmVisuals: (plots) => town.syncFarmPlots?.(plots),
     setRestorationStage: (level) => {
       environment.setRestorationStage?.(level);
       if (level >= 3) {
@@ -183,148 +190,177 @@ const allWaterColliders = [...environment.isletColliders, ...town.townColliders]
 water.addRipple({ x: -1.65, z: -1.45, dirX: -0.9, dirZ: 0.42, mode: 1, radiusScale: 0.34, intensity: 0.55 });
 
 // Async zero-404 hot-swap for Blender .glb characters, dog, seamless walk-in buildings & new fish PNGs
-fetchAssetManifest().then(async (manifest) => {
-  if (!manifest) return;
-
-  if (Array.isArray(manifest.fishIconsDelivered)) {
-    syncDeliveredFishIcons(manifest.fishIconsDelivered);
-    document.querySelectorAll('.species-item').forEach((el) => {
-      const id = el.dataset.speciesId;
-      const sp = specMap.get(id);
-      const img = el.querySelector('img.species-thumb');
-      if (sp && img) {
-        img.src = getFishIconUrl(id, sp) || img.src;
-      }
-    });
-  }
-
-  const charFlags = manifest.characters || {};
-  if (charFlags.player) {
-    loadCharacterGlb(MODEL_PATHS.characters.player, { targetHeight: 1.24 })
-      .then((adapter) => playerAvatar.attachGlb(adapter))
-      .catch((err) => console.warn('[GLB] player.glb load failed:', err));
-  }
-  if (charFlags.dog) {
-    loadCharacterGlb(MODEL_PATHS.characters.dog, { targetHeight: 0.65, isQuadruped: true })
-      .then((adapter) => companion.attachGlb(adapter))
-      .catch((err) => console.warn('[GLB] dog.glb load failed:', err));
-  }
-  for (const npcId of ['npc_market', 'npc_artisan', 'npc_lighthouse']) {
-    if (charFlags[npcId]) {
-      loadCharacterGlb(MODEL_PATHS.characters[npcId], { targetHeight: 1.26 })
-        .then((adapter) => townNpcs.attachNpcGlb(npcId, adapter))
-        .catch((err) => console.warn(`[GLB] ${npcId}.glb load failed:`, err));
+fetchAssetManifest()
+  .then(async (manifest) => {
+    if (!manifest) {
+      loadingCurtain.finishNow();
+      return;
     }
-  }
 
-  const bldFlags = manifest.buildings || {};
-  for (const bId of ['player_home', 'artisan_workshop', 'neighbor_east']) {
-    if (bldFlags[bId]) {
-      loadBuildingGlb(MODEL_PATHS.buildings[bId])
-        .then((data) => town.attachBuildingGlb(bId, data))
-        .catch((err) => console.warn(`[GLB] ${bId} load failed:`, err));
-    }
-  }
-  for (const lmId of ['market_stall', 'lighthouse']) {
-    if (bldFlags[lmId] && MODEL_PATHS.buildings[lmId] && town.attachLandmarkGlb) {
-      loadBuildingGlb(MODEL_PATHS.buildings[lmId])
-        .then((data) => town.attachLandmarkGlb(lmId, data))
-        .catch((err) => console.warn(`[GLB] ${lmId} load failed:`, err));
-    }
-  }
-
-  const envFlags = manifest.environment || {};
-  const treeIds = ['tree_pine', 'tree_fir', 'tree_alder'].filter(
-    (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
-  );
-  if (treeIds.length && town.attachTreeGlbs) {
-    Promise.allSettled(treeIds.map((id) => loadTreeGlb(MODEL_PATHS.environment[id]).then((data) => [id, data]))).then(
-      (results) => {
-        const loaded = {};
-        for (const r of results) {
-          if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+    if (Array.isArray(manifest.fishIconsDelivered)) {
+      syncDeliveredFishIcons(manifest.fishIconsDelivered);
+      document.querySelectorAll('.species-item').forEach((el) => {
+        const id = el.dataset.speciesId;
+        const sp = specMap.get(id);
+        const img = el.querySelector('img.species-thumb');
+        if (sp && img) {
+          img.src = getFishIconUrl(id, sp) || img.src;
         }
-        if (Object.keys(loaded).length) town.attachTreeGlbs(loaded);
+      });
+    }
+
+    const charFlags = manifest.characters || {};
+    if (charFlags.player) {
+      loadingCurtain.track(
+        loadCharacterGlb(MODEL_PATHS.characters.player, { targetHeight: 1.24 })
+          .then((adapter) => playerAvatar.attachGlb(adapter))
+          .catch((err) => console.warn('[GLB] player.glb load failed:', err))
+      );
+    }
+    if (charFlags.dog) {
+      loadingCurtain.track(
+        loadCharacterGlb(MODEL_PATHS.characters.dog, { targetHeight: 0.65, isQuadruped: true })
+          .then((adapter) => companion.attachGlb(adapter))
+          .catch((err) => console.warn('[GLB] dog.glb load failed:', err))
+      );
+    }
+    for (const npcId of ['npc_market', 'npc_artisan', 'npc_lighthouse']) {
+      if (charFlags[npcId]) {
+        loadingCurtain.track(
+          loadCharacterGlb(MODEL_PATHS.characters[npcId], { targetHeight: 1.26 })
+            .then((adapter) => townNpcs.attachNpcGlb(npcId, adapter))
+            .catch((err) => console.warn(`[GLB] ${npcId}.glb load failed:`, err))
+        );
       }
+    }
+
+    const bldFlags = manifest.buildings || {};
+    for (const bId of ['player_home', 'artisan_workshop', 'neighbor_east']) {
+      if (bldFlags[bId]) {
+        loadingCurtain.track(
+          loadBuildingGlb(MODEL_PATHS.buildings[bId])
+            .then((data) => town.attachBuildingGlb(bId, data))
+            .catch((err) => console.warn(`[GLB] ${bId} load failed:`, err))
+        );
+      }
+    }
+    for (const lmId of ['market_stall', 'lighthouse']) {
+      if (bldFlags[lmId] && MODEL_PATHS.buildings[lmId] && town.attachLandmarkGlb) {
+        loadingCurtain.track(
+          loadBuildingGlb(MODEL_PATHS.buildings[lmId])
+            .then((data) => town.attachLandmarkGlb(lmId, data))
+            .catch((err) => console.warn(`[GLB] ${lmId} load failed:`, err))
+        );
+      }
+    }
+
+    const envFlags = manifest.environment || {};
+    const treeIds = ['tree_pine', 'tree_fir', 'tree_alder'].filter(
+      (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
     );
-  }
-  if (envFlags.backdrop_mountain && MODEL_PATHS.environment?.backdrop_mountain && town.attachBackdropMountainGlb) {
-    loadEnvironmentGlb(MODEL_PATHS.environment.backdrop_mountain)
-      .then((data) => town.attachBackdropMountainGlb(data))
-      .catch((err) => console.warn('[GLB] backdrop_mountain load failed:', err));
-  }
-  const rockIsletIds = ['rock_shore_wide', 'rock_cliff_crag', 'islet_plateau', 'islet_peak'].filter(
-    (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
-  );
-  if (rockIsletIds.length) {
-    Promise.allSettled(
-      rockIsletIds.map((id) =>
-        loadLagoonRockGlb(MODEL_PATHS.environment[id], {
-          causticsScale: id.startsWith('islet') ? 0.95 : 0.85,
-          wetline: true,
-        }).then((data) => [id, data])
-      )
-    ).then((results) => {
-      const loaded = {};
-      for (const r of results) {
-        if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
-      }
-      if (Object.keys(loaded).length) {
-        if (town.attachRockGlbs) town.attachRockGlbs(loaded);
-        if (environment.attachIsletGlbs) environment.attachIsletGlbs(loaded);
-      }
-    });
-  }
+    if (treeIds.length && town.attachTreeGlbs) {
+      loadingCurtain.track(
+        Promise.allSettled(treeIds.map((id) => loadTreeGlb(MODEL_PATHS.environment[id]).then((data) => [id, data]))).then(
+          (results) => {
+            const loaded = {};
+            for (const r of results) {
+              if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+            }
+            if (Object.keys(loaded).length) town.attachTreeGlbs(loaded);
+          }
+        )
+      );
+    }
+    if (envFlags.backdrop_mountain && MODEL_PATHS.environment?.backdrop_mountain && town.attachBackdropMountainGlb) {
+      loadingCurtain.track(
+        loadEnvironmentGlb(MODEL_PATHS.environment.backdrop_mountain)
+          .then((data) => town.attachBackdropMountainGlb(data))
+          .catch((err) => console.warn('[GLB] backdrop_mountain load failed:', err))
+      );
+    }
+    const rockIsletIds = ['rock_shore_wide', 'rock_cliff_crag', 'islet_plateau', 'islet_peak'].filter(
+      (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
+    );
+    if (rockIsletIds.length) {
+      loadingCurtain.track(
+        Promise.allSettled(
+          rockIsletIds.map((id) =>
+            loadLagoonRockGlb(MODEL_PATHS.environment[id], {
+              causticsScale: id.startsWith('islet') ? 0.95 : 0.85,
+              wetline: true,
+            }).then((data) => [id, data])
+          )
+        ).then((results) => {
+          const loaded = {};
+          for (const r of results) {
+            if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+          }
+          if (Object.keys(loaded).length) {
+            if (town.attachRockGlbs) town.attachRockGlbs(loaded);
+            if (environment.attachIsletGlbs) environment.attachIsletGlbs(loaded);
+          }
+        })
+      );
+    }
 
-  // Hero hand-painted wooden rowboat GLB
-  const propFlags = manifest.props || {};
-  if (propFlags.rowboat_v1 && MODEL_PATHS.props?.rowboat_v1 && boat.attachRowboatGlb) {
-    loadRowboatGlb(MODEL_PATHS.props.rowboat_v1)
-      .then((data) => boat.attachRowboatGlb(data))
-      .catch((err) => console.warn('[GLB] rowboat_v1 load failed:', err));
-  }
+    // Hero hand-painted wooden rowboat GLB
+    const propFlags = manifest.props || {};
+    if (propFlags.rowboat_v1 && MODEL_PATHS.props?.rowboat_v1 && boat.attachRowboatGlb) {
+      loadingCurtain.track(
+        loadRowboatGlb(MODEL_PATHS.props.rowboat_v1)
+          .then((data) => boat.attachRowboatGlb(data))
+          .catch((err) => console.warn('[GLB] rowboat_v1 load failed:', err))
+      );
+    }
 
-  // 6 GPU-Instanced Village Props & Hydrangea Bushes
-  const propIds = [
-    'prop_hydrangea_bush',
-    'prop_coastal_shrub',
-    'prop_pier_crate',
-    'prop_dock_barrel',
-    'prop_harbor_lantern',
-    'prop_promenade_bench',
-  ].filter((id) => propFlags[id] && MODEL_PATHS.props?.[id]);
-  if (propIds.length && town.attachPropGlbs) {
-    Promise.allSettled(
-      propIds.map((id) =>
-        loadPropGlb(MODEL_PATHS.props[id], {
-          windSway: id === 'prop_hydrangea_bush' || id === 'prop_coastal_shrub',
-        }).then((data) => [id, data])
-      )
-    ).then((results) => {
-      const loaded = {};
-      for (const r of results) {
-        if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
-      }
-      if (Object.keys(loaded).length) town.attachPropGlbs(loaded);
-    });
-  }
+    // 6 GPU-Instanced Village Props & Hydrangea Bushes
+    const propIds = [
+      'prop_hydrangea_bush',
+      'prop_coastal_shrub',
+      'prop_pier_crate',
+      'prop_dock_barrel',
+      'prop_harbor_lantern',
+      'prop_promenade_bench',
+    ].filter((id) => propFlags[id] && MODEL_PATHS.props?.[id]);
+    if (propIds.length && town.attachPropGlbs) {
+      loadingCurtain.track(
+        Promise.allSettled(
+          propIds.map((id) =>
+            loadPropGlb(MODEL_PATHS.props[id], {
+              windSway: id === 'prop_hydrangea_bush' || id === 'prop_coastal_shrub',
+            }).then((data) => [id, data])
+          )
+        ).then((results) => {
+          const loaded = {};
+          for (const r of results) {
+            if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+          }
+          if (Object.keys(loaded).length) town.attachPropGlbs(loaded);
+        })
+      );
+    }
 
-  // 2 Hillside Background Cottage Variants
-  const hillsideIds = ['house_hillside_dormer', 'house_hillside_stonebase'].filter(
-    (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
-  );
-  if (hillsideIds.length && town.attachHillsideCottageGlbs) {
-    Promise.allSettled(
-      hillsideIds.map((id) => loadHillsideCottageGlb(MODEL_PATHS.environment[id]).then((data) => [id, data]))
-    ).then((results) => {
-      const loaded = {};
-      for (const r of results) {
-        if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
-      }
-      if (Object.keys(loaded).length) town.attachHillsideCottageGlbs(loaded);
-    });
-  }
-});
+    // 2 Hillside Background Cottage Variants
+    const hillsideIds = ['house_hillside_dormer', 'house_hillside_stonebase'].filter(
+      (id) => envFlags[id] && MODEL_PATHS.environment?.[id]
+    );
+    if (hillsideIds.length && town.attachHillsideCottageGlbs) {
+      loadingCurtain.track(
+        Promise.allSettled(
+          hillsideIds.map((id) => loadHillsideCottageGlb(MODEL_PATHS.environment[id]).then((data) => [id, data]))
+        ).then((results) => {
+          const loaded = {};
+          for (const r of results) {
+            if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+          }
+          if (Object.keys(loaded).length) town.attachHillsideCottageGlbs(loaded);
+        })
+      );
+    }
+
+    loadingCurtain.markAllQueued();
+  })
+  .catch(() => loadingCurtain.finishNow());
 
 // ---------------------------------------------------------------------------
 // 4. DOM References, Toast & Weather/Quality Sync
@@ -523,6 +559,7 @@ const sleepSequence = createSleepSequence({
 dayCycleModals = createDayCycleModals({
   gameState,
   gameClock,
+  farmSystem: gameplaySystems.farm,
   specMap,
   eventBus,
   onConfirmSleep: () => sleepSequence.start(),
@@ -534,6 +571,20 @@ v1HubModals = createV1HubModals({
   specMap,
   eventBus,
   playerController,
+  showToast,
+});
+
+const farmModal = createFarmModal({
+  gameState,
+  farmSystem: gameplaySystems.farm,
+  specMap,
+  eventBus,
+  showToast,
+});
+
+const tutorialGuide = createTutorialGuide({
+  gameState,
+  eventBus,
   showToast,
 });
 
@@ -563,6 +614,7 @@ const photoMode = createPhotoMode({
   cameraDirector,
   gameState,
   gameClock,
+  eventBus,
   getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group],
   onRestoreQuality: () => applyQualityPreset(activeQualityKey, false),
   showToast,
@@ -605,8 +657,45 @@ const isBusyModalOrSeq = () =>
   uiModals.isShopOpen() ||
   dayCycleModals.isOpen() ||
   v1HubModals.isAnyOpen() ||
+  farmModal.isOpen() ||
   photoMode.isOpen() ||
   sleepSequence.isActive();
+
+const touchControls = createTouchControls({
+  gameState,
+  boat,
+  playerController,
+  interactionSystem,
+  fishingSystem,
+  water,
+  onOpenBasket: () => document.getElementById('btn-open-basket')?.click(),
+  onOpenFarm: () => {
+    if (!isBusyModalOrSeq()) farmModal.open('plots');
+  },
+  isBusyModalOrSeq,
+});
+
+document.getElementById('btn-open-farm')?.addEventListener('click', () => {
+  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (farmModal.isOpen()) {
+    farmModal.close();
+  } else {
+    uiModals.closeSidePanels();
+    v1HubModals.closeHub();
+    v1HubModals.closeEcologyCard();
+    dayCycleModals.close();
+    farmModal.open('plots');
+  }
+});
+
+const farmBadgeDot = document.getElementById('farm-badge-dot');
+function syncFarmBadge() {
+  if (!farmBadgeDot) return;
+  const s = gameplaySystems.farm.getSummary();
+  farmBadgeDot.classList.toggle('hidden', s.ripeCount <= 0);
+}
+eventBus.on('farm:changed', syncFarmBadge);
+syncFarmBadge();
 
 for (const dock of town.docks) {
   interactionSystem.register({
@@ -729,20 +818,21 @@ if (town.noticeboardAnchor) {
 }
 
 interactionSystem.register({
-  id: 'future_farm_plot',
+  id: 'sunny_farm_garden',
   modes: ['walking'],
-  radius: 2.15,
-  priority: 2,
-  promptYOffset: 0.75,
+  radius: 2.35,
+  priority: 4,
+  promptYOffset: 0.78,
   getPosition: () => town.farmPlotAnchor,
   canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
-  getLabel: () => '查看向阳菜地（种田预留）',
+  getLabel: () => {
+    const s = gameplaySystems.farm.getSummary();
+    if (s.ripeCount > 0) return `收获向阳菜地（✨ ${s.ripeCount} 格已成熟！）`;
+    if (s.needsWaterCount > 0) return `照料向阳菜地（💧 ${s.needsWaterCount} 格待浇水）`;
+    return '打理 12 格向阳菜地（种菜 / 鱼肥 / 制饵）';
+  },
   onInteract: () => {
-    eventBus.emit('ui:toast', {
-      text: '已预留 12 块向阳菜地，未来将与畜牧牧场、厨房做饭一起解锁！',
-      portrait: 'player',
-      mood: 'happy',
-    });
+    farmModal.open('plots');
   },
 });
 
@@ -979,6 +1069,7 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
   dayCycleModals.close();
   v1HubModals.closeHub();
   v1HubModals.closeEcologyCard();
+  farmModal.close();
   uiModals.closeShop();
   uiModals.closeAquariumView();
   playerController.warpToHomeDock();
@@ -995,6 +1086,13 @@ window.addEventListener('keydown', (e) => {
     } else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       photoMode.capture4K();
+    }
+    return;
+  }
+
+  if (farmModal.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyG') {
+      farmModal.close();
     }
     return;
   }
@@ -1068,6 +1166,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     v1HubModals.openHub('requests');
+    return;
+  }
+
+  if (e.code === 'KeyG') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    uiModals.closeSidePanels();
+    farmModal.open('plots');
     return;
   }
 
@@ -1186,12 +1291,15 @@ cameraDirector.setMode(cameraDirector.state.mode);
 cameraDirector.updateImmediate();
 
 // On a brand-new calendar day that hasn't shown today's postcard yet, gently greet with Morning Postcard
+// Wait until the watercolor loading curtain finishes fading so players see the finished GLB world!
 if ((gameState.data.lastPostcardDay || 0) < gameState.data.day) {
-  window.setTimeout(() => {
-    if (!isBusyModalOrSeq()) {
-      dayCycleModals.openMorningPostcard();
-    }
-  }, 950);
+  loadingCurtain.onReady(() => {
+    window.setTimeout(() => {
+      if (!isBusyModalOrSeq()) {
+        dayCycleModals.openMorningPostcard();
+      }
+    }, 520);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1230,6 +1338,8 @@ function animate() {
     uiModals.isShopOpen() ||
     dayCycleModals.isOpen() ||
     v1HubModals.isAnyOpen() ||
+    farmModal.isOpen() ||
+    photoMode.isOpen() ||
     sleepSequence.isActive();
 
   // 0. Cozy 1Hz Day Clock & Procedural Ambient Soundscape + Ducking
@@ -1238,6 +1348,7 @@ function animate() {
     dialogueSystem.isOpen() ||
       dayCycleModals.isOpen() ||
       v1HubModals.isAnyOpen() ||
+      farmModal.isOpen() ||
       fishingSystem.state.phase === 'modal'
   );
   ambientBed.update(dt, {
@@ -1379,7 +1490,16 @@ function animate() {
     nightGlow: atmosphere.state.nightGlow,
   });
 
-  // 5. Update World-Anchored [E] Interaction Prompt & Bite Alert Position
+  // 5. Update World-Anchored [E] Interaction Prompt, Tutorial Progress, Touch HUD & Bite Alert
+  const moveStepDist = isWalking ? playerController.walkerState.speed * dt : Math.abs(boat.state.speed) * dt;
+  if (moveStepDist > 0.002 && !inputLocked) {
+    tutorialGuide.notifyMovement(moveStepDist);
+  }
+  const hideOverlayWidgets =
+    loadingCurtain.isVisible() || cameraDirector.state.mode === 'aquarium' || isBusyModalOrSeq();
+  tutorialGuide.setSuppressed(hideOverlayWidgets || fishingActive);
+  touchControls.setSuppressed(hideOverlayWidgets);
+
   if (cameraDirector.state.mode === 'aquarium' || isBusyModalOrSeq()) {
     interactPromptEl?.classList.add('hidden');
   } else {
@@ -1392,6 +1512,7 @@ function animate() {
       interactTextEl
     );
   }
+  touchControls.syncContext();
 
   if (fishingSystem.state.phase === 'bite' && biteAlertEl) {
     const pt = fishingSystem.getBobberScreenPos(camera);

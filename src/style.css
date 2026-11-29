@@ -2875,3 +2875,834 @@ body,
   font-size: 10px;
   opacity: 0.78;
 }
+
+
+/* =========================================================================
+   v1.1.5 First-Entry Watercolor Loading Curtain
+   ========================================================================= */
+.loading-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #E7F5F0 0%, #CBE8E2 52%, #8BC3BD 100%);
+  transition: opacity 0.42s ease, visibility 0.42s ease;
+}
+
+.loading-curtain.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-curtain.hidden {
+  display: none;
+}
+
+.loading-card {
+  width: min(410px, calc(100vw - 36px));
+  padding: 26px 28px 24px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #F8EED8 100%);
+  border: 3px solid #7E4E25;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 7px 0 #5E3919,
+    0 24px 52px rgba(20, 56, 62, 0.28);
+  text-align: center;
+  color: #3A2515;
+}
+
+.loading-crest {
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 10px;
+  animation: loadingBob 2.2s ease-in-out infinite;
+}
+
+.loading-crest svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes loadingBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+
+.loading-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #362112;
+}
+
+.loading-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6B533C;
+}
+
+.loading-bar-track {
+  margin: 16px 0 9px;
+  height: 12px;
+  border-radius: 999px;
+  background: #EADCC0;
+  border: 1.5px solid #B99260;
+  overflow: hidden;
+  padding: 2px;
+}
+
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #359B8F 0%, #57BCA9 55%, #E7AE45 100%);
+  transition: width 0.28s ease;
+}
+
+.loading-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563E2A;
+}
+
+/* =========================================================================
+   v1.1.5 12-Plot Sunny Garden Workbench Modal & Top-Right Farm Pill
+   ========================================================================= */
+.pill-btn-farm {
+  background: linear-gradient(180deg, #F6FAEC 0%, #E7F3D4 100%) !important;
+  border-color: #6E9844 !important;
+}
+
+.farm-badge-dot {
+  background: #4EAD44 !important;
+  box-shadow: 0 0 0 2px #FFFDF6;
+}
+
+.farm-card {
+  width: min(760px, calc(100vw - 26px));
+  max-height: min(86vh, 720px);
+  background: linear-gradient(180deg, #FFFDF7 0%, #F7EEDB 100%);
+  border: 3px solid #7D4E26;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
+    0 6px 0 #5D3819,
+    0 24px 60px rgba(8, 22, 30, 0.52);
+  color: #322216;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.farm-tab-btn {
+  appearance: none;
+  border: 1.5px solid #C59D69;
+  background: #FFFDF6;
+  color: #5C4029;
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #B58A52;
+  transition: transform 0.1s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.farm-tab-btn:hover {
+  background: #FFF6E0;
+}
+
+.farm-tab-btn.active {
+  background: linear-gradient(180deg, #5BA84B 0%, #3E8432 100%);
+  border-color: #2A6221;
+  box-shadow: 0 2.5px 0 #1F4C18;
+  color: #FFFDF8;
+}
+
+.farm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.farm-tool-group,
+.farm-quick-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.farm-tool-btn,
+.farm-quick-btn,
+.farm-act-btn {
+  appearance: none;
+  border: 1.5px solid #C59F6E;
+  background: #FFFDF6;
+  color: #523924;
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #B48B56;
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.farm-tool-btn.active {
+  background: linear-gradient(180deg, #3A9E93 0%, #277B72 100%);
+  border-color: #1D5E57;
+  box-shadow: 0 2px 0 #164B45;
+  color: #FFFDF8;
+}
+
+.farm-quick-btn.water {
+  background: #E8F5FA;
+  border-color: #4D9BB8;
+  color: #1D5E78;
+  box-shadow: 0 2px 0 #397C96;
+}
+
+.farm-quick-btn.harvest,
+.farm-act-btn.craft {
+  background: linear-gradient(180deg, #F0B642 0%, #D99226 100%);
+  border-color: #9A6112;
+  color: #FFFDF7;
+  box-shadow: 0 2px 0 #7E4D0D;
+}
+
+.farm-act-btn.buy {
+  background: linear-gradient(180deg, #43A397 0%, #2C8076 100%);
+  border-color: #1E5E57;
+  color: #FFFDF8;
+  box-shadow: 0 2px 0 #164943;
+}
+
+.farm-act-btn.sell {
+  background: #FFF3DA;
+  border-color: #C79246;
+  color: #7D4A14;
+  box-shadow: 0 2px 0 #AC7932;
+}
+
+.farm-quick-btn:disabled,
+.farm-act-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+  box-shadow: none;
+}
+
+.farm-seed-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #F4EAD3;
+  border: 1px solid #D4B586;
+}
+
+.farm-seed-bar-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #634427;
+}
+
+.farm-seed-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #C8A575;
+  background: #FFFDF7;
+  color: #4D3521;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.farm-seed-pill.active {
+  border-color: #3D8A33;
+  background: #E9F8E2;
+  color: #1F5B19;
+  box-shadow: 0 0 0 2px rgba(78, 173, 68, 0.22);
+}
+
+.farm-svg-mini {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
+.farm-svg-lg {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: #F8F0DC;
+  border: 1.5px solid #D3B383;
+}
+
+.farm-grid-12 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #9C7144 0%, #825A34 100%);
+  border: 2.5px solid #664222;
+  box-shadow: inset 0 2px 8px rgba(40, 22, 8, 0.35);
+}
+
+.farm-tile-card {
+  position: relative;
+  appearance: none;
+  min-height: 92px;
+  border-radius: 12px;
+  padding: 8px 6px 6px;
+  border: 2px solid rgba(255, 250, 238, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.14s ease;
+}
+
+.farm-tile-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(24, 14, 5, 0.3);
+}
+
+.farm-tile-card.soil-grass {
+  background: linear-gradient(180deg, #8CC25C 0%, #6DA343 100%);
+  color: #FFFDF6;
+}
+
+.farm-tile-card.soil-tilled {
+  background: linear-gradient(180deg, #A27149 0%, #865936 100%);
+  color: #FFF7E8;
+}
+
+.farm-tile-card.soil-watered {
+  background: linear-gradient(180deg, #6A462C 0%, #4E311D 100%);
+  color: #FFF7E8;
+  border-color: #77CBE2;
+}
+
+.farm-tile-card.is-ripe {
+  border-color: #FFD75E;
+  box-shadow: 0 0 0 2px rgba(255, 215, 94, 0.52), 0 4px 12px rgba(255, 198, 58, 0.38);
+}
+
+.farm-tile-badges {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  display: flex;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.farm-tile-empty {
+  font-size: 22px;
+  line-height: 1;
+  margin-top: 8px;
+}
+
+.farm-tile-crop {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.farm-tile-crop.ripe {
+  animation: loadingBob 1.7s ease-in-out infinite;
+}
+
+.farm-tile-bar {
+  width: 78%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+}
+
+.farm-tile-bar i {
+  display: block;
+  height: 100%;
+  background: #9BE368;
+}
+
+.farm-tile-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(25, 14, 6, 0.5);
+  white-space: nowrap;
+}
+
+.farm-tip-strip {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #5C422B;
+  background: #FFF6DF;
+  border: 1px dashed #CFA262;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+.farm-shop-banner,
+.farm-fert-panel {
+  background: linear-gradient(135deg, #FFF4D6 0%, #F7E8C3 100%);
+  border: 1.5px solid #CCA060;
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.farm-fert-panel {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.farm-fert-panel h4,
+.farm-shop-meta h4,
+.farm-craft-left h4 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  color: #342012;
+}
+
+.farm-fert-panel h4 small,
+.farm-shop-meta h4 small,
+.farm-craft-left h4 small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7D5B39;
+  margin-left: 4px;
+}
+
+.farm-fert-panel p,
+.farm-shop-meta p,
+.farm-craft-left p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #5A412C;
+  line-height: 1.45;
+}
+
+.farm-fert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.farm-mini-fish {
+  width: 20px;
+  height: 16px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.farm-shop-list,
+.farm-craft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.farm-shop-card,
+.farm-craft-card {
+  background: #FFFDF7;
+  border: 1.5px solid #D1AC7B;
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.farm-craft-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.farm-shop-head,
+.farm-craft-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.farm-bait-thumb {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  padding: 4px;
+  border-radius: 11px;
+  background: #F6ECD6;
+  border: 1.5px solid #D2AF7F;
+  flex-shrink: 0;
+}
+
+.farm-shop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.farm-stock-tags,
+.farm-btn-row,
+.farm-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.farm-stock-tags span {
+  font-size: 11.5px;
+  color: #61472E;
+  background: #F4EAD3;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.farm-cost-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.farm-cost-tag.ok {
+  background: #E2F6E7;
+  color: #1E6A41;
+}
+
+.farm-cost-tag.lack {
+  background: #FCEAE4;
+  color: #A43A22;
+}
+
+.farm-section-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #54371F;
+  margin-top: 2px;
+}
+
+.postcard-farm-section {
+  background: #EFF9EA;
+  border-color: #9CC78A;
+}
+
+/* =========================================================================
+   v1.1.5 Lightweight Non-Blocking First-Time Tutorial Guide Pill
+   ========================================================================= */
+.tutorial-guide {
+  position: fixed;
+  left: 50%;
+  bottom: 94px;
+  transform: translateX(-50%);
+  z-index: 22;
+  width: min(440px, calc(100vw - 28px));
+  padding: 10px 14px 11px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.96) 0%, rgba(247, 236, 212, 0.96) 100%);
+  border: 2px solid #8A5A2E;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 0 #643F1D,
+    0 12px 28px rgba(14, 34, 38, 0.24);
+  color: #362213;
+  pointer-events: auto;
+}
+
+.tutorial-guide.hidden {
+  display: none;
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tut-step-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #FFFDF8;
+  background: #2E8B80;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 5px;
+  margin-right: auto;
+}
+
+.tut-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #D6BE96;
+}
+
+.tut-dot.active {
+  background: #D95436;
+  transform: scale(1.2);
+}
+
+.tut-dot.done {
+  background: #4EAD44;
+}
+
+.tut-skip-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #7D5C3E;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.tut-skip-btn:hover {
+  color: #C84B34;
+}
+
+.tut-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2E1B0E;
+}
+
+.tut-desc {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #543D29;
+}
+
+/* =========================================================================
+   v1.1.5 Mobile & Tablet Touch Virtual Joystick + Storybook Action Controls
+   ========================================================================= */
+.touch-controls-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+}
+
+.touch-controls-layer.hidden {
+  display: none;
+}
+
+.touch-joy-zone {
+  position: fixed;
+  left: 22px;
+  bottom: 24px;
+  width: 116px;
+  height: 116px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 250, 236, 0.36) 0%, rgba(138, 90, 46, 0.28) 100%);
+  border: 2.5px solid rgba(125, 78, 38, 0.72);
+  box-shadow: 0 6px 18px rgba(10, 28, 34, 0.25);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joy-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(255, 250, 236, 0.55);
+}
+
+.touch-joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 32%, #FFFDF7 0%, #E7C893 72%, #BD8C52 100%);
+  border: 2.5px solid #6E421E;
+  box-shadow: 0 4px 10px rgba(24, 14, 6, 0.35);
+}
+
+.touch-joy-zone.is-active .touch-joy-knob {
+  filter: brightness(1.06);
+}
+
+.touch-actions-cluster {
+  position: fixed;
+  right: 18px;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-mini-row,
+.touch-main-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-mini-btn {
+  appearance: none;
+  border: 2px solid #7A4B24;
+  background: linear-gradient(180deg, #FFFDF6 0%, #F2E2BE 100%);
+  color: #462D19;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #5C3718;
+  touch-action: manipulation;
+}
+
+.touch-mini-btn.active {
+  background: linear-gradient(180deg, #43A397 0%, #2C8076 100%);
+  color: #FFFDF8;
+  border-color: #1D5E57;
+}
+
+.touch-mini-btn.hidden {
+  display: none;
+}
+
+.touch-circle-btn {
+  appearance: none;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 800;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.touch-btn-interact {
+  width: 64px;
+  height: 64px;
+  border: 2.5px solid #7E4E22;
+  background: linear-gradient(180deg, #FFF7DF 0%, #EFD08C 100%);
+  color: #4A2E14;
+  font-size: 11px;
+  box-shadow: 0 4px 0 #623B18, 0 8px 18px rgba(14, 30, 34, 0.25);
+}
+
+.touch-btn-interact:disabled {
+  opacity: 0.42;
+}
+
+.touch-btn-interact.has-target {
+  border-color: #26786E;
+  background: linear-gradient(180deg, #62C2B5 0%, #2F8F84 100%);
+  color: #FFFDF8;
+  box-shadow: 0 4px 0 #1B5A53, 0 0 0 3px rgba(98, 194, 181, 0.35);
+}
+
+.touch-key-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.touch-btn-cast {
+  width: 78px;
+  height: 78px;
+  border: 3px solid #7A2313;
+  background: linear-gradient(180deg, #EE704F 0%, #CA452B 100%);
+  color: #FFFDF8;
+  font-size: 12px;
+  box-shadow: inset 0 2px 0 rgba(255, 224, 206, 0.5), 0 5px 0 #7A2313, 0 10px 22px rgba(14, 28, 32, 0.32);
+}
+
+.touch-btn-cast img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.touch-btn-cast.is-pressed {
+  transform: scale(0.94) translateY(2px);
+}
+
+body.touch-ui-active .title-overlay {
+  display: none;
+}
+
+body.touch-ui-active .tutorial-guide {
+  bottom: 148px;
+}
+
+/* Responsive compact layout for mobile phones & narrow tablets */
+@media (max-width: 900px) {
+  .hud-top-right {
+    max-width: 54vw;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .hud-top-right .hud-btn-label,
+  .hud-top-right .mini-kbd {
+    display: none;
+  }
+
+  .hud-top-right .pill-btn {
+    padding: 7px 9px;
+  }
+
+  .hud-bottom-dock {
+    bottom: 10px;
+    transform: translateX(-50%) scale(0.84);
+    transform-origin: center bottom;
+  }
+
+  .farm-grid-12 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body.touch-ui-active .hud-bottom-dock {
+    bottom: 10px;
+    transform: translateX(-50%) scale(0.76);
+  }
+}

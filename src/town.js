@@ -12,6 +12,7 @@ import {
   FARM_PLOT_SPEC,
   MARKET_STALL_SPEC,
   LIGHTHOUSE_SPEC,
+  QUAY_SPEC,
   PROMENADE_SPEC,
   PIER_SPECS,
   VILLAGE_HOUSE_SPECS,
@@ -20,6 +21,7 @@ import {
 import { SpatialHash2D } from './world/spatialHash.js';
 import { createCottage } from './town/cottage.js';
 import { buildWoodenPier } from './town/pier.js';
+import { buildFarmGarden3d } from './town/farmGarden3d.js';
 import {
   buildInstancedQuayAndBoulders,
   buildInstancedFlagstones,
@@ -416,69 +418,15 @@ export function buildLakesideTown(scene) {
     getY: () => 1.16,
   });
 
-  // Reserved Future Farming Plot (12-tile Fenced Sunny Garden Plot!)
-  const { x: farmX, z: farmZ, plotW, plotD } = FARM_PLOT_SPEC;
-  const farmY = getWorldElevation(farmX, farmZ);
-  const farmGroup = new THREE.Group();
-  farmGroup.position.set(farmX, farmY, farmZ);
-
-  const soilBorderMat = new THREE.MeshStandardMaterial({ color: 0x8f663a, roughness: 0.88 });
-  const soilBedMat = new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.96 });
-  const cloverMat = new THREE.MeshStandardMaterial({ color: 0x7aa94c, roughness: 0.9 });
-
-  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(plotW + 0.18, 0.12, 0.12), soilBorderMat);
-  frameTop.position.set(0, 0.06, -plotD * 0.5);
-  const frameBot = frameTop.clone();
-  frameBot.position.z = plotD * 0.5;
-  const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, plotD + 0.18), soilBorderMat);
-  frameLeft.position.set(-plotW * 0.5, 0.06, 0);
-  const frameRight = frameLeft.clone();
-  frameRight.position.x = plotW * 0.5;
-  const soilPad = new THREE.Mesh(new THREE.BoxGeometry(plotW, 0.06, plotD), soilBedMat);
-  soilPad.position.y = 0.03;
-  soilPad.receiveShadow = true;
-  farmGroup.add(frameTop, frameBot, frameLeft, frameRight, soilPad);
-
-  const fencePostGeo = new THREE.BoxGeometry(0.09, 0.54, 0.09);
-  const sideRailGeo = new THREE.BoxGeometry(0.06, 0.06, plotD + 0.24);
-  for (const fx of [-plotW * 0.5 - 0.12, plotW * 0.5 + 0.12]) {
-    for (const fz of [-plotD * 0.5 - 0.12, 0, plotD * 0.5 + 0.12]) {
-      const fp = new THREE.Mesh(fencePostGeo, darkTimberMat);
-      fp.position.set(fx, 0.27, fz);
-      fp.castShadow = true;
-      farmGroup.add(fp);
-    }
-    const sideRail = new THREE.Mesh(sideRailGeo, timberMat);
-    sideRail.position.set(fx, 0.42, 0);
-    farmGroup.add(sideRail);
-  }
-  const backRail = new THREE.Mesh(new THREE.BoxGeometry(plotW + 0.28, 0.06, 0.06), timberMat);
-  backRail.position.set(0, 0.42, -plotD * 0.5 - 0.12);
-  farmGroup.add(backRail);
-
-  const tileInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.58, 0.05, 0.58), cloverMat, 12);
-  tileInst.receiveShadow = true;
-  const tileDummy = new THREE.Object3D();
-  let tIdx = 0;
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 4; c++) {
-      tileDummy.position.set(-0.99 + c * 0.66, 0.075, -0.68 + r * 0.68);
-      tileDummy.updateMatrix();
-      tileInst.setMatrixAt(tIdx++, tileDummy.matrix);
-    }
-  }
-  tileInst.instanceMatrix.needsUpdate = true;
-  farmGroup.add(tileInst);
-
-  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.78, 7), darkTimberMat);
-  signPost.position.set(plotW * 0.5 + 0.22, 0.39, plotD * 0.5 + 0.06);
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.05), timberMat);
-  signBoard.position.set(plotW * 0.5 + 0.22, 0.68, plotD * 0.5 + 0.06);
-  signBoard.rotation.y = -0.22;
-  farmGroup.add(signPost, signBoard);
-  inlandVisualGroup.add(farmGroup);
-
-  const farmPlotAnchor = new THREE.Vector3(farmX, farmY + 0.4, farmZ + plotD * 0.5 + 0.32);
+  // Live 3D 12-Plot Sunny Wood-Framed Farm Garden (v1.1.5!)
+  const { x: farmX, z: farmZ } = FARM_PLOT_SPEC;
+  const farmGarden = buildFarmGarden3d({
+    inlandVisualGroup,
+    timberMat,
+    darkTimberMat,
+    addLandCollider,
+  });
+  const farmPlotAnchor = farmGarden.farmPlotAnchor;
 
   // 3 Tiered Wooden Piers (in shoreWaterGroup so underwater pilings refract cleanly!)
   for (const ps of PIER_SPECS) {
@@ -542,7 +490,7 @@ export function buildLakesideTown(scene) {
       house.group.position.set(vh.x, vy, vh.z);
       house.group.rotation.y = vh.rot;
       inlandVisualGroup.add(house.group);
-      addLandCollider({ x: vh.x, z: vh.z, radius: Math.max(vh.w, vh.d) * 0.56 });
+      addLandCollider({ x: vh.x, z: vh.z, radius: Math.max(vh.w, vh.d) * 0.66 + 0.18 });
       hillsideCottageRecords.push({ spec: vh, y: vy, procGroup: house.group });
 
       if (house.chimneyTopLocal && rng() < 0.6) {
@@ -698,7 +646,12 @@ export function buildLakesideTown(scene) {
     { x: stallX - 2.2, z: stallZ, r: 2.2 },
     { x: lhX, z: lhZ, r: 4.2 },
     { x: 19.65, z: -14.35, r: 2.4 },
-    ...VILLAGE_HOUSE_SPECS.map((h) => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.85 + 1.2 })),
+    ...VILLAGE_HOUSE_SPECS.map((h) => ({
+      x: h.x,
+      z: h.z,
+      // Generous canopy clearance so wide fir/pine boughs NEVER clip any hillside cottage roof, porch or chimney!
+      r: h.enterable ? Math.max(h.w, h.d) * 0.92 + 1.55 : Math.max(h.w, h.d) * 0.95 + 2.35,
+    })),
   ];
 
   const foliageSystem = buildInstancedTreesAndBushes({
@@ -715,6 +668,16 @@ export function buildLakesideTown(scene) {
   // =========================================================================
   // 6. WALKABLE ELEVATION & O(1) SPATIAL-HASHED COLLISION RESOLUTION
   // =========================================================================
+  function isWalkablePier(x, z) {
+    for (const deck of walkableDecks) {
+      if (!deck.isPier) continue;
+      if (x >= deck.minX && x <= deck.maxX && z >= deck.minZ && z <= deck.maxZ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function isWalkableDeck(x, z) {
     for (const deck of walkableDecks) {
       if (deck.contains) {
@@ -724,6 +687,13 @@ export function buildLakesideTown(scene) {
       }
     }
     return false;
+  }
+
+  function isInsideQuayWallForbiddenZone(x, z, pad = 0) {
+    if (x < QUAY_SPEC.startX - 0.52 || x > QUAY_SPEC.endX + 0.52) return false;
+    if (isWalkablePier(x, z)) return false;
+    // Stone retaining quay wall & coping cap drop-off edge: block stepping/sinking into the masonry wall!
+    return z > getShoreZ(x) - 0.52 - pad;
   }
 
   function getWalkableElevation(x, z) {
@@ -743,6 +713,8 @@ export function buildLakesideTown(scene) {
   }
 
   function isWalkableLand(x, z) {
+    if (isWalkablePier(x, z)) return true;
+    if (isInsideQuayWallForbiddenZone(x, z, 0)) return false;
     if (isWalkableDeck(x, z)) return true;
     const elev = getWorldElevation(x, z);
     return elev >= 0.08 && elev <= 4.4;
@@ -774,6 +746,31 @@ export function buildLakesideTown(scene) {
           pos.x = c.x + (dx / d) * minD;
           pos.z = c.z + (dz / d) * minD;
         }
+      }
+    }
+    // Enforce curved stone quay wall barrier after circle push-outs so neither player nor dog can ever embed inside the wall!
+    if (isInsideQuayWallForbiddenZone(pos.x, pos.z, actorRadius * 0.35)) {
+      const sz = getShoreZ(pos.x);
+      if (pos.z > sz + 0.25) {
+        // Out on a pier deck and nudged sideways: gently keep inside nearest pier deck width
+        let nearestPier = null;
+        let bestDist = Infinity;
+        for (const deck of walkableDecks) {
+          if (!deck.isPier) continue;
+          const cx = (deck.minX + deck.maxX) * 0.5;
+          const d = Math.abs(pos.x - cx);
+          if (d < bestDist) {
+            bestDist = d;
+            nearestPier = deck;
+          }
+        }
+        if (nearestPier && bestDist < 2.2) {
+          pos.x = clamp(pos.x, nearestPier.minX + 0.08, nearestPier.maxX - 0.08);
+        } else {
+          pos.z = Math.min(pos.z, sz - 0.52 - actorRadius * 0.35);
+        }
+      } else {
+        pos.z = Math.min(pos.z, sz - 0.52 - actorRadius * 0.35);
       }
     }
   }
@@ -1014,6 +1011,12 @@ export function buildLakesideTown(scene) {
       }
     },
 
+    syncFarmPlots(plots) {
+      if (farmGarden && farmGarden.syncPlots) {
+        farmGarden.syncPlots(plots);
+      }
+    },
+
     attachBuildingGlb(buildingId, glbData) {
       const b = enterableBuildings.find((item) => item.id === buildingId);
       if (!b || !glbData || !glbData.model) return false;
@@ -1125,6 +1128,9 @@ export function buildLakesideTown(scene) {
       }
 
       smokeSystem.update(elapsedTime);
+      if (farmGarden && farmGarden.update) {
+        farmGarden.update(elapsedTime, nightGlow);
+      }
       beaconPivot.rotation.y = elapsedTime * 0.9;
       return activeInsideBuilding;
     },

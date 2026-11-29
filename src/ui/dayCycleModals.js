@@ -7,12 +7,14 @@ import { PORTRAITS, getFishIconUrl } from '../core/assetRegistry.js';
  *  2. Bedtime Summary Card (睡前结算卡) — today's haul, biggest fish, earned coins/echo,
  *     plus tomorrow's forecast hook ("再玩一天就睡")!
  */
-export function createDayCycleModals({ gameState, gameClock, specMap, eventBus, onConfirmSleep }) {
+export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap, eventBus, onConfirmSleep }) {
   const postcardEl = document.getElementById('morning-postcard-modal');
   const postcardDayEl = document.getElementById('postcard-day-stamp');
   const postcardWeatherEl = document.getElementById('postcard-weather-badge');
   const postcardHotEl = document.getElementById('postcard-hot-fish');
   const postcardRumorEl = document.getElementById('postcard-run-rumor');
+  const postcardFarmRowEl = document.getElementById('postcard-farm-row');
+  const postcardFarmTextEl = document.getElementById('postcard-farm-text');
   const postcardPortraitEl = document.getElementById('postcard-npc-portrait');
   const postcardSpeakerEl = document.getElementById('postcard-npc-name');
   const postcardQuoteEl = document.getElementById('postcard-npc-quote');
@@ -45,6 +47,18 @@ export function createDayCycleModals({ gameState, gameClock, specMap, eventBus, 
     }
     if (postcardRumorEl) {
       postcardRumorEl.textContent = `「${f.featured.nameZh}」今日在${f.zoneHint}格外活跃（推荐：${f.baitHint}）`;
+    }
+    if (postcardFarmRowEl && postcardFarmTextEl && farmSystem) {
+      const fSum = farmSystem.getSummary();
+      if (fSum.ripeCount > 0 || fSum.needsWaterCount > 0) {
+        const parts = [];
+        if (fSum.ripeCount > 0) parts.push(`✨ 有 ${fSum.ripeCount} 格作物成熟可以收获啦`);
+        if (fSum.needsWaterCount > 0) parts.push(`💧 有 ${fSum.needsWaterCount} 格幼苗正等待清晨浇水`);
+        postcardFarmTextEl.textContent = parts.join(' · ');
+        postcardFarmRowEl.classList.remove('hidden');
+      } else {
+        postcardFarmRowEl.classList.add('hidden');
+      }
     }
     if (postcardPortraitEl) {
       const pSet = PORTRAITS[f.quote.speakerId] || PORTRAITS.npc_market;

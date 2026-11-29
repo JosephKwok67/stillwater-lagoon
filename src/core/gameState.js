@@ -6,7 +6,7 @@
  */
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 export const MAX_BASKET_FISH = 60;
 
 function generateWorldSeed() {
@@ -42,6 +42,7 @@ function createDefaultState() {
     echoPoints: 0,
     settings: {
       quality: 'auto', // 'auto' | 'high' | 'balanced' | 'low'
+      touchControls: 'auto', // 'auto' | 'on' | 'off'
       voiceMuted: false, // kept for backward compatibility with v2
       audio: {
         muted: false,
@@ -67,9 +68,13 @@ function createDefaultState() {
      */
     inventory: [],
     /**
-     * Stackable non-fish items (future seeds, crops, dishes, crafting materials).
+     * Stackable non-fish items (seeds, crops, natural fish fertilizer, dishes).
      */
-    stacks: {},
+    stacks: {
+      seed_wheat: 3,
+      seed_tomato: 2,
+      item_fish_fertilizer: 1,
+    },
     /**
      * Live fish swimming inside the player's indoor home aquarium!
      */
@@ -127,17 +132,20 @@ function createDefaultState() {
     },
     tutorial: {
       done: [],
+      dismissed: false,
     },
     /**
-     * Reserved 12-tile sunny garden plots beside player's house for v1.1 Farming!
+     * 12-tile sunny garden plots beside player's house (v1.1.5 Farming!).
      */
     farmPlots: Array.from({ length: 12 }, (_, idx) => ({
       index: idx,
       soilState: 'grass', // 'grass' | 'tilled' | 'watered'
       cropId: null,
+      growthDays: 0,
       growthStage: 0,
       plantedDay: null,
       lastWateredDay: null,
+      fertilized: false,
     })),
     stats: {
       casts: 0,
@@ -270,6 +278,21 @@ function migrateSaveData(parsed) {
     const w = data.weather;
     data.clock.minuteOfDay =
       w === 'morning' ? 450 : w === 'sunset' ? 1080 : w === 'night' ? 1290 : 780;
+  }
+
+  // v3 -> v4: gift cozy starter seeds + fertilizer for the newly opened 12-plot Sunny Garden!
+  if (rawVersion < 4) {
+    if (!data.stacks || typeof data.stacks !== 'object') data.stacks = {};
+    const hasAnyFarmItem = Object.keys(data.stacks).some((k) => k.startsWith('seed_') || k.startsWith('crop_'));
+    if (!hasAnyFarmItem) {
+      data.stacks.seed_wheat = (data.stacks.seed_wheat || 0) + 3;
+      data.stacks.seed_tomato = (data.stacks.seed_tomato || 0) + 2;
+      data.stacks.item_fish_fertilizer = (data.stacks.item_fish_fertilizer || 0) + 1;
+    }
+    data.settings.touchControls = data.settings.touchControls || 'auto';
+    if (data.tutorial.dismissed === undefined) {
+      data.tutorial.dismissed = (data.stats?.caughtTotal || 0) >= 3;
+    }
   }
 
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)
@@ -554,6 +577,57 @@ export function createGameState(eventBus) {
         state.dailyLog.echoEarned += delta;
       }
       eventBus.emit('state:changed', state);
+      scheduleSave();
+    },
+
+    getStackCount(itemId) {
+      return Math.max(0, Number(state.stacks?.[itemId]) || 0);
+    },
+
+    addStackItem(itemId, delta, opts = {}) {
+      if (!state.stacks) state.stacks = {};
+      const next = Math.max(0, (Number(state.stacks[itemId]) || 0) + delta);
+      if (next === 0) delete state.stacks[itemId];
+      else state.stacks[itemId] = next;
+      if (!opts.silent) {
+        eventBus.emit('state:changed', state);
+        scheduleSave();
+      }
+      return next;
+    },
+
+    addBait(baitId, count = 1) {
+      if (!baitId || count <= 0) return;
+      state.equipment.baitCounts[baitId] = (state.equipment.baitCounts[baitId] || 0) + count;
+      eventBus.emit('equipment:changed', state.equipment);
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+    },
+
+    removeFishByUid(fishUid) {
+      const idx = state.inventory.findIndex((item) => item.uid === fishUid && item.kind === 'fish');
+      if (idx === -1) return null;
+      const [fish] = state.inventory.splice(idx, 1);
+      eventBus.emit('inventory:updated', state.inventory);
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return fish;
+    },
+
+    markTutorialStep(stepId) {
+      if (!state.tutorial) state.tutorial = { done: [], dismissed: false };
+      if (!Array.isArray(state.tutorial.done)) state.tutorial.done = [];
+      if (state.tutorial.done.includes(stepId)) return false;
+      state.tutorial.done.push(stepId);
+      eventBus.emit('tutorial:updated', state.tutorial);
+      scheduleSave();
+      return true;
+    },
+
+    dismissTutorial() {
+      if (!state.tutorial) state.tutorial = { done: [], dismissed: true };
+      state.tutorial.dismissed = true;
+      eventBus.emit('tutorial:updated', state.tutorial);
       scheduleSave();
     },
 

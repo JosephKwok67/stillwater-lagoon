@@ -167,9 +167,11 @@ export function buildWoodenPier({
   }
 
   walkableDecks.push({
+    isPier: true,
+    pierId: id,
     minX: pierX - pierW * 0.48,
     maxX: pierX + pierW * 0.48,
-    minZ: pierStartZ - 0.35,
+    minZ: pierStartZ - 0.62,
     maxZ: pierEndZ + 0.12,
     getY: (x, z) => {
       if (z <= pierStartZ) return quayY + 0.02;

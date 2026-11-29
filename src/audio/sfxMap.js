@@ -343,6 +343,87 @@ export function attachSfxListeners(audioEngine, eventBus) {
     src.start(now, Math.random() * 1.2, 0.15);
   }
 
+  function playFarmAction(kind = 'till') {
+    const r = getReady();
+    if (!r || !audioEngine.tryAcquireVoice(0.45)) return;
+    const { ctx, bus, now } = r;
+
+    if (kind === 'till' || kind === 'plant') {
+      const pBuf = audioEngine.getPinkNoiseBuffer();
+      if (pBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = pBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.value = kind === 'till' ? 420 : 880;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.085, now + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        src.connect(flt);
+        flt.connect(env);
+        env.connect(bus);
+        src.start(now, Math.random() * 2.0, 0.16);
+      }
+      if (kind === 'plant') {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now + 0.03);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+        env.gain.setValueAtTime(0.0001, now + 0.03);
+        env.gain.linearRampToValueAtTime(0.06, now + 0.045);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+        osc.connect(env);
+        env.connect(bus);
+        osc.start(now + 0.03);
+        osc.stop(now + 0.15);
+      }
+      return;
+    }
+
+    if (kind === 'water') {
+      [580, 740, 660, 860].forEach((freq, idx) => {
+        const t0 = now + idx * 0.055;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 0.82, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq, t0 + 0.06);
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(0.055, t0 + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+        osc.connect(env);
+        env.connect(bus);
+        osc.start(t0);
+        osc.stop(t0 + 0.11);
+      });
+      return;
+    }
+
+    // harvest / fertilize / craft: warm cozy pentatonic marimba sparkle!
+    const notes =
+      kind === 'harvest'
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : kind === 'craft'
+          ? [440, 554.37, 659.25, 880]
+          : [587.33, 783.99, 987.77];
+    notes.forEach((freq, idx) => {
+      const t0 = now + idx * 0.065;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(0.09, t0 + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      osc.connect(env);
+      env.connect(bus);
+      osc.start(t0);
+      osc.stop(t0 + 0.30);
+    });
+  }
+
   // Subscribe cleanly to standardized eventBus channels
   const unsubs = [
     eventBus.on('fish:cast', () => playCastWhoosh()),
@@ -368,6 +449,7 @@ export function attachSfxListeners(audioEngine, eventBus) {
       if (fromSleep) playMorningSunriseChord();
     }),
     eventBus.on('ui:cardOpen', () => playPaperRustle()),
+    eventBus.on('farm:sfx', ({ kind }) => playFarmAction(kind)),
   ];
 
   return {

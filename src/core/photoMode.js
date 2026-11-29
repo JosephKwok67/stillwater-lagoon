@@ -53,6 +53,7 @@ export function createPhotoMode({
   cameraDirector,
   gameState,
   gameClock,
+  eventBus,
   getRefractionHidden,
   onRestoreQuality,
   showToast,
@@ -76,6 +77,8 @@ export function createPhotoMode({
     document.querySelector('.hud-bottom-dock'),
     document.querySelector('.title-overlay'),
     document.getElementById('interact-prompt'),
+    document.getElementById('tutorial-guide'),
+    document.getElementById('touch-controls-layer'),
   ];
 
   function setHudHidden(hidden) {
@@ -134,6 +137,7 @@ export function createPhotoMode({
     applyPreset(initialPreset);
     if (btnUhdPreview) btnUhdPreview.checked = false;
     superSamplePreview = false;
+    eventBus?.emit('ui:cardOpen', { kind: 'photo' });
   }
 
   function close() {

@@ -536,11 +536,17 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
   let glbOarPort = null;
   let glbOarStarboard = null;
   let glbLanternGlassMat = null;
+  const virtualInput = { steer: 0, throttle: 0 };
 
   return {
     root: boatRoot,
     seatMount,
     state,
+
+    setVirtualInput(steer = 0, throttle = 0) {
+      virtualInput.steer = clamp(steer, -1, 1);
+      virtualInput.throttle = clamp(throttle, -1, 1);
+    },
 
     /**
      * Hot-swaps the procedural lofted rowboat hull & oars with Codex+Blender's
@@ -606,9 +612,11 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       const clampedDt = Math.min(dt, 0.05);
 
       const canRow = state.occupied && controlsEnabled && !state.fishingActive;
-      const throttle = canRow ? (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0) : 0;
-      const steer = canRow ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
-      const activeInput = Math.abs(throttle) > 0 || Math.abs(steer) > 0;
+      const keyThrottle = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+      const keySteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+      const throttle = canRow ? clamp(keyThrottle + virtualInput.throttle, -1, 1) : 0;
+      const steer = canRow ? clamp(keySteer + virtualInput.steer, -1, 1) : 0;
+      const activeInput = Math.abs(throttle) > 0.08 || Math.abs(steer) > 0.08;
 
       if (!state.occupied && state.moorTargetPos) {
         // Gently nestle moored boat right alongside the wooden dock

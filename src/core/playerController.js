@@ -34,6 +34,7 @@ export function createPlayerController({
   };
 
   const keys = { w: false, s: false, a: false, d: false, shift: false };
+  const virtualInput = { x: 0, z: 0, run: false };
   const onKey = (down) => (e) => {
     const c = e.code;
     if (c === 'KeyW' || c === 'ArrowUp') keys.w = down;
@@ -47,7 +48,15 @@ export function createPlayerController({
 
   function clearKeys() {
     keys.w = keys.s = keys.a = keys.d = keys.shift = false;
+    virtualInput.x = 0;
+    virtualInput.z = 0;
     boat.clearKeys();
+  }
+
+  function setVirtualInput(x = 0, z = 0, run = false) {
+    virtualInput.x = clamp(x, -1, 1);
+    virtualInput.z = clamp(z, -1, 1);
+    virtualInput.run = Boolean(run);
   }
 
   function disembarkAtDock(dock) {
@@ -154,6 +163,7 @@ export function createPlayerController({
     boardBoat,
     warpToHomeDock,
     clearKeys,
+    setVirtualInput,
     getActorWorldPos,
 
     update(dt, elapsedTime, cameraYawDeg, inputLocked = false, fishingActive = false, extraColliders = null) {
@@ -199,12 +209,13 @@ export function createPlayerController({
       let moveX = 0;
       let moveZ = 0;
       if (!inputLocked && !fishingActive) {
-        const inX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
-        const inZ = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+        const inX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + virtualInput.x;
+        const inZ = (keys.s ? 1 : 0) - (keys.w ? 1 : 0) + virtualInput.z;
         const len = Math.hypot(inX, inZ);
-        if (len > 0.01) {
-          const nx = inX / len;
-          const nz = inZ / len;
+        if (len > 0.05) {
+          const mag = Math.min(1, len);
+          const nx = (inX / len) * mag;
+          const nz = (inZ / len) * mag;
           const yawRad = THREE.MathUtils.degToRad(cameraYawDeg);
           const cosY = Math.cos(yawRad);
           const sinY = Math.sin(yawRad);
@@ -213,9 +224,9 @@ export function createPlayerController({
         }
       }
 
-      const moving = Math.hypot(moveX, moveZ) > 0.01;
+      const moving = Math.hypot(moveX, moveZ) > 0.05;
       walkerState.isMoving = moving;
-      walkerState.running = moving && keys.shift && !gameState.data.insideBuildingId;
+      walkerState.running = moving && (keys.shift || virtualInput.run) && !gameState.data.insideBuildingId;
       const maxSpeed = walkerState.running ? 4.35 : gameState.data.insideBuildingId ? 2.15 : 2.85;
       const targetSpeed = moving ? maxSpeed : 0;
       walkerState.speed = THREE.MathUtils.lerp(walkerState.speed, targetSpeed, clamp(clampedDt * 12, 0, 1));

@@ -3,9 +3,10 @@ import { createNpcRelationsSystem } from './npcRelations.js';
 import { createDailyRequestsSystem } from './dailyRequests.js';
 import { createDexRewardsSystem } from './dexRewards.js';
 import { createLagoonRestorationSystem } from './lagoonRestoration.js';
+import { createFarmSystem } from './farmSystem.js';
 
 /**
- * Single clean installation entry for all v1.0 zero-Three.js gameplay systems.
+ * Single clean installation entry for all zero-Three.js gameplay systems.
  * Keeps `main.js` thin and clean per architectural blueprint!
  */
 export function installGameplaySystems({
@@ -24,6 +25,7 @@ export function installGameplaySystems({
   });
   const dexRewards = createDexRewardsSystem({ gameState, eventBus });
   const lagoonRestoration = createLagoonRestorationSystem({ gameState, eventBus, adapters });
+  const farm = createFarmSystem({ gameState, eventBus, adapters });
 
   return {
     npcRelations,
@@ -31,5 +33,6 @@ export function installGameplaySystems({
     dailyRequests,
     dexRewards,
     lagoonRestoration,
+    farm,
   };
 }
