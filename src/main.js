@@ -396,6 +396,32 @@ fetchAssetManifest()
       );
     }
 
+    // v2.2: 4 Buildable Vacant-Lot 3D Workshops (Timber Salt, Artisan Bakery, Glass Pearl, Provision Depot)
+    const vacantWorkshopIds = [
+      'workshop_timber_salt',
+      'workshop_artisan_bakery',
+      'workshop_glass_pearl',
+      'workshop_provision_depot',
+    ].filter((id) => envFlags[id] && MODEL_PATHS.environment?.[id]);
+    if (vacantWorkshopIds.length && town.attachVacantWorkshopGlbs) {
+      loadingCurtain.track(
+        Promise.allSettled(
+          vacantWorkshopIds.map((id) =>
+            loadIslandLandmarkGlb(MODEL_PATHS.environment[id]).then((data) => [id, data])
+          )
+        ).then((results) => {
+          const loaded = {};
+          for (const r of results) {
+            if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
+          }
+          if (Object.keys(loaded).length) {
+            town.attachVacantWorkshopGlbs(loaded);
+            town.syncBuiltWorkshops?.(gameplaySystems.economy?.getBuiltWorkshops?.(), { instant: true });
+          }
+        })
+      );
+    }
+
     // v2.0 Milestone 2: Coastal Merchant Schooner (Moored at Berth 01 + Sailing Berth 02 Route!)
     if (propFlags.prop_merchant_schooner && MODEL_PATHS.props?.prop_merchant_schooner && town.attachMerchantSchoonerGlb) {
       loadingCurtain.track(
@@ -944,22 +970,26 @@ if (Array.isArray(town.vacantLotAnchors)) {
     interactionSystem.register({
       id: `vacant_lot_${vl.id}`,
       modes: ['walking'],
-      radius: 2.8,
-      priority: 2,
-      promptYOffset: 0.7,
+      radius: 3.1,
+      priority: 3,
+      promptYOffset: 0.72,
       getPosition: () => vl.pos,
       canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
-      getLabel: () => `查看规划牌 · ${vl.nameZh}`,
+      getLabel: () => {
+        const built = gameplaySystems.economy?.getBuiltWorkshops?.()?.[vl.id];
+        return built ? `进入工坊排产 · ${built.nameZh}` : `兴建新工坊 · ${vl.nameZh}`;
+      },
       onInteract: () => {
-        showToast({
-          text: `「${vl.nameZh}」已平整完毕并立好木围栏，将在静水经济体系上线后开放建造新工坊！`,
-          portrait: 'npc_artisan',
-          mood: 'happy',
-        });
+        uiModals.closeSidePanels();
+        economyModal.open('industry', { vacantLotId: vl.id });
       },
     });
   }
 }
+
+eventBus.on('economy:workshopBuilt', ({ builtWorkshops } = {}) => {
+  town.syncBuiltWorkshops?.(builtWorkshops, { instant: false });
+});
 
 if (Array.isArray(town.landmarkAnchors)) {
   const LANDMARK_ECON_ROUTE = {

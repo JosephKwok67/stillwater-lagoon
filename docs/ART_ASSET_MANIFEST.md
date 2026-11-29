@@ -127,3 +127,27 @@
 - [x] 东港三工坊与双桅商船（**已于 `v2.0.0` 完成 Blender 5.3 Cycles 2048px 水粉+AO 烘焙并全量实机上线**）：`landmark_customs_wharf.glb`（3,948 tris / 1,393 KB）、`landmark_smokehouse_cannery.glb`（4,488 tris / 1,526 KB）、`landmark_shipyard_guild.glb`（4,464 tris / 1,412 KB）、`public/assets/models/props/prop_merchant_schooner.glb`（3,948 tris / 1,128 KB，保留独立帆面 `Ship_Sails`）。[白模工程](../art_pipeline/blender/stillwater_harbor_trade_whitebox.blend) · [四视角水粉棚拍验收板](../art_pipeline/staging/harbor_trade_v2/HARBOR_TRADE_V2_AUDIT_BOARD.png)
 - [x] 十件商品图标均为 256 × 256 RGBA PNG，包含木料、海盐、烟熏鱼、海鲜罐头、面包、玻璃工具、船用帆索、海鲜浓汤、星露果酱和珍珠工艺品。群岛贸易海图为 1600 × 960 RGB PNG。[商品目录](../public/assets/icons/goods/) · [贸易海图](../public/assets/ui/archipelago_trade_map.png) · [2D 评审板](../art_pipeline/staging/economy_icons_v2/review.jpg)
 - [逐网格、南湾衔接及二维文件校验](../art_pipeline/staging/island_v2/validation.md)
+
+## 八、v2.1 经济与海运贸易美术
+
+- [x] **标准商品图标 18/18**。本批补齐 `crop_wheat`、`crop_radish`、`crop_tomato`、`crop_moonberry`、`fresh_fish`、`cliff_ore`、`hemp_fiber`、`coral_spice`。全部新增图标为 256 × 256 透明 RGBA PNG，文件名对应《经济平衡设计》的商品 ID。评审板包含 64 px 实际尺寸预览。[成品目录](../public/assets/icons/goods/) · [评审板](../art_pipeline/staging/economy_trade_art_v21/goods/review.jpg)
+- [x] **贸易港徽章 4 枚与自治宪章蜡封 4 枚**。港徽为 `stillwater`、`coral_port`、`whitecliff`、`royal_port`。蜡封为 `neutral`、`open_trade`、`guild_industry`、`civic_livelihood`。均为 256 × 256 透明 RGBA PNG。[港徽](../public/assets/icons/ports/) · [蜡封](../public/assets/icons/charters/) · [评审板](../art_pipeline/staging/economy_trade_art_v21/badges/review.jpg)
+- [x] **镇区与东港 NPC 三视图 4 张、对话立绘 12 张**。三视图为 1536 × 1024 RGB PNG，半身立绘为 512 × 512 透明 RGBA PNG。[评审板](../art_pipeline/staging/economy_trade_art_v21/npcs/review.jpg)
+
+  | 角色 | 三视图 | 立绘与表情 |
+  |---|---|---|
+  | 沈伯 `npc_exchange` | [正、侧、背](../art_pipeline/concepts/npcs/npc_exchange_turnaround.png) | [目录](../public/assets/portraits/npc_exchange/) · `neutral`、`happy`、`thinking` |
+  | 梅姨 `npc_mayor` | [正、侧、背](../art_pipeline/concepts/npcs/npc_mayor_turnaround.png) | [目录](../public/assets/portraits/npc_mayor/) · `neutral`、`happy`、`surprised` |
+  | 雷船长 `npc_harbormaster` | [正、侧、背](../art_pipeline/concepts/npcs/npc_harbormaster_turnaround.png) | [目录](../public/assets/portraits/npc_harbormaster/) · `neutral`、`happy`、`thinking` |
+  | 小满 `npc_chef` | [正、侧、背](../art_pipeline/concepts/npcs/npc_chef_turnaround.png) | [目录](../public/assets/portraits/npc_chef/) · `neutral`、`happy`、`surprised` |
+
+- [x] **空地工坊设定板、Blender 白模与 v2.2 烘焙精模（已于 `v2.2.0` 全量实机上线）**。四个独立 Collection 已通过 Blender 5.3 Cycles 2048px 水粉+AO 烘焙与四视角棚拍验收（全部 `non_mani = 0`，独立发光 `Window_Glass` 与 `-0.75m` 深石基），玩家动工兴建即可实时替换岛上 4 块围栏空地。[工坊设定板](../art_pipeline/concepts/storyboards/stillwater_vacant_workshops_studies.png) · [白模工程](../art_pipeline/blender/stillwater_vacant_workshops_whitebox.blend) · [四视角水粉棚拍验收板](../art_pipeline/staging/vacant_workshops_v2/VACANT_WORKSHOPS_V2_AUDIT_BOARD.png) · [校验与地块尺寸](../art_pipeline/staging/vacant_workshops_v2/validation.md)
+
+  | 实机 GLB (`public/assets/models/environment/`) | 对应地块 | 占地 | 三角面 | 体积 |
+  |---|---|---|---:|---:|
+  | `workshop_timber_salt.glb`（林盐资源扩建站） | `vacant_east` | 7.20 × 5.80 m | 4,486 | 1,444 KB |
+  | `workshop_artisan_bakery.glb`（西谷海风烘焙坊） | `vacant_farm` | 7.00 × 5.60 m | 4,392 | 1,541 KB |
+  | `workshop_glass_pearl.glb`（玻璃与珍珠工坊） | `vacant_west` | 6.80 × 5.60 m | 4,496 | 1,479 KB |
+  | `workshop_provision_depot.glb`（东港香料仓储栈） | `vacant_industry` | 7.40 × 5.80 m | 4,488 | 1,510 KB |
+
+[v2.1/v2.2 四批美术总评审板](../art_pipeline/staging/economy_trade_art_v21/review.jpg)

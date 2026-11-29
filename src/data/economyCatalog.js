@@ -256,6 +256,7 @@ export const PORTS_CATALOG = [
     nameZh: '静水东港',
     shortZh: '静水',
     roleZh: '本岛核心：产出本地加工食品、帆索与海产，承接四海贸易',
+    emblem: './assets/icons/ports/stillwater.png',
     isHome: true,
     mapX: 0.48,
     mapY: 0.50,
@@ -268,6 +269,7 @@ export const PORTS_CATALOG = [
     nameZh: '珊瑚香料港',
     shortZh: '珊瑚港',
     roleZh: '暖海香料集散地：盛产平价海盐、麻纤维与珊瑚香料，渴求加工食品',
+    emblem: './assets/icons/ports/coral_port.png',
     isHome: false,
     mapX: 0.49,
     mapY: 0.80,
@@ -280,6 +282,7 @@ export const PORTS_CATALOG = [
     nameZh: '白崖矿石岛',
     shortZh: '白崖岛',
     roleZh: '高崖矿业岛：盛产廉价白崖矿贝料，高价收购帆索、工具、面包与烟熏鱼',
+    emblem: './assets/icons/ports/whitecliff.png',
     isHome: false,
     mapX: 0.81,
     mapY: 0.50,
@@ -292,6 +295,7 @@ export const PORTS_CATALOG = [
     nameZh: '王都学士港',
     shortZh: '王都港',
     roleZh: '繁华文化都港：高价渴求星露果酱、珍珠工艺与原料，稳定供应玻璃工具',
+    emblem: './assets/icons/ports/royal_port.png',
     isHome: false,
     mapX: 0.49,
     mapY: 0.17,
@@ -577,6 +581,7 @@ export const CHARTERS_CATALOG = [
     id: 'neutral',
     nameZh: '中立港约',
     badge: '⚖️ 均衡常态',
+    seal: './assets/icons/charters/neutral.png',
     importDescZh: '全品 3%',
     exportDescZh: '全品 2%',
     summaryZh: '进出口税率维持温和均衡，适合稳健探索各类商品价差。',
@@ -587,6 +592,7 @@ export const CHARTERS_CATALOG = [
     id: 'open_trade',
     nameZh: '开港互市',
     badge: '⛵ 鼓励进口',
+    seal: './assets/icons/charters/open_trade.png',
     importDescZh: '全品 1%',
     exportDescZh: '全品 4%',
     summaryZh: '大幅降低海外矿石、香料与工具进口成本，本岛外销税略高。',
@@ -597,6 +603,7 @@ export const CHARTERS_CATALOG = [
     id: 'guild_industry',
     nameZh: '工坊共业',
     badge: '🏭 零税出口',
+    seal: './assets/icons/charters/guild_industry.png',
     importDescZh: '全品 5%',
     exportDescZh: '全品 0%',
     summaryZh: '本岛加工帆索、罐头、烟熏鱼与果酱免出口税，最适合外销赚差价。',
@@ -607,6 +614,7 @@ export const CHARTERS_CATALOG = [
     id: 'civic_livelihood',
     nameZh: '民生优先',
     badge: '🌾 惠民护食',
+    seal: './assets/icons/charters/civic_livelihood.png',
     importDescZh: '生鲜/食品 1%，其余 5%',
     exportDescZh: '生鲜/食品 4%，其余 0%',
     summaryZh: '鼓励生鲜主食输入、保障岛民生活水准，同时免税鼓励帆索/工具/工艺品外销。',
@@ -685,17 +693,136 @@ export function getPortTaxRates(portId, charterId, category) {
 }
 
 export const DELIVERED_GOODS_ICONS = new Set([
+  'crop_wheat',
+  'crop_radish',
+  'crop_tomato',
+  'crop_moonberry',
+  'fresh_fish',
   'timber',
   'sea_salt',
+  'cliff_ore',
+  'hemp_fiber',
+  'coral_spice',
+  'artisan_bread',
   'smoked_fish',
   'canned_seafood',
-  'artisan_bread',
-  'glass_tools',
-  'ship_rigging',
   'seafood_chowder',
   'moonberry_jam',
+  'glass_tools',
+  'ship_rigging',
   'pearl_craft',
 ]);
+
+/**
+ * 4 New Town Civic & Harbor NPC Advisors for the v2.2 Economy Hub Tabs & Toasts.
+ */
+export const ECONOMY_ADVISORS = {
+  market: {
+    portraitKey: 'npc_exchange',
+    nameZh: '交易所掌柜 · 沈伯',
+    titleZh: '静水中央市集交易所',
+    lineZh: '今晨四港 18 项货品已挂牌定盘，低吸高抛、留足周转贝币最稳妥。',
+  },
+  industry: {
+    portraitKey: 'npc_chef',
+    nameZh: '料理屋主厨 · 小满',
+    titleZh: '海滨小酒馆与岛屿工坊联络员',
+    lineZh: '六大工坊与四处待建空地连成一体，扩建砖窑、玻璃坊与货栈就能永久增产扩容！',
+  },
+  trade: {
+    portraitKey: 'npc_harbormaster',
+    nameZh: '东港港务长 · 雷船长',
+    titleZh: '东港海关货栈与远洋泊位',
+    lineZh: '海风顺畅、潮位刚好！挑准四港徽记上的高价差航线，满载 8 舱扬帆出海吧！',
+  },
+  civic: {
+    portraitKey: 'npc_mayor',
+    nameZh: '自治议事长 · 梅姨',
+    titleZh: '静水岛屿自治议事堂',
+    lineZh: '静水镇永远零人头税、零惩罚；选好自治火漆宪章、照顾乡邻菜篮，街区会越来越美！',
+  },
+  ledger: {
+    portraitKey: 'npc_exchange',
+    nameZh: '交易所掌柜 · 沈伯',
+    titleZh: '晨昏商报与总账房',
+    lineZh: '旧渔市分账与大宗商贸清清楚楚，每笔升级与工坊兴建都会载入静水镇志。',
+  },
+};
+
+/**
+ * 4 Real 3D Buildable Vacant-Lot Workshops (`v2.2.0`) replacing the wooden-fenced dirt pads on Stillwater Isle!
+ */
+export const VACANT_WORKSHOPS_CATALOG = [
+  {
+    lotId: 'vacant_east',
+    glbKey: 'workshop_timber_salt',
+    nameZh: '林盐资源扩建站',
+    lotNameZh: '市集东翼空地',
+    buildingId: 'timber_salt_station',
+    scale: 0.97,
+    coins: 220,
+    goods: {},
+    perkSummaryZh: '林盐资源站加工费永久 -15 贝币，每批额外增产 +1 份海盐',
+    perk: { buildingId: 'timber_salt_station', feeDiscount: 15, bonusOutputs: { sea_salt: 1 } },
+    lightOffset: [0.2, 2.3, 2.1],
+    lightColor: 0xffcf77,
+    smokeOffsets: [],
+  },
+  {
+    lotId: 'vacant_farm',
+    glbKey: 'workshop_artisan_bakery',
+    nameZh: '西谷海风烘焙坊',
+    lotNameZh: '风车梯田农谷空地',
+    buildingId: 'windmill_mill',
+    scale: 1.0,
+    coins: 260,
+    goods: { timber: 2 },
+    perkSummaryZh: '向阳风车磨坊每批额外烘出 +1 份手作麦面包，并点亮西谷砖窑炉火',
+    perk: { buildingId: 'windmill_mill', feeDiscount: 0, bonusOutputs: { artisan_bread: 1 } },
+    lightOffset: [2.25, 1.15, 2.05],
+    lightColor: 0xff9b42,
+    smokeOffsets: [[2.25, 5.08, 0.78]],
+  },
+  {
+    lotId: 'vacant_west',
+    glbKey: 'workshop_glass_pearl',
+    nameZh: '玻璃与珍珠工坊',
+    lotNameZh: '议事堂西翼空地',
+    buildingId: 'shipyard_guild',
+    scale: 1.0,
+    coins: 340,
+    goods: { cliff_ore: 2 },
+    perkSummaryZh: '造船与工艺工坊加工费永久 -12 贝币，落成即赠 +1 份玻璃与工具',
+    perk: {
+      buildingId: 'shipyard_guild',
+      feeDiscount: 12,
+      bonusOutputs: {},
+      grantOnBuild: { glass_tools: 1 },
+    },
+    lightOffset: [-2.12, 1.1, 1.95],
+    lightColor: 0xff8f3d,
+    smokeOffsets: [[-2.12, 4.02, 1.01]],
+  },
+  {
+    lotId: 'vacant_industry',
+    glbKey: 'workshop_provision_depot',
+    nameZh: '东港香料仓储栈',
+    lotNameZh: '东港工业区空地',
+    buildingId: 'smokehouse_cannery',
+    scale: 1.0,
+    coins: 300,
+    goods: { timber: 2 },
+    perkSummaryZh: '静水东港玩家仓库容量永久扩容 +24 货位（48 → 72 货位）',
+    perk: { stillwaterCapacityBonus: 24 },
+    lightOffset: [0.1, 2.5, 2.1],
+    lightColor: 0xffd47d,
+    smokeOffsets: [],
+  },
+];
+
+export const VACANT_WORKSHOPS_BY_LOT = Object.fromEntries(
+  VACANT_WORKSHOPS_CATALOG.map((w) => [w.lotId, w])
+);
 
 export function syncDeliveredGoodsIcons(list) {
   if (!Array.isArray(list)) return;
@@ -808,6 +935,7 @@ export function createDefaultEconomyState(startDay = 1) {
     // Pending daytime buy/sell orders settled atomically at 18:00
     orders: [],
     buildings,
+    builtWorkshops: {}, // { [lotId]: { id, builtDay } } — v2.2 3D buildable vacant-lot workshops
     pops,
     decorationBadges: 0,
     fleet: {

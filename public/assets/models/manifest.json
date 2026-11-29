@@ -31,7 +31,11 @@
     "landmark_windmill_mill": true,
     "landmark_customs_wharf": true,
     "landmark_smokehouse_cannery": true,
-    "landmark_shipyard_guild": true
+    "landmark_shipyard_guild": true,
+    "workshop_timber_salt": true,
+    "workshop_artisan_bakery": true,
+    "workshop_glass_pearl": true,
+    "workshop_provision_depot": true
   },
   "props": {
     "rowboat_v1": true,
@@ -69,5 +73,25 @@
     "red_turquoise_discus",
     "pale_chub",
     "golden_cuttlefish"
+  ],
+  "goodsIconsDelivered": [
+    "crop_wheat",
+    "crop_radish",
+    "crop_tomato",
+    "crop_moonberry",
+    "fresh_fish",
+    "timber",
+    "sea_salt",
+    "cliff_ore",
+    "hemp_fiber",
+    "coral_spice",
+    "artisan_bread",
+    "smoked_fish",
+    "canned_seafood",
+    "seafood_chowder",
+    "moonberry_jam",
+    "glass_tools",
+    "ship_rigging",
+    "pearl_craft"
   ]
 }

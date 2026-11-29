@@ -612,8 +612,9 @@ export function buildLakesideTown(scene) {
 
   buildInstancedFlagstones({ inlandVisualGroup, cobbleMat, rng });
 
-  // v2.0 Vacant Future Workshop Lots (wooden corner posts, rope rails & "待建工坊" signpost!)
+  // v2.0 Vacant Future Workshop Lots (wooden corner posts, rope rails & permanent front signpost!)
   const vacantLotAnchors = [];
+  const vacantLotPads = {};
   if (useFullIsland && Array.isArray(islandLots?.buildingLots)) {
     const vacantRopeMat = new THREE.MeshStandardMaterial({ color: 0xc9af7d, roughness: 0.92 });
     const postGeo = new THREE.BoxGeometry(0.14, 0.76, 0.14);
@@ -622,8 +623,10 @@ export function buildLakesideTown(scene) {
       const [lx, , lz] = lot.position;
       const ly = getWorldElevation(lx, lz);
       const rot = lot.rotY || 0;
-      const lw = (lot.size?.[0] || 7.2) * 0.92;
-      const ld = (lot.size?.[1] || 6.0) * 0.92;
+      const rawW = lot.size?.[0] || 7.2;
+      const rawD = lot.size?.[1] || 6.0;
+      const lw = rawW * 0.92;
+      const ld = rawD * 0.92;
 
       const lotGroup = new THREE.Group();
       lotGroup.name = `VacantLot_${lot.id}`;
@@ -666,20 +669,41 @@ export function buildLakesideTown(scene) {
       const railRight = railLeft.clone();
       railRight.position.x = padW * 0.5;
       lotGroup.add(railFront, railLeft, railRight);
-
-      // Cute front wooden "For Future Workshop" signpost
-      const spPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 7), darkTimberMat);
-      spPost.position.set(0, 0.57, padD * 0.5 + 0.12);
-      const spBoard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.07), timberMat);
-      spBoard.position.set(0, 1.02, padD * 0.5 + 0.12);
-      spBoard.castShadow = true;
-      lotGroup.add(spPost, spBoard);
-
       inlandVisualGroup.add(lotGroup);
+
+      // Cute front wooden signpost placed cleanly outside the full workshop footprint (never clips once built!)
+      const signDist = Math.max(3.38, rawD * 0.5 + 0.38);
+      const signX = lx + Math.sin(rot) * signDist;
+      const signZ = lz + Math.cos(rot) * signDist;
+      const signY = getWorldElevation(signX, signZ);
+      const signGroup = new THREE.Group();
+      signGroup.name = `VacantLotSign_${lot.id}`;
+      signGroup.position.set(signX, signY, signZ);
+      signGroup.rotation.y = rot;
+      const spPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 7), darkTimberMat);
+      spPost.position.set(0, 0.57, 0);
+      const spBoard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.07), timberMat);
+      spBoard.position.set(0, 1.02, 0);
+      spBoard.castShadow = true;
+      signGroup.add(spPost, spBoard);
+      inlandVisualGroup.add(signGroup);
+      addLandCollider({ x: signX, z: signZ, radius: 0.3 });
+
+      vacantLotPads[lot.id] = {
+        id: lot.id,
+        padGroup: lotGroup,
+        signGroup,
+        x: lx,
+        y: ly,
+        z: lz,
+        rot,
+        size: lot.size || [7.2, 6.0],
+      };
+
       vacantLotAnchors.push({
         id: lot.id,
         nameZh: lot.name || '待建工坊地块',
-        pos: new THREE.Vector3(lx + Math.sin(rot) * (padD * 0.5 + 0.25), ly + 0.9, lz + Math.cos(rot) * (padD * 0.5 + 0.25)),
+        pos: new THREE.Vector3(signX, signY + 0.9, signZ),
       });
     }
   }
@@ -905,6 +929,7 @@ export function buildLakesideTown(scene) {
     addLandCollider,
     warmLights,
     extraWindowMats,
+    vacantLotPads,
     rng,
   });
 
@@ -930,6 +955,14 @@ export function buildLakesideTown(scene) {
 
     attachIslandLandmarkGlbs(landmarkMap) {
       return islandLandmarks.attachIslandLandmarkGlbs(landmarkMap);
+    },
+
+    attachVacantWorkshopGlbs(workshopMap) {
+      return islandLandmarks.attachVacantWorkshopGlbs(workshopMap);
+    },
+
+    syncBuiltWorkshops(builtMap, opts) {
+      return islandLandmarks.syncBuiltWorkshops(builtMap, opts);
     },
 
     attachMerchantSchoonerGlb(schoonerAsset) {

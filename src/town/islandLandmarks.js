@@ -19,10 +19,45 @@ export const LANDMARK_LOT_TO_GLB = {
   shipyard_guild: 'landmark_shipyard_guild',
 };
 
+const VACANT_WORKSHOP_3D_META = {
+  vacant_east: {
+    glbKey: 'workshop_timber_salt',
+    scale: 0.97,
+    lightOffset: [0.2, 2.3, 2.1],
+    lightColor: 0xffcf77,
+    lightBase: 1.25,
+    smokeOffsets: [],
+  },
+  vacant_farm: {
+    glbKey: 'workshop_artisan_bakery',
+    scale: 1.0,
+    lightOffset: [2.25, 1.15, 2.05],
+    lightColor: 0xff9b42,
+    lightBase: 1.45,
+    smokeOffsets: [[2.25, 5.08, 0.78]],
+  },
+  vacant_west: {
+    glbKey: 'workshop_glass_pearl',
+    scale: 1.0,
+    lightOffset: [-2.12, 1.1, 1.95],
+    lightColor: 0xff8f3d,
+    lightBase: 1.4,
+    smokeOffsets: [[-2.12, 4.02, 1.01]],
+  },
+  vacant_industry: {
+    glbKey: 'workshop_provision_depot',
+    scale: 1.0,
+    lightOffset: [0.1, 2.5, 2.1],
+    lightColor: 0xffd47d,
+    lightBase: 1.3,
+    smokeOffsets: [],
+  },
+};
+
 const LANDMARK_META = {
   grand_market_hall: {
     nameZh: '静水中央市集交易所',
-    portrait: 'npc_market',
+    portrait: 'npc_exchange',
     mood: 'happy',
     previewZh:
       '「静水中央市集交易所」已落成！红白篷下每日晨昏挂牌 18 种岛屿货品行情，静水经济体系上线后即可在此低买高卖、签约供货。',
@@ -35,7 +70,7 @@ const LANDMARK_META = {
   },
   town_hall: {
     nameZh: '岛屿自治议事堂',
-    portrait: 'npc_lighthouse',
+    portrait: 'npc_mayor',
     mood: 'happy',
     previewZh:
       '「岛屿自治议事堂」庄严落成！青蓝瓦顶与海锚蓝旗下将受理静水宪章、自由港法令与四处待建工坊的兴建审批。',
@@ -48,7 +83,7 @@ const LANDMARK_META = {
   },
   seaside_tavern: {
     nameZh: '海滨小酒馆与料理屋',
-    portrait: 'npc_market',
+    portrait: 'npc_chef',
     mood: 'happy',
     previewZh:
       '「海滨小酒馆与料理屋」飘出淡淡鱼汤香！后续将用本岛鲜鱼、黄金麦与樱桃番茄烹制招牌海鲜浓汤与旅人套餐。',
@@ -74,7 +109,7 @@ const LANDMARK_META = {
   },
   customs_wharf: {
     nameZh: '东港海关货栈与吊臂码头',
-    portrait: 'npc_lighthouse',
+    portrait: 'npc_harbormaster',
     mood: 'happy',
     previewZh:
       '「东港海关货栈与吊臂码头」已就位！深水泊位可停靠远洋双桅贸易商船，后续将在此清关装卸、开启群岛跨海商路。',
@@ -340,6 +375,7 @@ export function buildIslandLandmarksSystem({
   addLandCollider,
   warmLights,
   extraWindowMats,
+  vacantLotPads = {},
   rng,
 }) {
   const useFullIsland = isIslandDataReady();
@@ -358,12 +394,23 @@ export function buildIslandLandmarksSystem({
   const animatedWindmills = [];
   const schoonerEntries = [];
   let landmarkSmokeSystem = null;
+  let workshopGlbCache = {};
+  let pendingBuiltWorkshops = {};
+  const spawnedWorkshops = {};
+  const workshopSmokeSystems = [];
+  const popInAnims = [];
 
   if (!useFullIsland || !islandLots) {
     return {
       landmarkAnchors,
       schoonerWaterColliders,
       attachIslandLandmarkGlbs() {
+        return false;
+      },
+      attachVacantWorkshopGlbs() {
+        return false;
+      },
+      syncBuiltWorkshops() {
         return false;
       },
       attachMerchantSchoonerGlb() {
@@ -494,6 +541,82 @@ export function buildIslandLandmarksSystem({
     return placed > 0;
   }
 
+  function syncBuiltWorkshops(builtMap = {}, { instant = false } = {}) {
+    pendingBuiltWorkshops = builtMap || {};
+    let placed = 0;
+
+    for (const [lotId, meta] of Object.entries(VACANT_WORKSHOP_3D_META)) {
+      if (!pendingBuiltWorkshops[lotId]) continue;
+      if (spawnedWorkshops[lotId]) continue;
+
+      const asset = workshopGlbCache[meta.glbKey];
+      const padRec = vacantLotPads[lotId];
+      if (!asset?.model || !padRec) continue;
+
+      // Permanently replace the wooden-fenced dirt pad with the live baked 3D workshop!
+      if (padRec.padGroup) padRec.padGroup.visible = false;
+
+      const { x: lx, y: ly, z: lz, rot, size } = padRec;
+      const inst = asset.model.clone();
+      inst.name = `BuiltWorkshop_${lotId}`;
+      inst.position.set(lx, ly, lz);
+      inst.rotation.y = rot;
+      const targetScale = meta.scale || 1.0;
+      inst.scale.setScalar(instant ? targetScale : 0.08);
+      landmarkGroup.add(inst);
+      spawnedWorkshops[lotId] = inst;
+
+      if (!instant) {
+        popInAnims.push({ node: inst, targetScale, elapsed: 0, dur: 0.62 });
+      }
+
+      if (asset.windowMat && !extraWindowMats.includes(asset.windowMat)) {
+        extraWindowMats.push(asset.windowMat);
+      }
+
+      // Add solid multi-circle land collider along the workshop footprint
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const [lw, ld] = size || [7.2, 5.8];
+      const r = ld * 0.44;
+      const dx = Math.max(0.4, lw * 0.44 - r * 0.65);
+      for (const sx of [-dx, 0, dx]) {
+        addLandCollider({ x: lx + sx * cosR, z: lz - sx * sinR, radius: r });
+      }
+
+      // Add warm hearth / lantern point light for dusk & Starry Night glow
+      if (meta.lightOffset) {
+        const [ox, oy, oz] = meta.lightOffset;
+        const pt = new THREE.PointLight(meta.lightColor || 0xffcf77, meta.lightBase || 1.3, 12, 1.6);
+        pt.position.set(lx + ox * cosR + oz * sinR, ly + oy, lz - ox * sinR + oz * cosR);
+        inlandVisualGroup.add(pt);
+        warmLights.push({ light: pt, base: meta.lightBase || 1.3, essential: false });
+      }
+
+      // Spawn cozy rising chimney / kiln smoke plume if workshop has a chimney
+      if (meta.smokeOffsets?.length) {
+        const sources = meta.smokeOffsets.map(
+          ([cx, cy, cz]) => new THREE.Vector3(lx + cx * cosR + cz * sinR, ly + cy, lz - cx * sinR + cz * cosR)
+        );
+        workshopSmokeSystems.push(buildInstancedSmoke({ inlandVisualGroup, smokeSources: sources, rng }));
+      }
+      placed++;
+    }
+    return placed > 0;
+  }
+
+  function attachVacantWorkshopGlbs(workshopMap) {
+    if (!workshopMap) return false;
+    workshopGlbCache = { ...workshopGlbCache, ...workshopMap };
+    for (const asset of Object.values(workshopGlbCache)) {
+      if (asset?.windowMat && !extraWindowMats.includes(asset.windowMat)) {
+        extraWindowMats.push(asset.windowMat);
+      }
+    }
+    syncBuiltWorkshops(pendingBuiltWorkshops, { instant: true });
+    return true;
+  }
+
   function attachMerchantSchoonerGlb(asset) {
     if (!asset?.model) return false;
     while (schoonerGroup.children.length > 0) {
@@ -602,9 +725,26 @@ export function buildIslandLandmarksSystem({
     landmarkAnchors,
     schoonerWaterColliders,
     attachIslandLandmarkGlbs,
+    attachVacantWorkshopGlbs,
+    syncBuiltWorkshops,
     attachMerchantSchoonerGlb,
 
     update(dt, elapsedTime) {
+      // 0. Smooth joyful pop-in rise animation for newly constructed 3D vacant-lot workshops
+      for (let i = popInAnims.length - 1; i >= 0; i--) {
+        const a = popInAnims[i];
+        a.elapsed += dt;
+        const t = Math.min(1, a.elapsed / a.dur);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const ease = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        a.node.scale.setScalar(Math.max(0.05, a.targetScale * ease));
+        if (t >= 1) {
+          a.node.scale.setScalar(a.targetScale);
+          popInAnims.splice(i, 1);
+        }
+      }
+
       // 1. Rotate Sunny Windmill canvas sails smoothly in the coastal breeze
       for (const wm of animatedWindmills) {
         const breeze = 1.0 + Math.sin(elapsedTime * 0.45) * 0.22;
@@ -614,6 +754,9 @@ export function buildIslandLandmarksSystem({
       // 2. Rise cozy chimney smoke plumes
       if (landmarkSmokeSystem) {
         landmarkSmokeSystem.update(elapsedTime);
+      }
+      for (const ws of workshopSmokeSystems) {
+        ws.update(elapsedTime);
       }
 
       // 3. Animate moored & actively sailing Merchant Schooners in East Deepwater Harbor

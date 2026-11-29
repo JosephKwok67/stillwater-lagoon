@@ -14,9 +14,12 @@ import {
   CHARTERS_CATALOG,
   CHARTERS_BY_ID,
   SHIP_UNLOCK_SPECS,
+  ECONOMY_ADVISORS,
+  VACANT_WORKSHOPS_CATALOG,
   getRouteSpec,
   getGoodIconMarkup,
 } from '../data/economyCatalog.js';
+import { PORTRAITS } from '../core/assetRegistry.js';
 import { FARM_CROPS } from '../data/farmCatalog.js';
 
 /**
@@ -50,6 +53,7 @@ export function createEconomyModal({
   let selectedCoopCrop = 'wheat';
   let allowLossByBuilding = {};
   let focusedBuildingId = null;
+  let focusedVacantLotId = null;
 
   // Trade manifest builder state
   let selectedShipSlot = 1;
@@ -60,8 +64,26 @@ export function createEconomyModal({
   let tradeManifest = []; // [{ goodId, qty, source }]
   let tradeAutoSell = true;
 
-  function toast(text, portrait = 'npc_market', mood = 'happy') {
+  function toast(text, portrait = 'npc_exchange', mood = 'happy') {
     if (showToast) showToast({ text, portrait, mood });
+  }
+
+  function renderAdvisorBanner(tabKey, mood = 'happy') {
+    const adv = ECONOMY_ADVISORS[tabKey] || ECONOMY_ADVISORS.market;
+    const pSet = PORTRAITS[adv.portraitKey] || PORTRAITS.npc_exchange;
+    const src = pSet[mood] || pSet.happy || pSet.neutral;
+    return `
+      <div class="eco-advisor-banner">
+        <img class="eco-advisor-avatar" src="${src}" alt="${adv.nameZh}" />
+        <div class="eco-advisor-text">
+          <div class="eco-advisor-head">
+            <b>${adv.nameZh}</b>
+            <span>${adv.titleZh}</span>
+          </div>
+          <div class="eco-advisor-line">「${adv.lineZh}」</div>
+        </div>
+      </div>
+    `;
   }
 
   function syncBadgeDot() {
@@ -92,7 +114,7 @@ export function createEconomyModal({
     summaryBarEl.innerHTML = `
       <span class="eco-stat-pill">💰 可用 <b>${avail}</b> 贝币${reserved > 0 ? ` <em>（预留 ${reserved}）</em>` : ''}</span>
       <span class="eco-stat-pill">🏘️ 全岛 SoL <b>${avgSol.toFixed(1)}</b> / 10</span>
-      <span class="eco-stat-pill">📜 ${ch.nameZh}${pendingCh ? ` → 明日 ${pendingCh.nameZh}` : ''}</span>
+      <span class="eco-stat-pill eco-seal-pill"><img class="eco-mini-seal" src="${ch.seal}" alt="${ch.nameZh}" /> ${ch.nameZh}${pendingCh ? ` → 明日 ${pendingCh.nameZh}` : ''}</span>
       <span class="eco-stat-pill ${e.marketOpen ? 'pill-open' : 'pill-closed'}">${statusText}</span>
       ${phaseActionBtn}
     `;
@@ -105,6 +127,9 @@ export function createEconomyModal({
     const e = economyEngine.getEcon();
     const port = PORTS_BY_ID[selectedPortId] || PORTS_CATALOG[0];
     const usedSlots = economyEngine.getPortUsedUnits(selectedPortId);
+    const portCapacity = economyEngine.getPortCapacity
+      ? economyEngine.getPortCapacity(selectedPortId)
+      : WAREHOUSE_CAPACITY_PER_PORT;
     const freeSlots = economyEngine.getPortFreeSpace(selectedPortId);
     const pendingOrders = (e.orders || []).filter((o) => o.status === 'pending');
 
@@ -254,15 +279,16 @@ export function createEconomyModal({
         : '';
 
     bodyEl.innerHTML = `
+      ${renderAdvisorBanner('market', e.marketOpen ? 'happy' : 'thinking')}
       <div class="eco-subbar">
         <div class="eco-port-pills">
           ${PORTS_CATALOG.map(
             (p) =>
-              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}">${p.nameZh}</button>`
+              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}"><img class="eco-port-emblem-sm" src="${p.emblem}" alt="${p.nameZh}" />${p.nameZh}</button>`
           ).join('')}
         </div>
         <div class="eco-wh-meter">
-          📦 ${port.shortZh}港仓 <b>${usedSlots}/${WAREHOUSE_CAPACITY_PER_PORT}</b>（余 ${freeSlots}）
+          📦 ${port.shortZh}港仓 <b>${usedSlots}/${portCapacity}</b>（余 ${freeSlots}）
         </div>
       </div>
       <div class="eco-port-role">${port.roleZh}</div>
@@ -344,10 +370,11 @@ export function createEconomyModal({
         .map((r) => {
           const lockedTier = r.tier > st.pmLevel;
           const est = economyEngine.estimateRecipeEconomics(b.id, r.id);
-          const inText = Object.entries(r.inputs || {})
+          const eff = est?.recipe || r;
+          const inText = Object.entries(eff.inputs || {})
             .map(([gid, q]) => `${GOODS_BY_ID[gid]?.nameZh}×${q}`)
             .join(' + ');
-          const outText = Object.entries(r.outputs || {})
+          const outText = Object.entries(eff.outputs || {})
             .map(([gid, q]) => `${GOODS_BY_ID[gid]?.nameZh}×${q}`)
             .join(' + ');
           const allowLoss = Boolean(allowLossByBuilding[b.id]);
@@ -358,14 +385,14 @@ export function createEconomyModal({
             e.marketOpen &&
             !st.scheduledBatch &&
             est.missingInputs.length === 0 &&
-            economyEngine.getAvailableCash() >= r.fee &&
+            economyEngine.getAvailableCash() >= eff.fee &&
             (est.isProfitable || allowLoss);
 
           return `
             <div class="eco-recipe-row ${lockedTier ? 'locked' : ''} ${isScheduled ? 'scheduled' : ''}">
               <div class="eco-recipe-info">
-                <div class="eco-recipe-name">${r.nameZh} ${lockedTier ? '🔒需 PM2' : ''}</div>
-                <div class="eco-recipe-io">${inText ? `${inText} + ` : ''}加工费 ${r.fee} → <b>${outText}</b></div>
+                <div class="eco-recipe-name">${r.nameZh} ${lockedTier ? '🔒需 PM2' : ''}${est.feeDiscount > 0 ? ` <span class="eco-perk-pill">工坊减费 -${est.feeDiscount}</span>` : ''}</div>
+                <div class="eco-recipe-io">${inText ? `${inText} + ` : ''}加工费 ${eff.fee} → <b>${outText}</b></div>
                 <div class="eco-recipe-profit ${est.netProfit >= 0 ? 'pos' : 'neg'}">
                   按今晨静水行情预计净利：<b>${est.netProfit >= 0 ? '+' : ''}${est.netProfit}</b> 贝币
                   ${est.missingInputs.length ? ` · 缺 ${est.missingInputs.map((m) => `${GOODS_BY_ID[m.goodId]?.nameZh}×${m.need - m.have}`).join('、')}` : ''}
@@ -429,7 +456,55 @@ export function createEconomyModal({
       `;
     }).join('');
 
-    bodyEl.innerHTML = `<div class="eco-b-grid">${cardsHtml}</div>`;
+    const builtMap = economyEngine.getBuiltWorkshops ? economyEngine.getBuiltWorkshops() : {};
+    const builtCount = Object.keys(builtMap).length;
+    const availCash = economyEngine.getAvailableCash();
+    const vacantCardsHtml = VACANT_WORKSHOPS_CATALOG.map((w) => {
+      const builtRec = builtMap[w.lotId];
+      const isBuilt = Boolean(builtRec);
+      const isLotFocused = focusedVacantLotId === w.lotId;
+      const matEntries = Object.entries(w.goods || {});
+      const hasMats = matEntries.every(
+        ([gid, qty]) => economyEngine.getWarehouseAvailableQty('stillwater', gid) >= qty
+      );
+      const canBuild = !isBuilt && availCash >= w.coins && hasMats;
+      const costText = [
+        `${w.coins} 贝币`,
+        ...matEntries.map(([gid, qty]) => {
+          const have = economyEngine.getWarehouseAvailableQty('stillwater', gid);
+          return `${GOODS_BY_ID[gid]?.nameZh}×${qty}（仓${have}）`;
+        }),
+      ].join(' + ');
+
+      return `
+        <div class="eco-vacant-card ${isBuilt ? 'built' : ''} ${isLotFocused ? 'focused' : ''}">
+          <div class="eco-b-head">
+            <div>
+              <div class="eco-b-title">🏗️ ${w.nameZh}</div>
+              <div class="eco-b-sub">选址：${w.lotNameZh}</div>
+            </div>
+            <span class="eco-tier-badge ${isBuilt ? 'pm2' : ''}">${isBuilt ? `✨ 第 ${builtRec.builtDay} 天落成` : '待建空地'}</span>
+          </div>
+          <div class="eco-vacant-perk">🎁 永久增益：${w.perkSummaryZh}</div>
+          <div class="eco-vacant-foot">
+            <span class="eco-muted">${isBuilt ? '已实景替换岛上木围栏空地并点亮窑炉灯火！' : `建造成本：<b>${costText}</b>`}</span>
+            ${
+              isBuilt
+                ? '<span class="eco-b-done">✅ 实景已落成</span>'
+                : `<button class="eco-primary-btn" data-act="build-workshop" data-lot="${w.lotId}" ${canBuild ? '' : 'disabled'}>🔨 动工兴建</button>`
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bodyEl.innerHTML = `
+      ${renderAdvisorBanner('industry', 'happy')}
+      <div class="eco-section-hdr">🏗️ 静水岛四处待建工坊（已落成 ${builtCount}/4 · 兴建后实时替换岛上木围栏空地）</div>
+      <div class="eco-vacant-grid">${vacantCardsHtml}</div>
+      <div class="eco-section-hdr">🏭 六大生产工坊每日排产与 PM2 产线升级</div>
+      <div class="eco-b-grid">${cardsHtml}</div>
+    `;
   }
 
   // ---------------------------------------------------------------------------
@@ -463,7 +538,7 @@ export function createEconomyModal({
         <button class="eco-map-pin ${isOrigin ? 'is-origin' : ''} ${isDest ? 'is-dest' : ''}"
           style="left:${p.mapX * 100}%;top:${p.mapY * 100}%;"
           data-act="map-pick-dest" data-port="${p.id}" type="button">
-          <span class="eco-pin-dot" style="background:${p.color}"></span>
+          <img class="eco-pin-emblem" src="${p.emblem}" alt="${p.shortZh}" />
           <span class="eco-pin-label">${p.shortZh}${dockedHere > 0 ? ` ⛵×${dockedHere}` : ''}${whUsed > 0 ? ` · ${whUsed}件` : ''}</span>
         </button>
       `;
@@ -547,6 +622,7 @@ export function createEconomyModal({
     topTips.sort((a, b) => b.net / b.days - a.net / a.days);
 
     bodyEl.innerHTML = `
+      ${renderAdvisorBanner('trade', 'happy')}
       <div class="eco-trade-layout">
         <div class="eco-trade-left">
           <div class="eco-trade-map-wrap">
@@ -726,7 +802,10 @@ export function createEconomyModal({
       return `
         <div class="eco-charter-card ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}">
           <div class="eco-charter-head">
-            <b>${ch.nameZh}</b>
+            <div class="eco-charter-title-wrap">
+              <img class="eco-charter-seal" src="${ch.seal}" alt="${ch.nameZh}" />
+              <b>${ch.nameZh}</b>
+            </div>
             <span class="eco-tier-badge ${isActive ? 'pm2' : ''}">${isActive ? '生效中' : isPending ? '明晨生效' : ch.badge}</span>
           </div>
           <div class="eco-charter-tax">静水进口税：<b>${ch.importDescZh}</b> · 静水出口税：<b>${ch.exportDescZh}</b></div>
@@ -741,6 +820,7 @@ export function createEconomyModal({
     }).join('');
 
     bodyEl.innerHTML = `
+      ${renderAdvisorBanner('civic', 'happy')}
       <div class="eco-sol-hero">
         <div>
           <div class="eco-sol-hero-title">🏘️ 静水镇整体生活水准：<b>${avgSol.toFixed(2)} / 10</b></div>
@@ -765,6 +845,7 @@ export function createEconomyModal({
     const gazette = e.ledger.gazette || [];
 
     bodyEl.innerHTML = `
+      ${renderAdvisorBanner('ledger', 'neutral')}
       <div class="eco-ledger-cards">
         <div class="eco-l-card"><span>今日商贸营业净流</span><b class="${(t.operatingNet || 0) >= 0 ? 'pos' : 'neg'}">${(t.operatingNet || 0) >= 0 ? '+' : ''}${t.operatingNet || 0}</b></div>
         <div class="eco-l-card"><span>库存货值变动</span><b>${(t.inventoryDelta || 0) >= 0 ? '+' : ''}${t.inventoryDelta || 0}</b></div>
@@ -836,8 +917,8 @@ export function createEconomyModal({
         side: act,
         qty: Number(btn.dataset.qty || 1),
       });
-      if (!res.ok) toast(res.reason, 'npc_market', 'surprised');
-      else toast(`已挂出${act === 'buy' ? '买' : '卖'}单：${GOODS_BY_ID[btn.dataset.good]?.nameZh} ×${btn.dataset.qty}（18:00 昏市自动交割）`);
+      if (!res.ok) toast(res.reason, 'npc_exchange', 'thinking');
+      else toast(`已挂出${act === 'buy' ? '买' : '卖'}单：${GOODS_BY_ID[btn.dataset.good]?.nameZh} ×${btn.dataset.qty}（18:00 昏市自动交割）`, 'npc_exchange', 'happy');
       render();
     } else if (act === 'sell-all') {
       const avail = economyEngine.getWarehouseAvailableQty(selectedPortId, btn.dataset.good);
@@ -850,13 +931,13 @@ export function createEconomyModal({
           side: 'sell',
           qty,
         });
-        if (!res.ok) toast(res.reason, 'npc_market', 'surprised');
-        else toast(`已挂出全部可售存货：${GOODS_BY_ID[btn.dataset.good]?.nameZh} ×${qty}`);
+        if (!res.ok) toast(res.reason, 'npc_exchange', 'thinking');
+        else toast(`已挂出全部可售存货：${GOODS_BY_ID[btn.dataset.good]?.nameZh} ×${qty}`, 'npc_exchange', 'happy');
       }
       render();
     } else if (act === 'cancel-order') {
       const res = economyEngine.cancelMarketOrder(btn.dataset.order);
-      if (!res.ok) toast(res.reason, 'npc_market', 'neutral');
+      if (!res.ok) toast(res.reason, 'npc_exchange', 'neutral');
       render();
     } else if (act === 'deposit-crop') {
       const res = economyEngine.depositCropFromBackpack(btn.dataset.crop, Number(btn.dataset.qty || 1));
@@ -870,10 +951,17 @@ export function createEconomyModal({
       render();
     } else if (act === 'confirm-pack-fish') {
       const res = economyEngine.confirmPackBasketFish([...selectedFishUids]);
-      if (!res.ok) toast(res.reason, 'npc_market', 'surprised');
+      if (!res.ok) toast(res.reason, 'npc_exchange', 'thinking');
       else {
         selectedFishUids.clear();
-        toast(`已分装 ${res.packedUnits} 份标准鲜鱼存入静水港仓！`, 'npc_market', 'happy');
+        toast(`已分装 ${res.packedUnits} 份标准鲜鱼存入静水港仓！`, 'npc_exchange', 'happy');
+      }
+      render();
+    } else if (act === 'build-workshop') {
+      const res = economyEngine.constructVacantWorkshop(btn.dataset.lot);
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'surprised');
+      else {
+        toast(`🏗️ 「${res.spec.nameZh}」已在岛上实景落成！永久生效：${res.spec.perkSummaryZh}`, 'npc_mayor', 'happy');
       }
       render();
     } else if (act === 'sched-prod') {
@@ -882,17 +970,17 @@ export function createEconomyModal({
         recipeId: btn.dataset.recipe,
         allowLoss: Boolean(allowLossByBuilding[bld]),
       });
-      if (!res.ok) toast(res.reason, 'npc_artisan', 'thinking');
-      else toast('已排定今日生产批次，昏市扣料开工，次晨 07:00 成品入静水港仓！', 'npc_artisan', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_chef', 'surprised');
+      else toast('已排定今日生产批次，昏市扣料开工，次晨 07:00 成品入静水港仓！', 'npc_chef', 'happy');
       render();
     } else if (act === 'cancel-prod') {
       economyEngine.cancelProductionBatch(btn.dataset.bld);
-      toast('已取消该工坊今日排产并释放原料与加工费预留。', 'npc_artisan', 'neutral');
+      toast('已取消该工坊今日排产并释放原料与加工费预留。', 'npc_chef', 'neutral');
       render();
     } else if (act === 'upgrade-pm2') {
       const res = economyEngine.upgradeBuildingToPM2(btn.dataset.bld);
-      if (!res.ok) toast(res.reason, 'npc_artisan', 'thinking');
-      else toast('✨ 工坊已成功升级至 PM2 进阶产线！', 'npc_artisan', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_chef', 'surprised');
+      else toast('✨ 工坊已成功升级至 PM2 进阶产线！', 'npc_chef', 'happy');
       render();
     } else if (act === 'run-farm-coop') {
       const sel = document.getElementById('eco-coop-crop');
@@ -907,8 +995,8 @@ export function createEconomyModal({
       render();
     } else if (act === 'unlock-ship') {
       const res = economyEngine.unlockMerchantShip(Number(btn.dataset.slot));
-      if (!res.ok) toast(res.reason, 'npc_lighthouse', 'neutral');
-      else toast(`⛵ 新商船「${res.ship.nameZh}」已正式编入静水船队！`, 'npc_lighthouse', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`⛵ 新商船「${res.ship.nameZh}」已正式编入静水船队！`, 'npc_harbormaster', 'happy');
       render();
     } else if (act === 'map-pick-dest') {
       const ships = economyEngine.getEcon().fleet.ships || [];
@@ -944,30 +1032,30 @@ export function createEconomyModal({
         items: tradeManifest,
         autoSell: tradeAutoSell,
       });
-      if (!res.ok) toast(res.reason, 'npc_lighthouse', 'neutral');
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
       else {
         tradeManifest = [];
-        toast(`⛵ 已排定航次，将于今日 18:00 昏市扬帆启航！`, 'npc_lighthouse', 'happy');
+        toast(`⛵ 已排定航次，将于今日 18:00 昏市扬帆启航！`, 'npc_harbormaster', 'happy');
       }
       render();
     } else if (act === 'cancel-voyage') {
       economyEngine.cancelScheduledVoyage(Number(btn.dataset.slot));
-      toast('已取消该商船待发航次并退还全部预留。', 'npc_lighthouse', 'neutral');
+      toast('已取消该商船待发航次并退还全部预留。', 'npc_harbormaster', 'neutral');
       render();
     } else if (act === 'sell-arrived') {
       const res = economyEngine.trySellArrivedVoyage(Number(btn.dataset.slot), { enforceProfitGuard: false });
-      if (!res.ok) toast(res.reason, 'npc_lighthouse', 'neutral');
-      else toast(`💰 货单已结案！税后实收 ${res.grossNetAfterImport} 贝币（净利 ${res.netProfit >= 0 ? '+' : ''}${res.netProfit}）。`, 'npc_lighthouse', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`💰 货单已结案！税后实收 ${res.grossNetAfterImport} 贝币（净利 ${res.netProfit >= 0 ? '+' : ''}${res.netProfit}）。`, 'npc_harbormaster', 'happy');
       render();
     } else if (act === 'set-charter') {
       const res = economyEngine.scheduleCharterChange(btn.dataset.charter);
-      if (!res.ok) toast(res.reason, 'npc_lighthouse', 'neutral');
-      else toast(`📜 已预约明日 07:00 生效「${CHARTERS_BY_ID[btn.dataset.charter]?.nameZh}」！`, 'npc_lighthouse', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'surprised');
+      else toast(`📜 已预约明日 07:00 生效「${CHARTERS_BY_ID[btn.dataset.charter]?.nameZh}」！`, 'npc_mayor', 'happy');
       render();
     } else if (act === 'claim-relief') {
       const res = economyEngine.claimEmergencyRelief();
-      if (!res.ok) toast(res.reason, 'npc_lighthouse', 'neutral');
-      else toast('🌱 已领取 2 袋救济麦种并种入公共育苗盆，明晨成熟、明昏保底收购 40 贝币！', 'npc_lighthouse', 'happy');
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'neutral');
+      else toast('🌱 已领取 2 袋救济麦种并种入公共育苗盆，明晨成熟、明昏保底收购 40 贝币！', 'npc_mayor', 'happy');
       render();
     } else if (act === 'harvest-relief') {
       const res = economyEngine.harvestReliefPots();
@@ -1002,6 +1090,7 @@ export function createEconomyModal({
     btn.addEventListener('click', () => {
       activeTab = btn.dataset.ecoTab;
       focusedBuildingId = null;
+      focusedVacantLotId = null;
       render();
     });
   });
@@ -1017,26 +1106,27 @@ export function createEconomyModal({
         gameClock.advanceToEvening();
       }
       economyEngine.runEveningSettlement(day);
-      toast(`🌇 第 ${day} 天昏市已结盘！委托已交割、工坊已开工、商船已启航。`, 'npc_market', 'happy');
+      toast(`🌇 第 ${day} 天昏市已结盘！委托已交割、工坊已开工、商船已启航。`, 'npc_exchange', 'happy');
       render();
     } else if (act === 'open-morning') {
       const morningDoneToday = Boolean(e.processedPhases?.[`D${day}_morning`]);
       if (!morningDoneToday && gameClock?.advanceToMorningToday) {
         gameClock.advanceToMorningToday();
         economyEngine.runMorningSettlement(day);
-        toast(`🌅 第 ${day} 天 07:00 晨市已开盘！四港最新报价已刷新。`, 'npc_lighthouse', 'happy');
+        toast(`🌅 第 ${day} 天 07:00 晨市已开盘！四港最新报价已刷新。`, 'npc_harbormaster', 'happy');
       } else if (gameClock?.advanceToNextMorning) {
         const res = gameClock.advanceToNextMorning();
-        toast(`🌅 已迎来第 ${res.day} 天 07:00 晨市！到港商船与完工批次已入静水港仓。`, 'npc_lighthouse', 'happy');
+        toast(`🌅 已迎来第 ${res.day} 天 07:00 晨市！到港商船与完工批次已入静水港仓。`, 'npc_harbormaster', 'happy');
       }
       render();
     }
   });
 
-  function open(tab = 'market', { buildingId = null, portId = null } = {}) {
+  function open(tab = 'market', { buildingId = null, portId = null, vacantLotId = null } = {}) {
     if (!modalEl) return;
     activeTab = tab || 'market';
     focusedBuildingId = buildingId || null;
+    focusedVacantLotId = vacantLotId || null;
     if (portId && PORTS_BY_ID[portId]) selectedPortId = portId;
     isOpen = true;
     modalEl.classList.remove('hidden');

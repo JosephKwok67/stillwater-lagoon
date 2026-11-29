@@ -134,6 +134,30 @@ export const PORTRAITS = {
     happy: './assets/portraits/npc_lighthouse/happy.png',
     mysterious: './assets/portraits/npc_lighthouse/mysterious.png',
   },
+  npc_exchange: {
+    neutral: './assets/portraits/npc_exchange/neutral.png',
+    happy: './assets/portraits/npc_exchange/happy.png',
+    thinking: './assets/portraits/npc_exchange/thinking.png',
+    surprised: './assets/portraits/npc_exchange/thinking.png',
+  },
+  npc_mayor: {
+    neutral: './assets/portraits/npc_mayor/neutral.png',
+    happy: './assets/portraits/npc_mayor/happy.png',
+    surprised: './assets/portraits/npc_mayor/surprised.png',
+    thinking: './assets/portraits/npc_mayor/neutral.png',
+  },
+  npc_harbormaster: {
+    neutral: './assets/portraits/npc_harbormaster/neutral.png',
+    happy: './assets/portraits/npc_harbormaster/happy.png',
+    thinking: './assets/portraits/npc_harbormaster/thinking.png',
+    surprised: './assets/portraits/npc_harbormaster/thinking.png',
+  },
+  npc_chef: {
+    neutral: './assets/portraits/npc_chef/neutral.png',
+    happy: './assets/portraits/npc_chef/happy.png',
+    surprised: './assets/portraits/npc_chef/surprised.png',
+    thinking: './assets/portraits/npc_chef/neutral.png',
+  },
 };
 
 /**
@@ -173,6 +197,10 @@ export const MODEL_PATHS = {
     landmark_customs_wharf: './assets/models/environment/landmark_customs_wharf.glb',
     landmark_smokehouse_cannery: './assets/models/environment/landmark_smokehouse_cannery.glb',
     landmark_shipyard_guild: './assets/models/environment/landmark_shipyard_guild.glb',
+    workshop_timber_salt: './assets/models/environment/workshop_timber_salt.glb',
+    workshop_artisan_bakery: './assets/models/environment/workshop_artisan_bakery.glb',
+    workshop_glass_pearl: './assets/models/environment/workshop_glass_pearl.glb',
+    workshop_provision_depot: './assets/models/environment/workshop_provision_depot.glb',
   },
   props: {
     rowboat_v1: './assets/models/props/rowboat_v1.glb',

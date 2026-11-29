@@ -13,6 +13,8 @@ import {
   POP_GROUPS_CATALOG,
   CHARTERS_BY_ID,
   SHIP_UNLOCK_SPECS,
+  VACANT_WORKSHOPS_CATALOG,
+  VACANT_WORKSHOPS_BY_LOT,
   STILLWATER_H0_BY_GOOD,
   getPortItemBias,
   getRouteSpec,
@@ -48,6 +50,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   function getEcon() {
     if (!gameState.data.economy || !gameState.data.economy.ports) {
       gameState.data.economy = createDefaultEconomyState(gameState.data.day || 1);
+    }
+    if (!gameState.data.economy.builtWorkshops) {
+      gameState.data.economy.builtWorkshops = {};
     }
     return gameState.data.economy;
   }
@@ -136,8 +141,42 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     return incoming;
   }
 
+  function getPortCapacity(portId) {
+    let cap = WAREHOUSE_CAPACITY_PER_PORT;
+    if (portId === 'stillwater') {
+      const built = getEcon().builtWorkshops || {};
+      for (const spec of VACANT_WORKSHOPS_CATALOG) {
+        if (built[spec.lotId] && spec.perk?.stillwaterCapacityBonus) {
+          cap += spec.perk.stillwaterCapacityBonus;
+        }
+      }
+    }
+    return cap;
+  }
+
   function getPortFreeSpace(portId) {
-    return Math.max(0, WAREHOUSE_CAPACITY_PER_PORT - getPortUsedUnits(portId) - getPortPendingIncomingUnits(portId));
+    return Math.max(0, getPortCapacity(portId) - getPortUsedUnits(portId) - getPortPendingIncomingUnits(portId));
+  }
+
+  function getEffectiveRecipe(buildingId, recipe) {
+    if (!recipe) return null;
+    const built = getEcon().builtWorkshops || {};
+    let feeDiscount = 0;
+    const outputs = { ...(recipe.outputs || {}) };
+    for (const spec of VACANT_WORKSHOPS_CATALOG) {
+      if (!built[spec.lotId] || spec.perk?.buildingId !== buildingId) continue;
+      if (spec.perk.feeDiscount) feeDiscount += spec.perk.feeDiscount;
+      for (const [gid, extra] of Object.entries(spec.perk.bonusOutputs || {})) {
+        outputs[gid] = (outputs[gid] || 0) + extra;
+      }
+    }
+    const fee = Math.max(0, (recipe.fee || 0) - feeDiscount);
+    return {
+      ...recipe,
+      fee,
+      feeDiscount,
+      outputs,
+    };
   }
 
   function addWarehouseStock(portId, goodId, qty, unitCost, bonded = false) {
@@ -713,15 +752,17 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       const bSt = e.buildings[bSpec.id];
       const batch = bSt?.scheduledBatch;
       if (!batch) continue;
-      const recipe = bSpec.recipes.find((r) => r.id === batch.recipeId);
-      if (!recipe) {
+      const baseRecipe = bSpec.recipes.find((r) => r.id === batch.recipeId);
+      if (!baseRecipe) {
         bSt.scheduledBatch = null;
         continue;
       }
-      const fee = recipe.fee || 0;
+      const effRecipe = getEffectiveRecipe(bSpec.id, baseRecipe);
+      const fee = batch.feeReserved ?? effRecipe.fee ?? 0;
+      const outputs = batch.outputs || effRecipe.outputs;
       if ((gameState.data.coins || 0) < fee) {
         // Release reserved inputs cleanly if somehow insufficient
-        for (const [gid, qty] of Object.entries(recipe.inputs || {})) {
+        for (const [gid, qty] of Object.entries(effRecipe.inputs || {})) {
           const entry = getWarehouseSlotEntry('stillwater', gid);
           if (entry) entry.reserved = Math.max(0, (entry.reserved || 0) - qty);
         }
@@ -732,7 +773,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       gameState.data.coins -= fee;
       e.ledger.today.operatingNet -= fee;
       let totalCost = fee;
-      for (const [gid, qty] of Object.entries(recipe.inputs || {})) {
+      for (const [gid, qty] of Object.entries(effRecipe.inputs || {})) {
         const entry = getWarehouseSlotEntry('stillwater', gid);
         const uCost = entry?.avgCost || GOODS_BY_ID[gid]?.basePrice || 20;
         totalCost += uCost * qty;
@@ -740,15 +781,15 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         e.ports.stillwater.quotes[gid].dayTradePulseD =
           (e.ports.stillwater.quotes[gid].dayTradePulseD || 0) + qty;
       }
-      const totalOutQty = Object.values(recipe.outputs).reduce((a, b) => a + b, 0);
+      const totalOutQty = Object.values(outputs).reduce((a, b) => a + b, 0);
       const unitCostMap = {};
-      for (const gid of Object.keys(recipe.outputs)) {
+      for (const gid of Object.keys(outputs)) {
         unitCostMap[gid] = totalOutQty > 0 ? totalCost / totalOutQty : 20;
       }
       bSt.overnightQueue.push({
         orderId: batch.orderId,
-        recipeId: recipe.id,
-        outputs: { ...recipe.outputs },
+        recipeId: effRecipe.id,
+        outputs: { ...outputs },
         unitCostMap,
       });
       bSt.scheduledBatch = null;
@@ -995,8 +1036,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   // ---------------------------------------------------------------------------
   function estimateRecipeEconomics(buildingId, recipeId) {
     const bSpec = BUILDINGS_BY_ID[buildingId];
-    const recipe = bSpec?.recipes.find((r) => r.id === recipeId);
-    if (!recipe) return null;
+    const baseRecipe = bSpec?.recipes.find((r) => r.id === recipeId);
+    if (!baseRecipe) return null;
+    const recipe = getEffectiveRecipe(buildingId, baseRecipe);
 
     let outputBidValue = 0;
     for (const [gid, qty] of Object.entries(recipe.outputs || {})) {
@@ -1025,6 +1067,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       outputBidValue,
       inputOppCost,
       fee: recipe.fee || 0,
+      feeDiscount: recipe.feeDiscount || 0,
       netProfit,
       missingInputs,
       isProfitable: netProfit >= 0,
@@ -1081,9 +1124,10 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     if (bSt.scheduledBatch) return { ok: false, reason: '该工坊今日 1 批额度已排产（可先取消重排）' };
 
     const chosenId = recipeId || bSt.activeRecipeId || bSpec.recipes[0]?.id;
-    const recipe = bSpec.recipes.find((r) => r.id === chosenId);
-    if (!recipe) return { ok: false, reason: '未找到配方' };
-    if (recipe.tier > bSt.pmLevel) return { ok: false, reason: '请先升级该工坊至 PM2 解锁此配方' };
+    const baseRecipe = bSpec.recipes.find((r) => r.id === chosenId);
+    if (!baseRecipe) return { ok: false, reason: '未找到配方' };
+    if (baseRecipe.tier > bSt.pmLevel) return { ok: false, reason: '请先升级该工坊至 PM2 解锁此配方' };
+    const recipe = getEffectiveRecipe(buildingId, baseRecipe);
 
     const est = estimateRecipeEconomics(buildingId, recipe.id);
     if (est.missingInputs.length > 0) {
@@ -1175,6 +1219,67 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     if (pop) pop.jobBonusNextMorning = Math.min(24, (pop.jobBonusNextMorning || 0) + 8);
     notify();
     return { ok: true, planted, fertilized };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4b. Real 3D Vacant-Lot Workshop Construction (`v2.2.0`)
+  // ---------------------------------------------------------------------------
+  function getBuiltWorkshops() {
+    return getEcon().builtWorkshops || {};
+  }
+
+  function constructVacantWorkshop(lotId) {
+    const e = getEcon();
+    const spec = VACANT_WORKSHOPS_BY_LOT[lotId];
+    if (!spec) return { ok: false, reason: '无效待建空地编号' };
+    if (e.builtWorkshops[lotId]) return { ok: false, reason: `「${spec.nameZh}」已落成启用` };
+
+    if (getAvailableCash() < spec.coins) {
+      return {
+        ok: false,
+        reason: `可用贝币不足（兴建「${spec.nameZh}」需 ${spec.coins} 贝币，当前可用 ${getAvailableCash()}）`,
+      };
+    }
+    for (const [gid, qty] of Object.entries(spec.goods || {})) {
+      const avail = getWarehouseAvailableQty('stillwater', gid);
+      if (avail < qty) {
+        return {
+          ok: false,
+          reason: `静水港仓建材不足：需要「${GOODS_BY_ID[gid]?.nameZh} ×${qty}」（当前可用 ${avail}）`,
+        };
+      }
+    }
+
+    gameState.data.coins -= spec.coins;
+    e.ledger.today.upgradeSpent = (e.ledger.today.upgradeSpent || 0) + spec.coins;
+    for (const [gid, qty] of Object.entries(spec.goods || {})) {
+      removeWarehouseStock('stillwater', gid, qty, false);
+    }
+
+    e.builtWorkshops[lotId] = {
+      id: spec.glbKey,
+      nameZh: spec.nameZh,
+      builtDay: gameState.data.day || 1,
+    };
+
+    // Grant any immediate completion gifts (e.g. +1 glass_tools on Glass Pearl Studio completion!)
+    for (const [gid, qty] of Object.entries(spec.perk?.grantOnBuild || {})) {
+      if (getPortFreeSpace('stillwater') >= qty) {
+        addWarehouseStock('stillwater', gid, qty, GOODS_BY_ID[gid]?.basePrice || 40, false);
+      }
+    }
+
+    // If this workshop augments an industry building, ensure that building is also ready if day/milestones allow
+    refreshUnlocks();
+
+    pushGazette(`🏗️ 「${spec.nameZh}」已在${spec.lotNameZh}实景落成！永久生效：${spec.perkSummaryZh}。`, 'unlock');
+    eventBus?.emit('economy:workshopBuilt', {
+      lotId,
+      spec,
+      builtWorkshops: e.builtWorkshops,
+    });
+    notify(true);
+    return { ok: true, lotId, spec };
   }
 
   // ---------------------------------------------------------------------------
@@ -1639,10 +1744,13 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     getWarehouseQty,
     getWarehouseAvailableQty,
     getPortUsedUnits,
+    getPortCapacity,
     getPortFreeSpace,
     getReservedCash,
     getAvailableCash,
     getWeightedIslandSoL,
+    getBuiltWorkshops,
+    constructVacantWorkshop,
     depositCropFromBackpack,
     previewPackBasketFish,
     confirmPackBasketFish,
