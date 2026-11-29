@@ -114,6 +114,14 @@
           <span class="hud-btn-label">全岛地图</span>
           <kbd class="mini-kbd">M</kbd>
         </button>
+        <button id="btn-open-economy" class="pill-btn pill-btn-economy" type="button" title="打开静水商贸总署：晨昏 18 商品行情、6 工坊排产、群岛商船贸易与自治宪章（快捷键 T）">
+          <span class="hud-svg-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M3 14.5H17M4.5 14.5V8.5M10 14.5V8.5M15.5 14.5V8.5M2.6 8.5L10 3.8L17.4 8.5H2.6Z" fill="#F6D888" stroke="#7A491E" stroke-width="1.45" stroke-linejoin="round"/><circle cx="10" cy="6.6" r="1.1" fill="#C84B34"/></svg>
+          </span>
+          <span class="hud-btn-label">静水商贸</span>
+          <kbd class="mini-kbd kbd-warm">T</kbd>
+          <span id="economy-badge-dot" class="hub-badge-dot hidden"></span>
+        </button>
         <button id="btn-photo-mode" class="pill-btn" type="button" title="进入 4K 超清全景与明信片拍照模式（快捷键 P）">
           <span class="hud-svg-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20" fill="none"><rect x="2.6" y="5.5" width="14.8" height="10.4" rx="2.4" fill="#F2E2BF" stroke="#6E4422" stroke-width="1.5"/><path d="M6.8 5.5L8 3.6H12L13.2 5.5" stroke="#6E4422" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="10.8" r="2.9" fill="#39978E" stroke="#225B55" stroke-width="1.4"/><circle cx="14.6" cy="8.1" r="0.9" fill="#D45034"/></svg>
@@ -139,6 +147,27 @@
             <svg viewBox="0 0 20 20" fill="none"><path d="M4 8.2H7L11.2 4.8V15.2L7 11.8H4V8.2Z" fill="#9A8A7B" stroke="#6B5C50" stroke-width="1.4" stroke-linejoin="round"/><path d="M13.6 7.8L17.2 12.2M17.2 7.8L13.6 12.2" stroke="#C84B34" stroke-width="1.8" stroke-linecap="round"/></svg>
           </span>
         </button>
+      </div>
+
+      <!-- v2.1 Stillwater Archipelago Cozy Economy & Maritime Trade Hub -->
+      <div id="economy-modal" class="catch-modal-backdrop hidden">
+        <div class="shop-card economy-card">
+          <div class="hub-header">
+            <div>
+              <div class="shop-title">🏛️ 静水商贸总署 · 晨昏市集与群岛海运</div>
+              <div id="economy-summary-bar" class="eco-summary-bar"></div>
+            </div>
+            <button id="btn-close-economy" class="icon-close shop-close" aria-label="关闭">×</button>
+          </div>
+          <div class="hub-tabs eco-tabs">
+            <button class="eco-tab-btn active" data-eco-tab="market" type="button">📈 晨昏市集行情</button>
+            <button class="eco-tab-btn" data-eco-tab="industry" type="button">🏭 岛屿工坊产线</button>
+            <button class="eco-tab-btn" data-eco-tab="trade" type="button">⛵ 群岛海运贸易</button>
+            <button class="eco-tab-btn" data-eco-tab="civic" type="button">🏘️ 居民水准与宪章</button>
+            <button class="eco-tab-btn" data-eco-tab="ledger" type="button">📒 晨昏账本日报</button>
+          </div>
+          <div id="economy-modal-body" class="hub-body eco-modal-body"></div>
+        </div>
       </div>
 
       <!-- v2.0 Full Stillwater Isle Storybook Cartographic Map & 4-Zone Fast-Travel Signposts -->
@@ -487,7 +516,7 @@
         <div class="title-main">钓鱼大冒险 · 静水泻湖</div>
         <div class="title-sub">
           <span class="legend-line"><kbd>WASD</kbd> 划船/行走 · <kbd>Space</kbd> 抛竿/遛鱼</span>
-          <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>M</kbd> 地图 · <kbd>P</kbd> 4K拍照</span>
+          <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>M</kbd> 地图 · <kbd>T</kbd> 商贸 · <kbd>P</kbd> 4K拍照</span>
         </div>
       </div>
 

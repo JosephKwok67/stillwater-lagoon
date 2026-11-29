@@ -30,6 +30,8 @@ import { createLoadingCurtain } from './ui/loadingCurtain.js';
 import { createTutorialGuide } from './ui/tutorialGuide.js';
 import { createTouchControls } from './ui/touchControls.js';
 import { createIslandMinimap } from './ui/islandMinimap.js';
+import { createEconomyModal } from './ui/economyModal.js';
+import { syncDeliveredGoodsIcons } from './data/economyCatalog.js';
 import { loadIslandWorldData } from './world/islandData.js';
 import { installGameplaySystems } from './systems/index.js';
 import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
@@ -204,6 +206,9 @@ fetchAssetManifest()
       return;
     }
 
+    if (Array.isArray(manifest.goodsIconsDelivered)) {
+      syncDeliveredGoodsIcons(manifest.goodsIconsDelivered);
+    }
     if (Array.isArray(manifest.fishIconsDelivered)) {
       syncDeliveredFishIcons(manifest.fishIconsDelivered);
       document.querySelectorAll('.species-item').forEach((el) => {
@@ -645,6 +650,14 @@ const islandMinimap = createIslandMinimap({
   showToast,
 });
 
+const economyModal = createEconomyModal({
+  gameState,
+  gameClock,
+  economyEngine: gameplaySystems.economy,
+  eventBus,
+  showToast,
+});
+
 uiModals = createShopAndModals({
   gameState,
   gameClock,
@@ -716,6 +729,7 @@ const isBusyModalOrSeq = () =>
   v1HubModals.isAnyOpen() ||
   farmModal.isOpen() ||
   islandMinimap.isOpen() ||
+  economyModal.isOpen() ||
   photoMode.isOpen() ||
   sleepSequence.isActive();
 
@@ -757,7 +771,23 @@ document.getElementById('btn-open-island-map')?.addEventListener('click', () => 
     v1HubModals.closeEcologyCard();
     dayCycleModals.close();
     farmModal.close();
+    economyModal.close();
     islandMinimap.open();
+  }
+});
+
+document.getElementById('btn-open-economy')?.addEventListener('click', () => {
+  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (economyModal.isOpen()) {
+    economyModal.close();
+  } else {
+    uiModals.closeSidePanels();
+    v1HubModals.closeHub();
+    v1HubModals.closeEcologyCard();
+    dayCycleModals.close();
+    farmModal.close();
+    islandMinimap.close();
+    economyModal.open('market');
   }
 });
 
@@ -932,22 +962,37 @@ if (Array.isArray(town.vacantLotAnchors)) {
 }
 
 if (Array.isArray(town.landmarkAnchors)) {
+  const LANDMARK_ECON_ROUTE = {
+    grand_market_hall: { tab: 'market', opts: { portId: 'stillwater' }, verb: '进入行情交易所' },
+    town_hall: { tab: 'civic', opts: {}, verb: '查看自治宪章与居民水准' },
+    seaside_tavern: { tab: 'industry', opts: { buildingId: 'seaside_tavern' }, verb: '排产海滨料理屋' },
+    windmill_mill: { tab: 'industry', opts: { buildingId: 'windmill_mill' }, verb: '排产向阳风车磨坊' },
+    smokehouse_cannery: { tab: 'industry', opts: { buildingId: 'smokehouse_cannery' }, verb: '排产烟熏罐头工坊' },
+    shipyard_guild: { tab: 'industry', opts: { buildingId: 'shipyard_guild' }, verb: '排产造船绳索工坊' },
+    customs_wharf: { tab: 'trade', opts: {}, verb: '调度东港双桅商船' },
+  };
   for (const lm of town.landmarkAnchors) {
+    const route = LANDMARK_ECON_ROUTE[lm.id];
     interactionSystem.register({
       id: `landmark_sign_${lm.id}`,
       modes: ['walking'],
-      radius: 3.0,
+      radius: 3.1,
       priority: 3,
       promptYOffset: 0.72,
       getPosition: () => lm.pos,
       canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
-      getLabel: () => `查看地标牌 · ${lm.nameZh}`,
+      getLabel: () => (route ? `${route.verb} · ${lm.nameZh}` : `查看地标牌 · ${lm.nameZh}`),
       onInteract: () => {
-        showToast({
-          text: lm.previewZh,
-          portrait: lm.portrait || 'player',
-          mood: lm.mood || 'happy',
-        });
+        if (route) {
+          uiModals.closeSidePanels();
+          economyModal.open(route.tab, route.opts);
+        } else {
+          showToast({
+            text: lm.previewZh,
+            portrait: lm.portrait || 'player',
+            mood: lm.mood || 'happy',
+          });
+        }
       },
     });
   }
@@ -1214,6 +1259,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (economyModal.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyT') {
+      economyModal.close();
+    }
+    return;
+  }
+
   if (farmModal.isOpen()) {
     if (e.code === 'Escape' || e.code === 'KeyG') {
       farmModal.close();
@@ -1304,6 +1356,13 @@ window.addEventListener('keydown', (e) => {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     uiModals.closeSidePanels();
     islandMinimap.open();
+    return;
+  }
+
+  if (e.code === 'KeyT') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    uiModals.closeSidePanels();
+    economyModal.open('market');
     return;
   }
 
@@ -1471,6 +1530,7 @@ function animate() {
     v1HubModals.isAnyOpen() ||
     farmModal.isOpen() ||
     islandMinimap.isOpen() ||
+    economyModal.isOpen() ||
     photoMode.isOpen() ||
     sleepSequence.isActive();
 

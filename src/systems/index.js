@@ -4,6 +4,7 @@ import { createDailyRequestsSystem } from './dailyRequests.js';
 import { createDexRewardsSystem } from './dexRewards.js';
 import { createLagoonRestorationSystem } from './lagoonRestoration.js';
 import { createFarmSystem } from './farmSystem.js';
+import { createEconomyEngine } from './economyEngine.js';
 
 /**
  * Single clean installation entry for all zero-Three.js gameplay systems.
@@ -26,6 +27,17 @@ export function installGameplaySystems({
   const dexRewards = createDexRewardsSystem({ gameState, eventBus });
   const lagoonRestoration = createLagoonRestorationSystem({ gameState, eventBus, adapters });
   const farm = createFarmSystem({ gameState, eventBus, adapters });
+  const economy = createEconomyEngine({
+    gameState,
+    eventBus,
+    farmSystem: farm,
+    evaluateFishValue: (fish) => {
+      const base = Math.max(8, Math.round(fish?.price || 24));
+      const bonus = npcRelations.getMarketPriceMultiplier ? npcRelations.getMarketPriceMultiplier() : 1.0;
+      return Math.round(base * bonus);
+    },
+  });
+  economy.initializeOnBoot();
 
   return {
     npcRelations,
@@ -34,5 +46,6 @@ export function installGameplaySystems({
     dexRewards,
     lagoonRestoration,
     farm,
+    economy,
   };
 }

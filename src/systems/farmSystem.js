@@ -341,9 +341,10 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     return { grewCount, newlyRipe };
   }
 
-  // Advance crop growth automatically whenever a new calendar day dawns via sleep!
+  // Advance crop growth automatically on sleep ONLY if v2.1 economyEngine is not installed
+  // (when v2.1 economy is active, 07:00 Morning Settlement triggers advanceOvernight idempotently once/day!).
   eventBus.on('day:started', ({ fromSleep }) => {
-    if (fromSleep) {
+    if (fromSleep && !gameState.data.economy?.ports) {
       advanceOvernight();
     }
   });

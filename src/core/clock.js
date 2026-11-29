@@ -185,6 +185,51 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     }
   }
 
+  /**
+   * Advances clock cleanly to 07:00 AM of the CURRENT day when the player is awake past midnight (00:00..06:59)
+   * without skipping an extra calendar day.
+   */
+  function advanceToMorningToday() {
+    manualWeatherLock = false;
+    minuteFloat = 420;
+    currentPhase = 'morning';
+    gameState.setWeather('morning', false);
+    syncMinuteToState(true);
+    const payload = buildPayload();
+    eventBus.emit('clock:tick', payload);
+    eventBus.emit('clock:phaseChanged', {
+      prevPhase: 'night',
+      nextPhase: 'morning',
+      weatherPreset: 'morning',
+      day: payload.day,
+    });
+    return payload;
+  }
+
+  /**
+   * Advances clock cleanly to 18:00 (sunset / evening market close) of the current day
+   * so trading players can settle today's orders & launch ships immediately when ready.
+   */
+  function advanceToEvening() {
+    manualWeatherLock = false;
+    minuteFloat = 1080;
+    const prev = currentPhase;
+    currentPhase = 'sunset';
+    gameState.setWeather('sunset', false);
+    syncMinuteToState(true);
+    const payload = buildPayload();
+    eventBus.emit('clock:tick', payload);
+    if (prev !== 'sunset') {
+      eventBus.emit('clock:phaseChanged', {
+        prevPhase: prev,
+        nextPhase: 'sunset',
+        weatherPreset: 'sunset',
+        day: payload.day,
+      });
+    }
+    return payload;
+  }
+
   return {
     update,
     getState: buildPayload,
@@ -193,5 +238,7 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     notifyManualWeatherPick,
     setAutoAdvance,
     advanceToNextMorning,
+    advanceToMorningToday,
+    advanceToEvening,
   };
 }

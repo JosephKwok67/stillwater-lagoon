@@ -5,8 +5,10 @@
  * daily requests, lagoon restoration, farming, cooking, and home expansion.
  */
 
+import { createDefaultEconomyState } from '../data/economyCatalog.js';
+
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 export const MAX_BASKET_FISH = 60;
 
 function generateWorldSeed() {
@@ -156,6 +158,7 @@ function createDefaultState() {
     },
     dailyLog: createEmptyDailyLog(1),
     lastPostcardDay: 0,
+    economy: createDefaultEconomyState(1),
     boatPose: {
       x: -1.15,
       z: 0.85,
@@ -293,6 +296,28 @@ function migrateSaveData(parsed) {
     if (data.tutorial.dismissed === undefined) {
       data.tutorial.dismissed = (data.stats?.caughtTotal || 0) >= 3;
     }
+  }
+
+  // v4 -> v5: initialize Stillwater Archipelago v2.1 Economy & Maritime Trade slice without replaying prior farm growth!
+  if (rawVersion < 5 || !data.economy || !data.economy.ports) {
+    const econ = createDefaultEconomyState(data.day || 1);
+    econ.milestones.soldOldMarketFish = Math.max(0, (data.stats?.caughtTotal || 0) - (data.stats?.released || 0));
+    econ.milestones.completedRequests = Array.isArray(data.requests?.completedIds)
+      ? data.requests.completedIds.length
+      : 0;
+    data.economy = econ;
+  } else {
+    const defEcon = createDefaultEconomyState(data.day || 1);
+    data.economy = {
+      ...defEcon,
+      ...data.economy,
+      charter: { ...defEcon.charter, ...(data.economy.charter || {}) },
+      fleet: { ...defEcon.fleet, ...(data.economy.fleet || {}) },
+      dailyCounters: { ...defEcon.dailyCounters, ...(data.economy.dailyCounters || {}) },
+      milestones: { ...defEcon.milestones, ...(data.economy.milestones || {}) },
+      relief: { ...defEcon.relief, ...(data.economy.relief || {}) },
+      ledger: { ...defEcon.ledger, ...(data.economy.ledger || {}) },
+    };
   }
 
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)

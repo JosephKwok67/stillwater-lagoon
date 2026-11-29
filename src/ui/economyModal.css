@@ -1,0 +1,1043 @@
+/* =========================================================================
+   v2.1 Stillwater Archipelago Economy & Maritime Trade Hub Modal
+   ========================================================================= */
+.pill-btn-economy {
+  background: linear-gradient(180deg, #FFF9E4 0%, #F4DFA8 100%) !important;
+  border-color: #A67228 !important;
+}
+
+.shop-card.economy-card {
+  width: min(980px, calc(100vw - 24px));
+  max-height: min(90vh, 740px);
+  background: linear-gradient(180deg, #FFFDF7 0%, #F7ECDA 100%);
+  border: 3px solid #7E4E25;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 6px 0 #5E3919,
+    0 24px 60px rgba(8, 22, 30, 0.55);
+  color: #362213;
+  display: flex;
+  flex-direction: column;
+}
+
+.eco-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.eco-stat-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #F4E6C9;
+  border: 1px solid #CCA672;
+  color: #4A2F19;
+}
+
+.eco-stat-pill em {
+  font-style: normal;
+  color: #8B5A2B;
+}
+
+.eco-stat-pill.pill-open {
+  background: #E5F6EE;
+  border-color: #53A590;
+  color: #1B5D51;
+}
+
+.eco-stat-pill.pill-closed {
+  background: #EFE7F5;
+  border-color: #9A7DB5;
+  color: #4A3063;
+}
+
+.eco-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px 6px;
+  background: rgba(168, 124, 72, 0.1);
+  border-bottom: 1.5px dashed rgba(138, 94, 46, 0.28);
+}
+
+.eco-tab-btn {
+  appearance: none;
+  border: 1.5px solid #C6A06E;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F5E7CA 100%);
+  color: #4D321B;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.eco-tab-btn.active {
+  background: linear-gradient(180deg, #3FA094 0%, #277B72 100%);
+  color: #FFFDF8;
+  border-color: #1A5750;
+  box-shadow: 0 2px 0 #164842;
+}
+
+.eco-modal-body {
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.eco-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-port-pills,
+.eco-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eco-pill-tab,
+.eco-cat-btn {
+  appearance: none;
+  border: 1.5px solid #C8A474;
+  background: #FFFDF7;
+  color: #4B321C;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.eco-pill-tab.active {
+  background: #D95738;
+  border-color: #9A301A;
+  color: #FFFDF8;
+}
+
+.eco-cat-btn.active {
+  background: #E9F5E3;
+  border-color: #4D963C;
+  color: #215919;
+}
+
+.eco-wh-meter {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #F4E6C8;
+  border: 1px solid #CAA36E;
+}
+
+.eco-port-role {
+  font-size: 11.5px;
+  color: #6B5038;
+  background: rgba(255, 250, 236, 0.72);
+  border-left: 3px solid #2E8B80;
+  padding: 5px 10px;
+  border-radius: 0 8px 8px 0;
+}
+
+.eco-pending-strip {
+  background: #FFF5DC;
+  border: 1.5px solid #D3A45A;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.eco-strip-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #6E4317;
+  margin-bottom: 6px;
+}
+
+.eco-pending-list,
+.eco-manifest-chips,
+.eco-crop-chips,
+.eco-fish-picker,
+.eco-tips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eco-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #C89E64;
+  background: #FFFDF8;
+}
+
+.eco-pending-chip.buy {
+  border-color: #3D988C;
+  background: #EAF8F5;
+  color: #195952;
+}
+
+.eco-pending-chip.sell {
+  border-color: #D27636;
+  background: #FFF2E6;
+  color: #7D3B10;
+}
+
+.eco-chip-x {
+  appearance: none;
+  border: none;
+  background: rgba(80, 40, 20, 0.14);
+  color: #5C2C16;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.eco-transfer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.eco-box {
+  background: #FFFDF7;
+  border: 1.5px solid #D4B586;
+  border-radius: 13px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.eco-box-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3E2614;
+}
+
+.eco-muted {
+  font-size: 11px;
+  color: #725943;
+  line-height: 1.45;
+}
+
+.eco-fish-chip {
+  appearance: none;
+  border: 1.5px solid #C9AE82;
+  background: #FCF6E8;
+  color: #4B331E;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.eco-fish-chip.active {
+  background: #2F8E83;
+  border-color: #1B5E57;
+  color: #FFFDF8;
+}
+
+.eco-fish-pack-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.eco-table-wrap {
+  border: 1.5px solid #D4B586;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #FFFDF8;
+}
+
+.eco-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.eco-table th {
+  text-align: left;
+  padding: 7px 9px;
+  background: #F3E4C6;
+  color: #4D321B;
+  font-size: 11px;
+  font-weight: 800;
+  border-bottom: 1.5px solid #D4B586;
+}
+
+.eco-table td {
+  padding: 6px 9px;
+  border-bottom: 1px solid rgba(190, 155, 108, 0.28);
+  vertical-align: middle;
+}
+
+.eco-table tbody tr:hover {
+  background: rgba(247, 235, 206, 0.42);
+}
+
+.eco-good-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eco-good-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: #FBF4E4;
+  border: 1px solid #DFC59A;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.eco-good-icon-fallback {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #FBF4E4;
+  border: 1px solid #DFC59A;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.eco-good-name {
+  font-weight: 800;
+  color: #2E1B0E;
+}
+
+.eco-good-meta,
+.eco-price-sub {
+  font-size: 10.5px;
+  color: #775E47;
+}
+
+.eco-cat-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-right: 4px;
+}
+
+.eco-price-main {
+  font-weight: 800;
+  color: #2D1B0F;
+}
+
+.eco-delta-up {
+  color: #C8442C;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.eco-delta-down {
+  color: #2A8563;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.eco-delta-flat {
+  color: #9A846E;
+  font-size: 10px;
+}
+
+.eco-press {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.eco-press.up {
+  background: #FCE5DE;
+  color: #B4371F;
+}
+
+.eco-press.down {
+  background: #E2F5EB;
+  color: #1F7453;
+}
+
+.eco-press.flat {
+  background: #F2E8D5;
+  color: #6B5540;
+}
+
+.eco-act-cell {
+  white-space: nowrap;
+}
+
+.eco-mini-btn {
+  appearance: none;
+  border: 1.5px solid #B9925D;
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-right: 3px;
+}
+
+.eco-mini-btn.buy {
+  background: #E7F6F3;
+  border-color: #3E978B;
+  color: #1A5C54;
+}
+
+.eco-mini-btn.sell {
+  background: #FFF1E3;
+  border-color: #D17B39;
+  color: #843E12;
+}
+
+.eco-mini-btn:disabled,
+.eco-primary-btn:disabled,
+.eco-soft-btn:disabled,
+.eco-warn-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.eco-primary-btn {
+  appearance: none;
+  border: 1.5px solid #1C6058;
+  background: linear-gradient(180deg, #43A498 0%, #2B8076 100%);
+  color: #FFFDF8;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 #164C46;
+  cursor: pointer;
+}
+
+.eco-soft-btn {
+  appearance: none;
+  border: 1.5px solid #BD945D;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F4E4C3 100%);
+  color: #462D18;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.eco-warn-btn {
+  appearance: none;
+  border: 1.5px solid #A83722;
+  background: linear-gradient(180deg, #E86A4D 0%, #C6462B 100%);
+  color: #FFFDF8;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.eco-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #B64228;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Industry Buildings Grid */
+.eco-b-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.eco-b-card {
+  background: #FFFDF7;
+  border: 2px solid #D1B081;
+  border-radius: 14px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eco-b-card.focused {
+  border-color: #2E8B80;
+  box-shadow: 0 0 0 3px rgba(46, 139, 128, 0.22);
+}
+
+.eco-b-card.is-locked {
+  opacity: 0.78;
+  background: #F6EFE2;
+}
+
+.eco-b-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-b-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #2E1B0E;
+}
+
+.eco-b-sub {
+  font-size: 11px;
+  color: #6B5139;
+  margin-top: 2px;
+}
+
+.eco-tier-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F0E0C0;
+  color: #5C3A1B;
+  white-space: nowrap;
+}
+
+.eco-tier-badge.pm1 {
+  background: #E4F5E8;
+  color: #236B36;
+}
+
+.eco-tier-badge.pm2 {
+  background: #FDECC2;
+  color: #8A530B;
+  border: 1px solid #D99F38;
+}
+
+.eco-recipes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eco-recipe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #FAF3E3;
+  border: 1px solid #DFC69B;
+}
+
+.eco-recipe-row.scheduled {
+  background: #E6F6F2;
+  border-color: #469B8F;
+}
+
+.eco-recipe-row.locked {
+  opacity: 0.62;
+}
+
+.eco-recipe-name {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.eco-recipe-io,
+.eco-recipe-profit {
+  font-size: 11px;
+  color: #5A412C;
+}
+
+.eco-recipe-profit.pos b,
+.pos {
+  color: #1F7A4D;
+}
+
+.eco-recipe-profit.neg b,
+.neg {
+  color: #C43E25;
+}
+
+.eco-b-foot,
+.eco-b-upgrade,
+.eco-coop-row,
+.eco-form-row,
+.eco-slot-bar,
+.eco-dispatch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eco-b-upgrade {
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 112, 62, 0.35);
+  font-size: 11px;
+  color: #5E432A;
+}
+
+.eco-b-done {
+  font-size: 11px;
+  font-weight: 700;
+  color: #257359;
+}
+
+.eco-check-inline {
+  font-size: 11px;
+  color: #5E4530;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.eco-select,
+.eco-num-input {
+  border: 1.5px solid #C6A06E;
+  background: #FFFDF8;
+  color: #3A2414;
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.eco-num-input {
+  width: 54px;
+}
+
+/* Trade Map & Merchant Fleet Layout */
+.eco-trade-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.eco-trade-left,
+.eco-trade-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eco-trade-map-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1600 / 960;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2.5px solid #9D7140;
+  box-shadow: 0 6px 18px rgba(48, 30, 12, 0.22);
+  background: #D9C398;
+}
+
+.eco-trade-map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.eco-route-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.eco-route-line {
+  stroke: rgba(92, 58, 28, 0.52);
+  stroke-width: 0.7;
+  stroke-dasharray: 2.2 1.8;
+}
+
+.eco-route-line.active {
+  stroke: #D94E32;
+  stroke-width: 1.45;
+  stroke-dasharray: 3.2 1.5;
+}
+
+.eco-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  appearance: none;
+  border: 2px solid #FFFDF6;
+  background: rgba(255, 251, 240, 0.94);
+  color: #362112;
+  border-radius: 999px;
+  padding: 3px 9px 3px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 3px 9px rgba(24, 14, 6, 0.34);
+  cursor: pointer;
+}
+
+.eco-map-pin.is-origin {
+  border-color: #2E8B80;
+  box-shadow: 0 0 0 3px rgba(46, 139, 128, 0.35);
+}
+
+.eco-map-pin.is-dest {
+  border-color: #D94E32;
+  background: #FFF3EE;
+}
+
+.eco-pin-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.eco-sailing-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  filter: drop-shadow(0 2px 3px rgba(20, 12, 6, 0.45));
+}
+
+.eco-tip-chip {
+  appearance: none;
+  border: 1.5px solid #C89F62;
+  background: #FFF8E6;
+  color: #462D17;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.eco-tip-chip:hover {
+  border-color: #2E8B80;
+  background: #EAF7F4;
+}
+
+.eco-fleet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eco-ship-card {
+  background: #FFFDF7;
+  border: 1.5px solid #D1B081;
+  border-radius: 12px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.eco-ship-card.selected {
+  border-color: #2E8B80;
+  background: #F1FAF8;
+}
+
+.eco-ship-card.locked {
+  opacity: 0.78;
+}
+
+.eco-ship-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.eco-ship-status {
+  font-size: 11px;
+  color: #634934;
+}
+
+.eco-voyage-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: #F5ECDA;
+}
+
+.eco-voyage-err {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #B4371F;
+  background: #FCEAE5;
+  padding: 6px 9px;
+  border-radius: 9px;
+}
+
+/* Civic SoL & Charters */
+.eco-sol-hero,
+.eco-relief-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #FFF7E2 0%, #F4E3BF 100%);
+  border: 1.5px solid #CFA564;
+}
+
+.eco-relief-banner {
+  background: linear-gradient(135deg, #ECF9F1 0%, #D9F0E2 100%);
+  border-color: #54A476;
+}
+
+.eco-sol-hero-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #2E1B0E;
+}
+
+.eco-badge-medal {
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #FFFDF8;
+  border: 1.5px solid #D4A154;
+  white-space: nowrap;
+}
+
+.eco-pop-grid,
+.eco-charter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.eco-pop-card,
+.eco-charter-card {
+  background: #FFFDF7;
+  border: 1.5px solid #D4B586;
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.eco-charter-card.active {
+  border-color: #2E8B80;
+  background: #EFF9F6;
+}
+
+.eco-charter-card.pending {
+  border-color: #D48C2E;
+  background: #FFF8E6;
+}
+
+.eco-pop-head,
+.eco-charter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-sol-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.eco-sol-badge.high {
+  background: #DFF5E8;
+  color: #196B41;
+}
+
+.eco-sol-badge.mid {
+  background: #FBF0D2;
+  color: #845412;
+}
+
+.eco-sol-badge.low {
+  background: #FCE5DE;
+  color: #B4371F;
+}
+
+.eco-pop-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #5C432D;
+}
+
+.eco-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: #E9DBBE;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.eco-bar i {
+  display: block;
+  height: 100%;
+  background: #3B9C8E;
+}
+
+.eco-bar.up i {
+  background: #E09A34;
+}
+
+.eco-pop-baskets {
+  font-size: 11px;
+  color: #513A27;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eco-pop-miss {
+  color: #B83A21;
+  font-weight: 700;
+}
+
+.eco-pop-ok {
+  color: #23754C;
+  font-weight: 700;
+}
+
+.eco-section-hdr {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #3D2513;
+  margin-top: 2px;
+}
+
+.eco-charter-tax {
+  font-size: 11.5px;
+  color: #462D18;
+}
+
+/* Daily Financial Ledger */
+.eco-ledger-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eco-l-card {
+  background: #FFFDF7;
+  border: 1.5px solid #D4B586;
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #6B5139;
+}
+
+.eco-l-card b {
+  font-size: 17px;
+  color: #2E1B0E;
+}
+
+.eco-ledger-split {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+}
+
+.eco-gazette-list {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.eco-gaz-item {
+  font-size: 11.5px;
+  line-height: 1.45;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #FAF2E1;
+  color: #432C18;
+}
+
+@media (max-width: 820px) {
+  .eco-b-grid,
+  .eco-transfer-grid,
+  .eco-trade-layout,
+  .eco-pop-grid,
+  .eco-charter-grid,
+  .eco-ledger-split {
+    grid-template-columns: 1fr;
+  }
+
+  .eco-ledger-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.eco-phase-btn {
+  appearance: none;
+  border: 1.5px solid #9B531A;
+  background: linear-gradient(180deg, #F6A64A 0%, #DA7828 100%);
+  color: #FFFDF8;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 #7E4010;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+.eco-phase-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.eco-phase-btn.morning {
+  border-color: #1D635B;
+  background: linear-gradient(180deg, #43A79B 0%, #287D73 100%);
+  box-shadow: 0 2px 0 #164C46;
+}
