@@ -30,7 +30,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify save migration and island life
+        run: npm test
+
+      - name: Verify existing economy invariants
+        run: npm run test:economy
+
       - name: Build production bundle
+        # The build also enforces the 120 kB gzip entry budget via postbuild.
         run: npm run build
 
       - name: Upload GitHub Pages artifact

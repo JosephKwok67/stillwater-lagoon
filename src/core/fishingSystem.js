@@ -3,6 +3,7 @@ import { clamp } from '../noise.js';
 import { getWorldElevation } from '../terrain.js';
 import { buildSpeciesGeometry, createSpeciesTexture } from '../fishCatalog.js';
 import { getRodSpec, getBaitSpec } from './assetRegistry.js';
+import { getDailyCookingBuff } from './gameState.js';
 
 function estimateFishValue(spec, sizeRatio, grade) {
   let base = 24;
@@ -182,7 +183,7 @@ export function createFishingSystem({
    */
   function findWaterCastDirection() {
     const mode = gameState.data.playerMode;
-    const rod = getRodSpec(gameState.data.equipment.rodId);
+    const range = getCastRange();
     let originX, originZ, dirX, dirZ;
     if (mode === 'sailing') {
       originX = boat.state.pos.x;
@@ -203,8 +204,8 @@ export function createFishingSystem({
       const dx = dirX * ca - dirZ * sa;
       const dz = dirX * sa + dirZ * ca;
       // Check mid-range distance is open water
-      const tx = originX + dx * (rod.castRange * 0.62);
-      const tz = originZ + dz * (rod.castRange * 0.62);
+      const tx = originX + dx * (range * 0.62);
+      const tz = originZ + dz * (range * 0.62);
       if (getWorldElevation(tx, tz) < -0.35 && !town.isWalkableDeck(tx, tz)) {
         return { originX, originZ, dx, dz, faceYaw: Math.atan2(dx, dz) };
       }
@@ -212,9 +213,14 @@ export function createFishingSystem({
     return null;
   }
 
-  function computeChargeLanding(chargeFrac) {
+  function getCastRange() {
     const rod = getRodSpec(gameState.data.equipment.rodId);
-    const desiredDist = rod.castRange * (0.36 + clamp(chargeFrac, 0, 1) * 0.64);
+    return rod.castRange * (1 + getDailyCookingBuff(gameState.data, 'cast'));
+  }
+
+  function computeChargeLanding(chargeFrac) {
+    const range = getCastRange();
+    const desiredDist = range * (0.36 + clamp(chargeFrac, 0, 1) * 0.64);
     // Walk back slightly if maximum charge hits a distant shoreline or pier
     for (let scale = 1.0; scale >= 0.4; scale -= 0.12) {
       const d = desiredDist * scale;
@@ -225,8 +231,8 @@ export function createFishingSystem({
       }
     }
     return {
-      x: state.castOrigin.x + state.castDirX * (rod.castRange * 0.55),
-      z: state.castOrigin.z + state.castDirZ * (rod.castRange * 0.55),
+      x: state.castOrigin.x + state.castDirX * (range * 0.55),
+      z: state.castOrigin.z + state.castDirZ * (range * 0.55),
     };
   }
 
@@ -516,7 +522,9 @@ export function createFishingSystem({
 
           // Summon a REAL nearby underwater fish toward the floating bobber!
           const baitId = gameState.data.equipment.baitId;
-          const attracted = ecosystem.attractFishToBobber(state.bobberPos.x, state.bobberPos.z, baitId);
+          const attracted = ecosystem.attractFishToBobber(
+            state.bobberPos.x, state.bobberPos.z, baitId, getDailyCookingBuff(gameState.data, 'crown')
+          );
           state.hooked = attracted;
           eventBus.emit('fish:splash', { x: state.bobberPos.x, z: state.bobberPos.z });
           eventBus.emit('fishing:stateChanged', {
@@ -538,7 +546,8 @@ export function createFishingSystem({
             state.hooked = ecosystem.attractFishToBobber(
               state.bobberPos.x,
               state.bobberPos.z,
-              gameState.data.equipment.baitId
+              gameState.data.equipment.baitId,
+              getDailyCookingBuff(gameState.data, 'crown')
             );
           }
         } else {
@@ -681,12 +690,13 @@ export function createFishingSystem({
         const isThrashing = state.fishMood === 'thrashing';
 
         if (state.pulling) {
+          const tensionRate = 1 + getDailyCookingBuff(gameState.data, 'stamina');
           if (isThrashing) {
             state.progress += clampedDt * 0.11 * powerRatio;
-            state.tension += clampedDt * (0.58 + fishWeight * 0.14);
+            state.tension += clampedDt * tensionRate * (0.58 + fishWeight * 0.14);
           } else {
             state.progress += clampedDt * 0.34 * powerRatio;
-            state.tension += clampedDt * 0.2;
+            state.tension += clampedDt * tensionRate * 0.2;
           }
         } else {
           state.tension -= clampedDt * 0.68;

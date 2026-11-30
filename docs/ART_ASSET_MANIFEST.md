@@ -151,3 +151,60 @@
   | `workshop_provision_depot.glb`（东港香料仓储栈） | `vacant_industry` | 7.40 × 5.80 m | 4,488 | 1,510 KB |
 
 [v2.1/v2.2 四批美术总评审板](../art_pipeline/staging/economy_trade_art_v21/review.jpg)
+
+## 九、v2.3.0 鲜活城镇、海滨料理与街区装扮（2026-11-30）
+
+### 四位实景居民
+
+- [x] 四位居民沿用第八节已验收的三视图与立绘，经 Tripo 有机初模、Blender 5.3 减面、绑骨与 Cycles 水粉 + AO 烘焙，交付以下 GLB。尺寸为静止绑定姿态的 **宽 × 深 × 高**，单位 m，保留六位小数。每人 3,970 tris、7 根变形骨、单张内嵌 1024 × 1024 PNG、Roughness 0.85、Metallic 0。
+
+| 文件（`public/assets/models/characters/`） | 居民 | 宽 × 深 × 高（m） | 三角面 | GLB 字节数 | 状态 |
+|---|---|---|---:|---:|---|
+| `npc_exchange.glb` | 沈伯 | 0.646202 × 0.399567 × 1.240000 | 3,970 | 1,857,800 | `[x]` |
+| `npc_mayor.glb` | 梅姨 | 0.669480 × 0.459729 × 1.250000 | 3,970 | 1,837,472 | `[x]` |
+| `npc_harbormaster.glb` | 雷船长 | 0.716205 × 0.465394 × 1.310000 | 3,970 | 1,616,692 | `[x]` |
+| `npc_chef.glb` | 小满 | 0.604037 × 0.418947 × 1.220000 | 3,970 | 1,537,936 | `[x]` |
+
+- [x] 全员脚底 `z = 0`，GLB 转为 Y-up；`Idle`、`Walk`、`Wave`、`Talk` 四个 Clip 均有实际动画通道。四人共 16 个循环通过首尾姿态与速度检查，`pops = []`、`hitches = []`。
+- [x] 网格检查全员零错误、零非流形边、零退化面、零悬浮、零 Z-fighting；蒙皮零未赋权、零超过 4 权重、权重归一。梅姨和小满分别存在约 1、2 个采样顶点的左右权重不对称提醒，系配饰和有机造型保留项，详见[验收记录](VALIDATION_V2_3.md)。
+- [x] 源工程位于 `art_pipeline/blender/npc_{exchange,mayor,harbormaster,chef}_v23.blend`。[居民多角度评审板](../art_pipeline/staging/v23_residents/review.jpg) · [逐人机器检查目录](../art_pipeline/staging/v23_residents/)
+
+### 十二道料理图标
+
+- [x] 下表文件均在 `public/assets/icons/dishes/`，全部为 **256 × 256 透明 RGBA PNG**。逐张回读确认 Alpha 范围 0–255、非透明内容距画布边缘最少 20 px。沿用暖纸水粉、圆润器皿与清晰食材色块。[完整图与 64 px 评审板](../art_pipeline/staging/v23_cooking_decor/dishes_review.jpg)
+
+| 精确文件名 | 菜品 | 状态 |
+|---|---|---|
+| `dish_seafood_chowder.png` | 奶香海鲜浓汤 | `[x]` |
+| `dish_grilled_bream.png` | 海盐炭烤红鲷 | `[x]` |
+| `dish_wheat_fish_sandwich.png` | 海风麦香鱼排三明治 | `[x]` |
+| `dish_tomato_carpaccio.png` | 樱桃番茄鲜鱼脍 | `[x]` |
+| `dish_radish_fish_stew.png` | 海盐甜萝卜炖鱼锅 | `[x]` |
+| `dish_smoked_fish_platter.png` | 杉木烟熏鱼拼盘 | `[x]` |
+| `dish_moonberry_tart.png` | 星露月光莓果挞 | `[x]` |
+| `dish_squid_skewer.png` | 炭烤软丝鱿鱼串 | `[x]` |
+| `dish_shrimp_bisque.png` | 水晶虾仁浓汤 | `[x]` |
+| `dish_tuna_steak.png` | 金枪鱼厚切排 | `[x]` |
+| `dish_spiced_cannery_toast.png` | 珊瑚香料罐头厚吐司 | `[x]` |
+| `dish_harbor_feast.png` | 静水东港海味大拼盘 | `[x]` |
+
+### 六款街区摆件
+
+- [x] [概念分镜](../art_pipeline/concepts/storyboards/stillwater_plaza_decor_studies.png) → [六集合白模工程](../art_pipeline/blender/stillwater_plaza_decor_whitebox.blend) → Blender 5.3 Cycles 1024 × 1024 水粉 + AO → [正面、右侧、背面、52° 游戏俯视评审板](../art_pipeline/staging/v23_cooking_decor/decor_review.jpg)。GLB 全部回读校验，三角面数与源检查一致。
+
+| 文件（`public/assets/models/props/`） | 名称 | 宽 × 深 × 总高（m） | 地上高（m） | 三角面 | GLB 字节数 | `Lamp_Glass` | 状态 |
+|---|---|---|---:|---:|---:|---|---|
+| `decor_archway.glb` | 花藤拱门 | 3.200000 × 0.860000 × 3.250000 | 3.10 | 2,172 | 618,008 | 无灯 | `[x]` |
+| `decor_fountain.glb` | 石雕海豚喷泉 | 2.600000 × 2.600000 × 2.750000 | 2.60 | 2,132 | 416,876 | 无灯 | `[x]` |
+| `decor_bunting.glb` | 庆典彩旗灯串 | 4.400000 × 0.400000 × 3.250000 | 3.10 | 1,500 | 340,936 | 独立网格 | `[x]` |
+| `decor_clock_planter.glb` | 广场时钟花箱 | 1.200000 × 1.003351 × 3.350000 | 3.20 | 2,120 | 475,812 | 独立网格 | `[x]` |
+| `decor_blossom_tree.glb` | 灯笼花树 | 2.229329 × 1.800000 × 2.750000 | 2.60 | 2,148 | 573,692 | 独立网格 | `[x]` |
+| `decor_gazebo.glb` | 海滨告示凉亭 | 2.400000 × 2.000000 × 2.550000 | 2.40 | 1,852 | 433,576 | 独立网格 | `[x]` |
+
+- [x] 六件统一原点为地面基准、基座最低 `z = -0.15m`，上表总高包含埋地部分。均为零非流形、零退化面、零不一致绕序、零悬浮、零 Z-fighting，符合每件 600–2,200 tris 预算。烘焙纹理内嵌 GLB，材质 Roughness 0.86、Metallic 0；有灯款的独立玻璃网格共用本件图集。
+- [x] 摆件映射 8 处装饰章建设点，分布于中央市集、南湾与东港。运行时分三组进行 GPU 实例化，基座另占一组，最多新增 4 个场景 Draw Call；灯罩在同批材质中发光，沿用几何碰撞体。
+- [x] 六件源模型保留平面 n-gon，由 GLB 导出器三角化；时钟花箱保留 6 对隐藏背对背装配面，QA 以警告记录。基座负高度为设计要求。详见[QA 警告与验收界限](VALIDATION_V2_3.md)。逐件烘焙工程及 JSON 位于 `art_pipeline/staging/v23_cooking_decor/working/`。
+
+六件打包纹理的烘焙源工程另归档至 `art_pipeline/blender/v23_plaza_decor/decor_*.blend`。
+
+本批公开运行时资产合计 **4 件居民 GLB + 6 件摆件 GLB + 12 张料理 PNG**；商船编队复用既有 `prop_merchant_schooner.glb`，没有重复导出船体。

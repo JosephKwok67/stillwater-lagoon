@@ -171,6 +171,10 @@ export const MODEL_PATHS = {
     npc_market: './assets/models/characters/npc_market.glb',
     npc_artisan: './assets/models/characters/npc_artisan.glb',
     npc_lighthouse: './assets/models/characters/npc_lighthouse.glb',
+    npc_exchange: './assets/models/characters/npc_exchange.glb',
+    npc_mayor: './assets/models/characters/npc_mayor.glb',
+    npc_harbormaster: './assets/models/characters/npc_harbormaster.glb',
+    npc_chef: './assets/models/characters/npc_chef.glb',
   },
   buildings: {
     player_home: './assets/models/environment/house_player.glb',
@@ -211,6 +215,12 @@ export const MODEL_PATHS = {
     prop_harbor_lantern: './assets/models/props/prop_harbor_lantern.glb',
     prop_promenade_bench: './assets/models/props/prop_promenade_bench.glb',
     prop_merchant_schooner: './assets/models/props/prop_merchant_schooner.glb',
+    decor_archway: './assets/models/props/decor_archway.glb',
+    decor_fountain: './assets/models/props/decor_fountain.glb',
+    decor_bunting: './assets/models/props/decor_bunting.glb',
+    decor_clock_planter: './assets/models/props/decor_clock_planter.glb',
+    decor_blossom_tree: './assets/models/props/decor_blossom_tree.glb',
+    decor_gazebo: './assets/models/props/decor_gazebo.glb',
   },
 };
 

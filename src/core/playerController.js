@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../noise.js';
+import { getDailyCookingBuff } from './gameState.js';
 
 /**
  * Unified Player Land Movement & Seamless Boat Boarding/Disembarking Controller.
@@ -267,7 +268,8 @@ export function createPlayerController({
       walkerState.isMoving = moving;
       walkerState.running = moving && (keys.shift || virtualInput.run) && !gameState.data.insideBuildingId;
       const maxSpeed = walkerState.running ? 4.35 : gameState.data.insideBuildingId ? 2.15 : 2.85;
-      const targetSpeed = moving ? maxSpeed : 0;
+      const walkBoost = gameState.data.insideBuildingId ? 0 : getDailyCookingBuff(gameState.data, 'walk');
+      const targetSpeed = moving ? maxSpeed * (1 + walkBoost) : 0;
       walkerState.speed = THREE.MathUtils.lerp(walkerState.speed, targetSpeed, clamp(clampedDt * 12, 0, 1));
 
       if (moving) {

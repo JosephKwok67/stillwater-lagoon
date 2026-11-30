@@ -7,7 +7,6 @@ import { buildLagoonEnvironment } from './environment.js';
 import { buildLakesideTown } from './town.js';
 import { buildMeadowGrass } from './grass.js';
 import { buildAquaticEcosystem, buildSwimmingCompanion } from './wildlife.js';
-import { buildTownNpcs } from './npcs.js';
 import { createPlayableBoat } from './boat.js';
 import { createLagoonWater } from './water.js';
 import { createPlayerAvatar } from './player.js';
@@ -19,8 +18,7 @@ import { createFishingSystem } from './core/fishingSystem.js';
 import { createVoiceBlip } from './core/voiceBlip.js';
 import { createDialogueSystem } from './core/dialogueSystem.js';
 import { createCameraDirector } from './core/cameraDirector.js';
-import { createPhotoMode } from './core/photoMode.js';
-import { createSleepSequence } from './core/sleepSequence.js';
+import { createLazyPanel } from './core/lazyPanel.js';
 import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
 import { createDayCycleModals } from './ui/dayCycleModals.js';
@@ -29,7 +27,6 @@ import { createFarmModal } from './ui/farmModal.js';
 import { createLoadingCurtain } from './ui/loadingCurtain.js';
 import { createTutorialGuide } from './ui/tutorialGuide.js';
 import { createTouchControls } from './ui/touchControls.js';
-import { createIslandMinimap } from './ui/islandMinimap.js';
 import { createEconomyModal } from './ui/economyModal.js';
 import { syncDeliveredGoodsIcons } from './data/economyCatalog.js';
 import { loadIslandWorldData } from './world/islandData.js';
@@ -109,7 +106,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.2, 680);
 
 // Load full 360m × 360m Stillwater Isle 16-bit heightmap, linear splatmap & lot coordinates BEFORE world build!
-await loadIslandWorldData();
+const [{ buildTownNpcs }] = await Promise.all([import('./npcs.js'), loadIslandWorldData()]);
 
 // ---------------------------------------------------------------------------
 // 3. World, Enterable Town, Meadow, 3 Town NPCs, Ecosystem, Avatar, Boat & Water
@@ -236,7 +233,7 @@ fetchAssetManifest()
           .catch((err) => console.warn('[GLB] dog.glb load failed:', err))
       );
     }
-    for (const npcId of ['npc_market', 'npc_artisan', 'npc_lighthouse']) {
+    for (const { id: npcId } of townNpcs.npcs) {
       if (charFlags[npcId]) {
         loadingCurtain.track(
           loadCharacterGlb(MODEL_PATHS.characters[npcId], { targetHeight: 1.26 })
@@ -621,7 +618,9 @@ const cameraDirector = createCameraDirector({
   getFishingPhase: () => fishingSystem.state.phase,
 });
 
-const sleepSequence = createSleepSequence({
+const sleepSequence = createLazyPanel(async () => {
+  const { createSleepSequence } = await import('./core/sleepSequence.js');
+  const sequence = createSleepSequence({
   camera,
   town,
   playerAvatar,
@@ -633,7 +632,9 @@ const sleepSequence = createSleepSequence({
   onWakeMorning: (forecast) => {
     dayCycleModals?.openMorningPostcard(forecast);
   },
-});
+  });
+  return { open: sequence.start, close() {}, isOpen: sequence.isActive, update: sequence.update };
+}, (error) => panelError(error));
 
 dayCycleModals = createDayCycleModals({
   gameState,
@@ -641,7 +642,7 @@ dayCycleModals = createDayCycleModals({
   farmSystem: gameplaySystems.farm,
   specMap,
   eventBus,
-  onConfirmSleep: () => sleepSequence.start(),
+  onConfirmSleep: () => sleepSequence.open(),
 });
 
 v1HubModals = createV1HubModals({
@@ -667,14 +668,19 @@ const tutorialGuide = createTutorialGuide({
   showToast,
 });
 
-const islandMinimap = createIslandMinimap({
+const panelError = (error) => {
+  console.error('[Island panels]', error);
+  showToast({ text: '面板暂时无法打开，请重试。', portrait: 'player', mood: 'neutral' });
+};
+
+const islandMinimap = createLazyPanel(async () => (await import('./ui/islandMinimap.js')).createIslandMinimap({
   gameState,
   boat,
   playerController,
   cameraDirector,
   eventBus,
   showToast,
-});
+}), panelError);
 
 const economyModal = createEconomyModal({
   gameState,
@@ -700,9 +706,10 @@ uiModals = createShopAndModals({
   showToast,
   onOpenEcologyCard: (speciesId) => v1HubModals.openEcologyCard(speciesId),
   onOpenHub: (tab) => v1HubModals.openHub(tab),
+  onOfferMeal: (npcId) => kitchen.open(npcId),
 });
 
-const photoMode = createPhotoMode({
+const photoMode = createLazyPanel(async () => (await import('./core/photoMode.js')).createPhotoMode({
   renderer,
   scene,
   camera,
@@ -714,7 +721,36 @@ const photoMode = createPhotoMode({
   getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group],
   onRestoreQuality: () => applyQualityPreset(activeQualityKey, false),
   showToast,
+}), panelError);
+
+document.getElementById('btn-photo-mode')?.addEventListener('click', () => {
+  if (photoMode.isOpen()) photoMode.close();
+  else if (!isBusyModalOrSeq()) photoMode.open('panorama_4k');
 });
+
+let cookingReady;
+function loadCooking() {
+  return cookingReady ??= import('./systems/cookingSystem.js').then(({ createCookingSystem }) => createCookingSystem({
+    gameState, eventBus, npcRelations: gameplaySystems.npcRelations, economyEngine: gameplaySystems.economy,
+  })).catch((error) => {
+    cookingReady = undefined;
+    throw error;
+  });
+}
+
+const kitchen = createLazyPanel(async () => {
+  const [cookingSystem, { createCookingModal }] = await Promise.all([loadCooking(), import('./ui/cookingModal.js')]);
+  return createCookingModal({ gameState, cookingSystem, speciesCatalog: ecosystem.speciesCatalog, showToast });
+}, panelError);
+
+let plazaDecor;
+const syncFleet = () => town.syncFleetVisuals?.(
+  gameState.data.economy.fleet.ships, gameState.data.economy.charter.activeId,
+  gameState.data.day, gameState.data.clock.minuteOfDay
+);
+syncFleet();
+eventBus.on('economy:changed', syncFleet);
+eventBus.on('clock:tick', syncFleet);
 
 // Automatic atmosphere transition when the 20-minute cozy game clock crosses morning -> day -> sunset -> night!
 eventBus.on('clock:phaseChanged', ({ weatherPreset, nextPhase }) => {
@@ -757,7 +793,14 @@ const isBusyModalOrSeq = () =>
   islandMinimap.isOpen() ||
   economyModal.isOpen() ||
   photoMode.isOpen() ||
-  sleepSequence.isActive();
+  kitchen.isOpen() ||
+  Boolean(plazaDecor?.isOpen()) ||
+  sleepSequence.isOpen();
+
+import('./town/plazaDecor.js').then(({ createPlazaDecor }) => {
+  plazaDecor = createPlazaDecor({ town, gameState, eventBus, interactionSystem, showToast,
+    canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq() });
+}).catch(panelError);
 
 const touchControls = createTouchControls({
   gameState,
@@ -774,7 +817,7 @@ const touchControls = createTouchControls({
 });
 
 document.getElementById('btn-open-farm')?.addEventListener('click', () => {
-  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen()) return;
   if (farmModal.isOpen()) {
     farmModal.close();
   } else {
@@ -788,7 +831,7 @@ document.getElementById('btn-open-farm')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-open-island-map')?.addEventListener('click', () => {
-  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen()) return;
   if (islandMinimap.isOpen()) {
     islandMinimap.close();
   } else {
@@ -803,7 +846,7 @@ document.getElementById('btn-open-island-map')?.addEventListener('click', () => 
 });
 
 document.getElementById('btn-open-economy')?.addEventListener('click', () => {
-  if (sleepSequence.isActive() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen()) return;
   if (economyModal.isOpen()) {
     economyModal.close();
   } else {
@@ -883,6 +926,38 @@ for (const b of town.enterableBuildings) {
   });
 }
 
+async function talkToResident(npc) {
+  if (!npc.economyTab) {
+    uiModals.startNpcConversation(npc);
+    return;
+  }
+  try {
+    const cooking = await loadCooking();
+    if (isBusyModalOrSeq()) return;
+    const actor = playerController.walkerState.pos;
+    if (gameState.data.playerMode !== 'walking' || actor.distanceTo(npc.pos) > 2.8) return;
+    playerController.clearKeys();
+    npc.setTalking(true);
+    cameraDirector.setMode('dialogue', npc.id);
+    gameplaySystems.npcRelations.recordDailyTalk(npc.id);
+    dialogueSystem.open({
+      speakerId: npc.id, speakerName: npc.nameZh, role: npc.roleLabel,
+      lines: [{ mood: 'neutral', text: cooking.getTip(npc.id) }],
+      choices: [
+        { label: npc.id === 'npc_chef' ? '打开食谱 · 委托与赠礼' : '领取送餐委托 / 赠送料理', primary: true, onSelect: () => kitchen.open(npc.id) },
+        { label: '打开商贸总署', onSelect: () => economyModal.open(npc.economyTab,
+          npc.id === 'npc_chef' ? { buildingId: 'seaside_tavern' } : {}) },
+        { label: '下次再聊' },
+      ],
+    }, () => {
+      npc.setTalking(false);
+      cameraDirector.setMode('walking');
+    });
+  } catch (error) {
+    panelError(error);
+  }
+}
+
 for (const npc of townNpcs.npcs) {
   interactionSystem.register({
     id: `talk_${npc.id}`,
@@ -897,7 +972,16 @@ for (const npc of townNpcs.npcs) {
       return true;
     },
     getLabel: () => `对话 · ${npc.nameZh}`,
-    onInteract: () => uiModals.startNpcConversation(npc),
+    onInteract: () => talkToResident(npc),
+  });
+}
+
+if (town.playerHome?.worldAnchors?.kitchen) {
+  interactionSystem.register({
+    id: 'home_kitchen', modes: ['walking'], radius: 1.4, priority: 5,
+    promptYOffset: 0.58, getPosition: () => town.playerHome.worldAnchors.kitchen,
+    canInteract: () => gameState.data.insideBuildingId === 'player_home' && !isBusyModalOrSeq(),
+    getLabel: () => '打开家中食谱', onInteract: () => kitchen.open(),
   });
 }
 
@@ -1041,7 +1125,7 @@ btnVoice?.addEventListener('click', () => {
 });
 
 document.getElementById('hud-day-badge')?.addEventListener('click', () => {
-  if (sleepSequence.isActive() || fishingSystem.isActive()) return;
+  if (sleepSequence.isOpen() || fishingSystem.isActive()) return;
   if (dayCycleModals.isOpen()) {
     dayCycleModals.close();
   } else {
@@ -1167,7 +1251,7 @@ biteAlertEl?.addEventListener('click', () => fishingSystem.onActionDown(water.ad
 
 btnCastAction?.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (dialogueSystem.isOpen() || uiModals.isShopOpen() || sleepSequence.isActive()) return;
+  if (dialogueSystem.isOpen() || uiModals.isShopOpen() || sleepSequence.isOpen()) return;
   fishingSystem.onActionDown(water.addRipple);
 });
 window.addEventListener('pointerup', () => fishingSystem.onActionUp());
@@ -1255,7 +1339,7 @@ document.getElementById('btn-cycle-bait')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-warp-home')?.addEventListener('click', () => {
-  if (sleepSequence.isActive()) return;
+  if (sleepSequence.isOpen()) return;
   fishingSystem.cancel();
   dialogueSystem.close();
   dayCycleModals.close();
@@ -1264,12 +1348,23 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
   farmModal.close();
   uiModals.closeShop();
   uiModals.closeAquariumView();
+  kitchen.close();
+  plazaDecor?.close();
   playerController.warpToHomeDock();
   cameraDirector.setMode(gameState.data.playerMode === 'walking' ? 'walking' : 'boat');
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || sleepSequence.isActive()) return;
+  if (e.repeat || sleepSequence.isOpen()) return;
+
+  if (kitchen.isOpen() || plazaDecor?.isOpen()) {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      kitchen.close();
+      plazaDecor?.close();
+    }
+    return;
+  }
 
   if (photoMode.isOpen()) {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -1562,7 +1657,9 @@ function animate() {
     islandMinimap.isOpen() ||
     economyModal.isOpen() ||
     photoMode.isOpen() ||
-    sleepSequence.isActive();
+    kitchen.isOpen() ||
+    plazaDecor?.isOpen() ||
+    sleepSequence.isOpen();
 
   // 0. Cozy 1Hz Day Clock & Procedural Ambient Soundscape + Ducking
   gameClock.update(dt, inputLocked || fishingActive);
@@ -1645,7 +1742,8 @@ function animate() {
   }
 
   playerController.getActorWorldPos(actorPosTmp);
-  townNpcs.update(dt, elapsed, actorPosTmp);
+  townNpcs.update(dt, elapsed, actorPosTmp, gameState.data.clock.minuteOfDay);
+  plazaDecor?.updateNight(atmosphere.state.nightGlow);
 
   // 3. Update Amphibious Dog Companion, Lily Pads & 25-Species Fish Ecosystem
   companion.update(dt, elapsed, boat.state, water.addRipple, {

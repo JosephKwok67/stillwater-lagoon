@@ -4,6 +4,14 @@
 
 ---
 
+## [v2.3.0] - 2026-11-30
+
+- **鲜活镇区**。沈伯、梅姨、雷船长、小满接入 3D 绑骨模型、晨午晚驻点和短距巡游。对话关联实时买卖价、个人送餐委托、赠礼及商贸职能页。
+- **海滨厨房**。自家料理台和小满提供 12 道可学食谱，可从鱼护选鱼并消耗自种作物和静水港仓的未预留货物。料理增益为单槽，并在次日清除。七位居民可收礼，并回赠可制作的鱼饵配方。
+- **公共装饰与商船**。市集、南湾和东港共 8 处基座，每处消耗 1 枚装饰章。6 款摆件分三组实例化，灯罩随夜色发光。最多 4 艘双桅船同步读取航次、停泊港和宪章旗色。
+- **存档与加载**。Schema v6 保存料理和街区装扮，沿用旧存档键。料理、装饰确认、地图、拍照和睡觉动画分块加载。构建自动拒绝达到 120 kB gzip 的入口包。
+- **验证与交付**。新增回归 8/8、原经济回归 8/8 通过。生产构建零警告，入口 117.49 kB gzip。正式子路径浏览器交互回归 141 个请求、全建成恢复回归 126 个请求，均无 console/WebGL 错误、失败请求与破图。交付 4 件居民 GLB、6 件装饰 GLB、12 张料理图标及本地多视角评审板，详见 [v2.3 验收记录](VALIDATION_V2_3.md)。两套数值回归与包体门禁接入 GitHub Actions，之后的推送也会自动检查。
+
 ## [v2.2.1-tooling] - 2026-11-30（接入 `EL4CTEO/blender-skills` 14 项 Blender 5.3 专业工作流技能 + Codex 交接增强）
 - **项目级集成 14 项精选 Blender 5.3 Agent Skills（`.agents/skills/`，MIT 协议，来源 `EL4CTEO/blender-skills`）**：
   - 精选引入最契合本项目的 14 项核心游戏资产技能：`blender-core`（含 4.x→5.3 API 变更速查与 `env_report.py`）、`blender-asset-qa`（`qa_check.py` 自动检测 Z-fighting/悬空/非流形/翻转法线/UV/骨骼权重 + `review_shots.py`）、`blender-character-rigging`（Rigify 绑骨、蒙皮与极限姿态质检，直供 `v2.3.0` 四位新 3D NPC）、`blender-animation`（无缝循环校验与动作烘焙）、`blender-retopology-uv`、`blender-texture-baking`、`blender-stylized-npr`、`blender-export-pipelines`（Web/glTF 导出规范）、`blender-game-optimization`、`blender-environment-kits`、`blender-hardsurface-modeling`、`blender-scene-setup`、`blender-lighting-lookdev`、`blender-workflow-recipes`（过滤视频剪辑/Roblox/流体仿真等无关技能以节省 Agent 上下文预算）。

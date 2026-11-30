@@ -75,7 +75,6 @@ export function createPhotoMode({
   let isCapturing = false;
 
   const barEl = document.getElementById('photo-mode-bar');
-  const btnOpen = document.getElementById('btn-photo-mode');
   const btnClose = document.getElementById('btn-photo-exit');
   const btnSnap4k = document.getElementById('btn-photo-snap-4k');
   const btnStamp = document.getElementById('ctrl-photo-stamp');
@@ -276,10 +275,6 @@ export function createPhotoMode({
     }
   }
 
-  btnOpen?.addEventListener('click', () => {
-    if (isOpen) close();
-    else open('panorama_4k');
-  });
   btnClose?.addEventListener('click', () => close());
   btnSnap4k?.addEventListener('click', () => capture4K());
   btnUhdPreview?.addEventListener('change', (e) => setPreviewResolution(e.target.checked));

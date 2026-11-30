@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import { clamp } from '../noise.js';
-import { WEATHER_LABELS } from './worldRng.js';
-
-export const WEATHER_CYCLE = ['morning', 'sunny', 'sunset', 'night', 'overcast'];
-export const WEATHER_NAMES = WEATHER_LABELS;
 
 /**
  * Cozy Bed Sleeping Animation Sequence (Hop in -> Zzz breathing -> Starry Fade

@@ -367,6 +367,19 @@ export function buildLakesideTown(scene) {
     true
   );
 
+  const kitchen = new THREE.Group();
+  kitchen.name = 'Home_CookingStation';
+  kitchen.position.set(-1.25, playerHome.dims.floorY + 0.07, playerHome.dims.depth * 0.5 - 0.6);
+  const kitchenCounter = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.49), timberMat);
+  kitchenCounter.position.y = 0.31;
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 0.55), stoneMat);
+  slab.position.y = 0.66;
+  const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.11, 12), ironMat);
+  stove.position.set(-0.21, 0.74, 0.01);
+  kitchen.add(kitchenCounter, slab, stove);
+  playerHome.group.add(kitchen);
+  playerHome.worldAnchors.kitchen = playerHome.toWorld(kitchen.position.x, kitchen.position.y + 0.55, kitchen.position.z);
+
   const homeLight = new THREE.PointLight(0xffcb6e, 1.15, 9.2, 1.7);
   homeLight.position.set(HOME_SPEC.x - 0.1, homeY + 1.95, HOME_SPEC.z + 3.6);
   inlandVisualGroup.add(homeLight);
@@ -952,6 +965,7 @@ export function buildLakesideTown(scene) {
     isWalkableLand,
     getWalkableElevation,
     resolveLandCollisions,
+    addLandCollider,
 
     attachIslandLandmarkGlbs(landmarkMap) {
       return islandLandmarks.attachIslandLandmarkGlbs(landmarkMap);
@@ -967,6 +981,9 @@ export function buildLakesideTown(scene) {
 
     attachMerchantSchoonerGlb(schoonerAsset) {
       return islandLandmarks.attachMerchantSchoonerGlb(schoonerAsset);
+    },
+    syncFleetVisuals(...args) {
+      islandLandmarks.syncFleetVisuals?.(...args);
     },
 
     setQuality(level = 'high') {
@@ -1211,7 +1228,7 @@ export function buildLakesideTown(scene) {
       if (!b || !glbData || !glbData.model) return false;
 
       for (const child of b.group.children) {
-        if (child === b.aquarium?.group || child.isLight) continue;
+        if (child === b.aquarium?.group || child.isLight || child.name === 'Home_CookingStation') continue;
         child.visible = false;
       }
 

@@ -294,11 +294,12 @@ export function buildAquaticEcosystem(scene) {
      *  2. Bait affinity (dough / shrimp / lure / glow)
      *  3. Daily Fish Run boost & Lagoon Restoration perks!
      */
-    attractFishToBobber(x, z, baitId = 'bait_dough') {
+    attractFishToBobber(x, z, baitId = 'bait_dough', crownChance = 0) {
       const waterInfo = getWaterZoneAt(x, z);
       const bobberZone = waterInfo.zoneId;
       const bobberDepth = waterInfo.depth;
       const restLv = spawnMods.restorationLevel || 0;
+      const seekCrown = crownChance > 0 && Math.random() < crownChance;
 
       const baitMatchBonus = (spec) => {
         if (baitId === 'bait_dough') {
@@ -320,6 +321,8 @@ export function buildAquaticEcosystem(scene) {
       const evaluateCandidate = (allowRelaxedDepth) => {
         let best = null;
         let bestScore = Infinity;
+        let bestCrown = null;
+        let bestCrownScore = Infinity;
 
         for (const rt of speciesRuntimes) {
           const eco = getSpeciesEcology(rt.spec.id);
@@ -370,9 +373,13 @@ export function buildAquaticEcosystem(scene) {
               bestScore = score;
               best = { spec: rt.spec, agent, dist: d, waterZone: bobberZone, depth: bobberDepth };
             }
+            if (seekCrown && !allowRelaxedDepth && spZone === bobberZone && agent.grade === '王冠' && score < bestCrownScore) {
+              bestCrownScore = score;
+              bestCrown = { spec: rt.spec, agent, dist: d, waterZone: bobberZone, depth: bobberDepth };
+            }
           }
         }
-        return best;
+        return bestCrown || best;
       };
 
       const best = evaluateCandidate(false) || evaluateCandidate(true);

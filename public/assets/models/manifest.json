@@ -5,7 +5,11 @@
     "dog": true,
     "npc_market": true,
     "npc_artisan": true,
-    "npc_lighthouse": true
+    "npc_lighthouse": true,
+    "npc_exchange": true,
+    "npc_mayor": true,
+    "npc_harbormaster": true,
+    "npc_chef": true
   },
   "buildings": {
     "player_home": true,
@@ -45,7 +49,13 @@
     "prop_dock_barrel": true,
     "prop_harbor_lantern": true,
     "prop_promenade_bench": true,
-    "prop_merchant_schooner": true
+    "prop_merchant_schooner": true,
+    "decor_archway": true,
+    "decor_fountain": true,
+    "decor_bunting": true,
+    "decor_clock_planter": true,
+    "decor_blossom_tree": true,
+    "decor_gazebo": true
   },
   "fishIconsDelivered": [
     "stillwater_koi",

@@ -17,6 +17,10 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/three/examples/')) return 'vendor-three-addons';
           if (id.includes('node_modules/three/')) return 'vendor-three';
+          if (/\/(cookingCatalog|cookingSystem|cookingModal)\.(js|css)$/.test(id)) return 'app-cooking';
+          if (id.endsWith('/src/ui/islandMinimap.js')) return 'app-island-map';
+          if (id.endsWith('/src/core/photoMode.js')) return 'app-photo';
+          if (id.endsWith('/src/town/plazaDecorPanel.js')) return 'app-decor-panel';
           if (id.includes('/src/data/economyCatalog.js') || id.includes('/src/systems/economyEngine.js')) {
             return 'app-economy';
           }

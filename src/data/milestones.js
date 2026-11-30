@@ -128,4 +128,13 @@ export const NPC_PROFILES = {
     ],
     levelThresholds: [0, 30, 80, 150],
   },
+  ...Object.fromEntries([
+    ['npc_exchange', '沈伯', '交易所掌柜', '账房麦团饵'],
+    ['npc_mayor', '梅姨', '自治议事长', '甜萝卜面饵'],
+    ['npc_harbormaster', '雷船长', '东港港务长', '珊瑚红远洋拟饵'],
+    ['npc_chef', '小满', '海滨小酒馆主厨', '暖灶萝卜虾饵'],
+  ].map(([id, nameZh, titleZh, recipe]) => [id, {
+    id, nameZh, titleZh, portrait: id, levelThresholds: [0, 30, 80, 150],
+    perkByLevel: ['聊聊行情或领一份送餐委托', `赠送料理可获回礼配方「${recipe}」`, '岛镇老朋友', '静水知己'],
+  }])),
 };

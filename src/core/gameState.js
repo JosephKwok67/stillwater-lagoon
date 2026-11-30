@@ -8,8 +8,32 @@
 import { createDefaultEconomyState } from '../data/economyCatalog.js';
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 5;
+export const CURRENT_SAVE_VERSION = 6;
 export const MAX_BASKET_FISH = 60;
+
+const NPC_IDS = [
+  'npc_market', 'npc_artisan', 'npc_lighthouse', 'npc_exchange',
+  'npc_mayor', 'npc_harbormaster', 'npc_chef',
+];
+
+function defaultNpcState() {
+  return { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] };
+}
+
+function defaultCookingState() {
+  return {
+    unlockedRecipes: [
+      'dish_seafood_chowder', 'dish_grilled_bream', 'dish_wheat_fish_sandwich', 'dish_radish_fish_stew',
+    ],
+    dishes: {}, activeBuff: null, mealsCooked: 0, commissions: {},
+  };
+}
+
+export function getDailyCookingBuff(state, kind) {
+  const buff = state.cooking?.activeBuff;
+  return buff && buff.day === state.day && buff.kind === kind && Number.isFinite(buff.value)
+    ? Math.min(0.25, Math.max(-0.25, buff.value)) : 0;
+}
 
 function generateWorldSeed() {
   return Math.floor(100000 + Math.random() * 899999);
@@ -114,11 +138,9 @@ function createDefaultState() {
     /**
      * NPC relationship state (foundation for v1.0 requests, gifts & story unlocks)
      */
-    npcs: {
-      npc_market: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
-      npc_artisan: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
-      npc_lighthouse: { friendship: 0, lastTalkDay: 0, lastGiftDay: 0, flags: [] },
-    },
+    npcs: Object.fromEntries(NPC_IDS.map((id) => [id, defaultNpcState()])),
+    cooking: defaultCookingState(),
+    plazaDecor: {},
     requests: {
       day: 1,
       completedIds: [],
@@ -168,7 +190,7 @@ function createDefaultState() {
 }
 
 /**
- * Lossless versioned migration pipeline (v1 -> v2 -> v3).
+ * Lossless versioned migration pipeline for old island saves.
  */
 function migrateSaveData(parsed) {
   const base = createDefaultState();
@@ -203,9 +225,8 @@ function migrateSaveData(parsed) {
       },
     },
     npcs: {
-      npc_market: { ...base.npcs.npc_market, ...(parsed.npcs?.npc_market || {}) },
-      npc_artisan: { ...base.npcs.npc_artisan, ...(parsed.npcs?.npc_artisan || {}) },
-      npc_lighthouse: { ...base.npcs.npc_lighthouse, ...(parsed.npcs?.npc_lighthouse || {}) },
+      ...parsed.npcs,
+      ...Object.fromEntries(NPC_IDS.map((id) => [id, { ...base.npcs[id], ...parsed.npcs?.[id] }])),
     },
     requests: {
       ...base.requests,
@@ -320,6 +341,19 @@ function migrateSaveData(parsed) {
     };
   }
 
+  // v5 -> v6: initialize town life state while keeping game and market progress.
+  const cooking = parsed.cooking;
+  data.cooking = {
+    ...base.cooking,
+    ...cooking,
+    unlockedRecipes: Array.isArray(cooking?.unlockedRecipes)
+      ? cooking.unlockedRecipes : base.cooking.unlockedRecipes,
+    dishes: { ...cooking?.dishes },
+    commissions: { ...cooking?.commissions },
+    activeBuff: cooking?.activeBuff?.day === data.day ? cooking.activeBuff : null,
+  };
+  data.plazaDecor = { ...parsed.plazaDecor };
+
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)
   if (data.playerMode !== 'sailing' && data.playerMode !== 'walking') {
     data.playerMode = 'sailing';
@@ -327,7 +361,7 @@ function migrateSaveData(parsed) {
   if (data.playerMode === 'sailing') {
     data.insideBuildingId = null;
   }
-  data.version = CURRENT_SAVE_VERSION;
+  data.version = Math.max(rawVersion, CURRENT_SAVE_VERSION);
   return data;
 }
 
@@ -434,6 +468,7 @@ export function createGameState(eventBus) {
       state.weather = presetKey;
       if (advanceDay) {
         state.day += 1;
+        state.cooking.activeBuff = null;
         state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);
         state.dailyLog = createEmptyDailyLog(state.day);
         state.requests = { day: state.day, completedIds: [] };
@@ -455,6 +490,7 @@ export function createGameState(eventBus) {
 
     advanceCalendarDay(morningWeather = 'morning', minuteOfDay = 420) {
       state.day += 1;
+      state.cooking.activeBuff = null;
       state.weather = morningWeather;
       state.clock.minuteOfDay = minuteOfDay;
       state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);

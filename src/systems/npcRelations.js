@@ -98,7 +98,7 @@ export function createNpcRelationsSystem({ gameState, eventBus }) {
   }
 
   function getAllSummaries() {
-    return ['npc_market', 'npc_artisan', 'npc_lighthouse'].map((id) => getLevelInfo(id));
+    return Object.keys(NPC_PROFILES).map(getLevelInfo);
   }
 
   return {

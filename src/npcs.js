@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
+import { islandResidents, planPromenade, walkPromenade } from './town/residentRoutes.js';
 
 /**
  * Builds stylized chibi diorama 3D villagers strictly matching Codex's approved turnaround sheets:
@@ -204,7 +205,7 @@ function createVillagerMesh(kind) {
 }
 
 /**
- * Spawns all 3 core Lakeside Town NPCs (Ah Lian, Old Zhou, Uncle Hai) at their homes/posts!
+ * Residents share live position references with dialogue prompts and collision checks.
  */
 export function buildTownNpcs(scene, town) {
   const npcGroup = new THREE.Group();
@@ -258,17 +259,22 @@ export function buildTownNpcs(scene, town) {
     },
   ];
 
+  specs.push(...islandResidents(town));
   for (const s of specs) {
-    const rig = createVillagerMesh(s.id);
+    const rig = s.lotId ? { root: new THREE.Group() } : createVillagerMesh(s.id);
+    rig.root.name = s.id;
     rig.root.position.copy(s.pos);
     rig.root.rotation.y = s.homeYaw;
     npcGroup.add(rig.root);
 
-    npcColliders.push({ x: s.pos.x, z: s.pos.z, radius: 0.36 });
+    const collider = { x: s.pos.x, z: s.pos.z, radius: 0.36 };
+    npcColliders.push(collider);
 
     npcs.push({
       ...s,
       rig,
+      collider,
+      promenade: planPromenade(town,s),
       glbAdapter: null,
       yaw: s.homeYaw,
       talking: false,
@@ -279,7 +285,7 @@ export function buildTownNpcs(scene, town) {
       attachGlb(adapter) {
         if (!adapter || !adapter.model) return;
         this.glbAdapter = adapter;
-        this.rig.bodyRoot.visible = false;
+        if (this.rig.bodyRoot) this.rig.bodyRoot.visible = false;
         this.rig.root.add(adapter.model);
         // Attach a warm golden PointLight directly to Hai Bo's right-hand storm lantern wick!
         if (this.id === 'npc_lighthouse' && adapter.rig && adapter.rig.armR) {
@@ -302,7 +308,7 @@ export function buildTownNpcs(scene, town) {
       const npc = npcs.find((n) => n.id === npcId);
       if (npc) npc.attachGlb(adapter);
     },
-    update(dt, elapsedTime, actorPos) {
+    update(dt, elapsedTime, actorPos, minuteOfDay = 720) {
       const clampedDt = Math.min(dt, 0.05);
       for (const n of npcs) {
         const dx = actorPos ? actorPos.x - n.pos.x : 0;
@@ -311,7 +317,8 @@ export function buildTownNpcs(scene, town) {
         const near = dist < 3.6;
 
         // Smoothly turn to greet the player when nearby or chatting!
-        const targetYaw = near || n.talking ? Math.atan2(dx, dz) : n.homeYaw;
+        const strollYaw = near || n.talking ? null : walkPromenade(n,town,clampedDt,elapsedTime,minuteOfDay);
+        const targetYaw = near || n.talking ? Math.atan2(dx, dz) : strollYaw ?? n.homeYaw;
         let diff = targetYaw - n.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
@@ -319,12 +326,15 @@ export function buildTownNpcs(scene, town) {
         n.rig.root.rotation.y = n.yaw;
 
         if (n.glbAdapter) {
-          n.glbAdapter.playAction(n.talking ? 'Talk' : near ? 'Wave' : 'Idle');
+          n.glbAdapter.playAction(n.talking ? 'Talk' : near ? 'Wave' : strollYaw !== null ? 'Walk' : 'Idle');
           n.glbAdapter.update(clampedDt);
           const breathe = Math.sin(elapsedTime * 2.2 + n.phase);
-          if (n.glbAdapter.hasRig) {
+          if (n.glbAdapter.hasRig && !(n.lotId && n.glbAdapter.hasAnimations)) {
             const rg = n.glbAdapter.rig;
             const k = clamp(clampedDt * 8.0, 0, 1);
+            const step = strollYaw === null ? 0 : Math.sin(elapsedTime * 5 + n.phase) * .23;
+            if (rg.legL) rg.legL.rotation.x = THREE.MathUtils.lerp(rg.legL.rotation.x,step,k);
+            if (rg.legR) rg.legR.rotation.x = THREE.MathUtils.lerp(rg.legR.rotation.x,-step,k);
             if (rg.torso) {
               rg.torso.rotation.x = THREE.MathUtils.lerp(rg.torso.rotation.x, breathe * 0.025, k);
             }
@@ -367,6 +377,7 @@ export function buildTownNpcs(scene, town) {
         }
 
         // Lively breathing, talking nod, and friendly welcoming wave!
+        if (!n.rig.bodyRoot) continue;
         const breathe = Math.sin(elapsedTime * 2.2 + n.phase);
         n.rig.bodyRoot.position.y = breathe * 0.012;
         n.rig.headGroup.rotation.x = n.talking ? Math.sin(elapsedTime * 7.5) * 0.08 : breathe * 0.025;

@@ -3,6 +3,7 @@ import { getWorldElevation } from '../terrain.js';
 import { isIslandDataReady, getIslandLots } from '../world/islandData.js';
 import { meadowUniforms } from '../grass.js';
 import { buildInstancedSmoke } from './foliageAndProps.js';
+import { createHarborFleet } from './harborFleet.js';
 
 /**
  * v2.0 Stillwater Isle Landmarks, Rotating Windmill, Sailing Merchant Schooners,
@@ -390,9 +391,9 @@ export function buildIslandLandmarksSystem({
   shoreWaterGroup.add(schoonerGroup);
 
   const landmarkAnchors = [];
-  const schoonerWaterColliders = [];
+  const fleet = createHarborFleet(schoonerGroup, islandLots?.merchantBerths);
+  const schoonerWaterColliders = fleet.colliders;
   const animatedWindmills = [];
-  const schoonerEntries = [];
   let landmarkSmokeSystem = null;
   let workshopGlbCache = {};
   let pendingBuiltWorkshops = {};
@@ -619,107 +620,9 @@ export function buildIslandLandmarksSystem({
 
   function attachMerchantSchoonerGlb(asset) {
     if (!asset?.model) return false;
-    while (schoonerGroup.children.length > 0) {
-      schoonerGroup.remove(schoonerGroup.children[0]);
-    }
-    schoonerEntries.length = 0;
-    schoonerWaterColliders.length = 0;
-
-    if (asset.windowMat && !extraWindowMats.includes(asset.windowMat)) {
-      extraWindowMats.push(asset.windowMat);
-    }
-
-    const berths = islandLots.merchantBerths || [];
-
-    // Helper to extract cloned Ship_Sails & add cozy masthead lantern
-    const spawnSchooner = (name, x, z, yaw, isMoored) => {
-      const root = new THREE.Group();
-      root.name = name;
-      const model = asset.model.clone();
-      root.add(model);
-
-      let sailsNode = null;
-      model.traverse((ch) => {
-        if (ch.isMesh && /ship_sails/i.test(ch.name || '')) {
-          sailsNode = ch;
-        }
-      });
-
-      // Warm nautical lantern on foremast/cabin for magical Starry Night harbor reflection
-      const lan = new THREE.PointLight(0xffcb66, 1.35, 13, 1.5);
-      lan.position.set(-1.6, 2.25, 0);
-      root.add(lan);
-      warmLights.push({ light: lan, base: 1.35, essential: false });
-
-      root.position.set(x, 0.04, z);
-      root.rotation.y = yaw;
-      schoonerGroup.add(root);
-
-      if (isMoored) {
-        // Two hull water colliders so player's rowboat glides cleanly around the moored schooner
-        const c = Math.cos(yaw);
-        const s = Math.sin(yaw);
-        schoonerWaterColliders.push(
-          { x: x + 1.55 * c, z: z - 1.55 * s, radius: 1.75 },
-          { x: x - 1.55 * c, z: z + 1.55 * s, radius: 1.75 }
-        );
-      }
-      return { root, sailsNode };
-    };
-
-    // 1. Moored Trade Schooner ("海风贸易号") gently bobbing alongside Customs Wharf Berth 01
-    if (berths[0]) {
-      const b0 = berths[0];
-      const [bx, , bz] = b0.position;
-      // Bow points +X locally; yaw = +PI/2 points bow North along the wharf face
-      const yaw = Math.PI * 0.52;
-      const { root, sailsNode } = spawnSchooner('Schooner_Berth01_Moored', bx, bz, yaw, true);
-      if (sailsNode) {
-        // Neatly semi-furled while loading crates under the Customs Wharf crane
-        sailsNode.scale.set(0.96, 0.34, 0.85);
-      }
-      schoonerEntries.push({
-        kind: 'moored',
-        root,
-        sailsNode,
-        baseX: bx,
-        baseZ: bz,
-        baseYaw: yaw,
-        phase: 0.4,
-      });
-    }
-
-    // 2. Actively Sailing & Docking Schooner ("曙光远航号") gliding along Berth 02 approachWaypoints!
-    if (berths[1] && Array.isArray(berths[1].approachWaypoints) && berths[1].approachWaypoints.length >= 2) {
-      const pts = berths[1].approachWaypoints.map(([wx, , wz]) => new THREE.Vector3(wx, 0, wz));
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.45);
-      // Start gracefully mid-approach entering East Deepwater Harbor so players spot her immediately!
-      const startPt = curve.getPoint(0.76);
-      const startTan = curve.getTangent(0.76);
-      const startYaw = Math.atan2(-startTan.z, startTan.x);
-      const { root, sailsNode } = spawnSchooner(
-        'Schooner_Berth02_Sailing',
-        startPt.x,
-        startPt.z,
-        startYaw,
-        false
-      );
-      schoonerEntries.push({
-        kind: 'route',
-        root,
-        sailsNode,
-        curve,
-        cycleSec: 96.0,
-        startOffsetSec: 26.0, // Starts already cruising gracefully inside East Harbor view!
-        phase: 2.1,
-      });
-    }
-
-    return true;
+    if (asset.windowMat && !extraWindowMats.includes(asset.windowMat)) extraWindowMats.push(asset.windowMat);
+    return fleet.attach(asset.model);
   }
-
-  const ptTmp = new THREE.Vector3();
-  const tanTmp = new THREE.Vector3();
 
   return {
     landmarkAnchors,
@@ -728,6 +631,7 @@ export function buildIslandLandmarksSystem({
     attachVacantWorkshopGlbs,
     syncBuiltWorkshops,
     attachMerchantSchoonerGlb,
+    syncFleetVisuals: fleet.sync,
 
     update(dt, elapsedTime) {
       // 0. Smooth joyful pop-in rise animation for newly constructed 3D vacant-lot workshops
@@ -759,72 +663,7 @@ export function buildIslandLandmarksSystem({
         ws.update(elapsedTime);
       }
 
-      // 3. Animate moored & actively sailing Merchant Schooners in East Deepwater Harbor
-      for (const sc of schoonerEntries) {
-        const bob = Math.sin(elapsedTime * 1.35 + sc.phase) * 0.055;
-        const roll = Math.sin(elapsedTime * 1.15 + sc.phase * 1.7) * 0.036;
-        const pitch = Math.cos(elapsedTime * 0.95 + sc.phase) * 0.022;
-
-        if (sc.kind === 'moored') {
-          sc.root.position.y = 0.04 + bob;
-          sc.root.rotation.set(roll, sc.baseYaw + Math.sin(elapsedTime * 0.45) * 0.025, pitch);
-          if (sc.sailsNode) {
-            sc.sailsNode.scale.z = 0.84 + Math.sin(elapsedTime * 1.8 + sc.phase) * 0.06;
-          }
-        } else if (sc.kind === 'route') {
-          // Smooth 96s harbour voyage cycle:
-          //   0..36s: glide inward from open sea -> East Harbor Berth 02 (full sails!)
-          //  36..54s: rest docked at Berth 02 loading cargo (sails gracefully furl down!)
-          //  54..90s: unfurl sails and cruise smoothly back out toward open archipelago
-          //  90..96s: wide offshore turnaround
-          const cyc = (elapsedTime + sc.startOffsetSec) % sc.cycleSec;
-          let u = 0;
-          let forward = true;
-          let sailOpen = 1.0;
-
-          if (cyc < 36.0) {
-            const p = cyc / 36.0;
-            // Smooth ease-out arrival into berth
-            u = 1.0 - Math.pow(1.0 - p, 1.35);
-            forward = true;
-            sailOpen = p > 0.85 ? 1.0 - ((p - 0.85) / 0.15) * 0.62 : 1.0;
-          } else if (cyc < 54.0) {
-            u = 1.0;
-            forward = true;
-            sailOpen = 0.36;
-          } else if (cyc < 90.0) {
-            const p = (cyc - 54.0) / 36.0;
-            // Smooth ease-in departure from berth
-            u = 1.0 - Math.pow(p, 1.35);
-            forward = false;
-            sailOpen = p < 0.14 ? 0.36 + (p / 0.14) * 0.64 : 1.0;
-          } else {
-            u = 0.0;
-            forward = true;
-            sailOpen = 0.95;
-          }
-
-          sc.curve.getPoint(Math.max(0.001, Math.min(0.999, u)), ptTmp);
-          sc.curve.getTangent(Math.max(0.001, Math.min(0.999, u)), tanTmp);
-          if (!forward) tanTmp.negate();
-
-          const targetYaw = Math.atan2(-tanTmp.z, tanTmp.x);
-          // Smooth shortest-angle yaw interpolation so berth departure turn is silky!
-          let dYaw = targetYaw - sc.root.rotation.y;
-          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          sc.root.rotation.y += dYaw * Math.min(1, dt * 1.8);
-
-          sc.root.position.set(ptTmp.x, 0.05 + bob, ptTmp.z);
-          sc.root.rotation.x = roll * (0.8 + sailOpen * 0.5);
-          sc.root.rotation.z = pitch * (0.8 + sailOpen * 0.5);
-
-          if (sc.sailsNode) {
-            const billow = 0.96 + Math.sin(elapsedTime * 2.1 + sc.phase) * 0.08 * sailOpen;
-            sc.sailsNode.scale.set(1.0, sailOpen, billow);
-          }
-        }
-      }
+      fleet.update(dt, elapsedTime);
     },
   };
 }

@@ -4,9 +4,10 @@ import {
   PORTRAITS,
   getFishIconUrl,
 } from '../core/assetRegistry.js';
-import { WEATHER_CYCLE, WEATHER_NAMES } from '../core/sleepSequence.js';
-import { getDailyForecast } from '../core/worldRng.js';
+import { getDailyForecast, WEATHER_LABELS as WEATHER_NAMES } from '../core/worldRng.js';
 import { getSpeciesEcology } from '../data/speciesEcology.js';
+
+const WEATHER_CYCLE = ['morning', 'sunny', 'sunset', 'night', 'overcast'];
 
 /**
  * Village UI Modals & Drawers Controller:
@@ -31,6 +32,7 @@ export function createShopAndModals({
   showToast,
   onOpenEcologyCard,
   onOpenHub,
+  onOfferMeal,
 }) {
   const shopModalEl = document.getElementById('shop-modal');
   const shopNpcPortraitEl = document.getElementById('shop-npc-portrait');
@@ -298,6 +300,7 @@ export function createShopAndModals({
           choices: [
             { label: `🐟 出售鱼护里的渔获（${fishCount} 条）`, primary: true, onSelect: () => openShop('market') },
             { label: '📋 查看渔村公告板每日委托', onSelect: () => onOpenHub?.('requests') },
+            { label: '赠送料理 / 送餐委托', onSelect: () => onOfferMeal?.(npc.id) },
             {
               label: '💬 聊聊大房子和镇上近况',
               onSelect: () => {
@@ -341,6 +344,7 @@ export function createShopAndModals({
           ],
           choices: [
             { label: '🎣 逛逛老周渔具商店（买竿 / 买饵）', primary: true, onSelect: () => openShop('artisan') },
+            { label: '赠送料理 / 送餐委托', onSelect: () => onOfferMeal?.(npc.id) },
             {
               label: '💬 请教不同鱼饵的秘密',
               onSelect: () => {
@@ -409,6 +413,7 @@ export function createShopAndModals({
               },
             },
             { label: '🪷 查看泻湖修复与海伯悬赏', onSelect: () => onOpenHub?.('restoration') },
+            { label: '赠送料理 / 送餐委托', onSelect: () => onOfferMeal?.(npc.id) },
             { label: '👋 谢谢海伯，我去钓鱼啦', onSelect: () => {} },
           ],
         },

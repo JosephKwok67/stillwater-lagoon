@@ -8,6 +8,9 @@
 ---
 
 ## 核心玩法与特色
+- **v2.3 海滨食谱与街区生活（`v2.3.0`）**：沈伯、梅姨、雷船长、小满加入岛上巡游。在各自地标前按 `E` 聊行情、领送餐委托、赠送料理或打开对应商贸页。
+  - **12 道料理**：在自家小屋料理台或找小满按 `E` 打开食谱。材料来自鱼护、菜地收成和静水港仓的可用库存。享用可获得当日单槽增益，赠送可提升好感并解锁独门鱼饵。
+  - **8 处公共美化基座**：靠近基座按 `E`，使用 1 枚街区装饰章永久建成。船队的停泊、航行和宪章旗色与商贸总署同步。
 - **v2.2 商贸美术全量实装 & 4 处空地 3D 实景建坊（`v2.2.0`）**：
   - **四批 2D 绘本美术全员上线**：18/18 标准商品透明水彩图标、4 枚贸易港纹章徽标、4 枚自治宪章火漆蜡封，以及 **交易所掌柜·沈伯 / 自治议事长·梅姨 / 东港港务长·雷船长 / 海滨主厨·小满** 4 位新镇区 NPC 角色立绘全面入驻商贸总署顾问横幅与全系统提示 Toast；
   - **4 处木围栏空地真实 3D 兴建与永久增益**：靠近市集东翼、西谷农谷、议事堂西翼、东港工业区 4 块待建空地按 `E` 或在商贸总署一键动工，实时替换空地围栏为 Blender 5.3 Cycles 2048px 烘焙的 **林盐资源扩建站**（加工费 `-15` + 每批 `+1` 海盐）、**西谷海风烘焙坊**（风车磨坊每批 `+1` 面包 + 砖窑暖火炊烟）、**玻璃与珍珠工坊**（造船工艺减费 `-12` + 落成赠玻璃工具 + 窑炉炊烟）、**东港香料仓储栈**（静水港仓永久扩容 `48 → 72` 货位），并写入存档持久保留；
@@ -67,6 +70,7 @@
 - Codex 独立接管交接手册（v2.2 → v3.0）：[docs/CODEX_HANDOFF_TO_V3.md](./docs/CODEX_HANDOFF_TO_V3.md)
 - 工作室永久协作规则：[GEMINI.md](./GEMINI.md)
 - 美术资产清单：[docs/ART_ASSET_MANIFEST.md](./docs/ART_ASSET_MANIFEST.md)
+- v2.3 实测与资产验收：[docs/VALIDATION_V2_3.md](./docs/VALIDATION_V2_3.md)
 - 动画与资产规范：[ASSETS_ANIMATIONS.md](./ASSETS_ANIMATIONS.md)
 - 灵感与长期玩法规划：[docs/USER_IDEAS.md](./docs/USER_IDEAS.md)
 - 待办清单（P2 体验优化与后续路线）：[docs/TODO.md](./docs/TODO.md)
@@ -76,7 +80,11 @@
 npm install
 npm run dev      # 启动本地开发服 http://127.0.0.1:5173/
 npm run build    # 生产构建（输出至 dist/，相对路径兼容 GitHub Pages）
+npm test         # 存档、料理、居民、装饰、商船与异步面板回归
+npm run test:economy # 既有经济与工坊 8 项回归
 ```
+
+浏览器回归使用 Node 22+ 与本机 Chrome，执行 `npm run test:browser` 和 `npm run test:browser -- --built`。先构建再运行。测试会启动隔离的无头浏览器，在 `/stillwater-lagoon/` 子路径验证生产包，记录截图与请求到 `art_pipeline/staging/v23_browser/`。可用 `CHROME_PATH` 指定 Chrome 程序路径；独立测试存档不接触日常浏览器的玩家存档。
 
 ## 自动部署在线试玩（GitHub Pages）
 仓库内置 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)。每次经本地构建与实机验证通过后，代码、资产、`README.md` 与 `docs/CHANGELOG.md` 同步推送至 `origin/master`，自动触发 GitHub Actions 发布至在线试玩地址。
