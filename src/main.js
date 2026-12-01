@@ -1052,6 +1052,9 @@ async function talkToResident(npc) {
     }
     choices.push(
       { label: npc.id === 'npc_chef' ? '打开食谱 · 委托与赠礼' : '领取送餐委托 / 赠送料理', primary: choices.length === 0, onSelect: () => kitchen.open(npc.id) },
+      ...(npc.id === 'npc_chef'
+        ? [{ label: '海风晨报 · 请茶与海运契约', onSelect: () => economyModal.open('tavern') }]
+        : []),
       { label: '打开商贸总署', onSelect: () => economyModal.open(npc.economyTab,
         npc.id === 'npc_chef' ? { buildingId: 'seaside_tavern' } : {}) },
       { label: '下次再聊' }

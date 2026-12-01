@@ -25,6 +25,8 @@ import { FARM_CROPS } from '../data/farmCatalog.js';
 import { renderPriceSparklineSvg, renderCrossPortSpreadChip } from '../economy/ui/PriceSparklineSvg.js';
 import { renderTradeMapPanel } from '../economy/ui/TradeMapPanel.js';
 import { renderAutoRoutePanel, renderShipyardModsPanel } from '../economy/ui/FleetShipyardModal.js';
+import { renderMarketHeraldBanner, renderTavernHeraldPanel } from '../economy/ui/TavernHeraldPanel.js';
+import { renderPortGuildPanel } from '../economy/ui/PortGuildPanel.js';
 import { PORTS_EXT_CONFIG } from '../economy/config/expansionConfig.js';
 
 /**
@@ -62,6 +64,8 @@ export function createEconomyModal({
 
   // Trade manifest builder state
   let tradeSubView = 'dispatch'; // 'dispatch' | 'autoroute' | 'shipyard'
+  let tavernSubView = 'herald'; // 'herald' | 'guilds'
+  let selectedGuildPortId = 'whitecliff';
   let selectedShipSlot = 1;
   let selectedDestPort = 'whitecliff';
   let tradeGoodId = 'ship_rigging';
@@ -95,10 +99,13 @@ export function createEconomyModal({
   function syncBadgeDot() {
     if (!badgeDotEl) return;
     const e = economyEngine.getEcon();
+    const day = gameState.data.day || 1;
     const hasArrived = (e.fleet?.ships || []).some((s) => s.lastArrivedVoyage && !s.lastArrivedVoyage.settled);
     const hasRipeRelief = (e.relief?.pots || []).some((p) => p.active && p.ripe);
     const canRelief = economyEngine.canClaimEmergencyRelief().ok;
-    badgeDotEl.classList.toggle('hidden', !(hasArrived || hasRipeRelief || canRelief));
+    const activeHer = economyEngine.getActiveHeraldEvent?.(day);
+    const hasUnreadHerald = Boolean(activeHer && (e.tavern?.herald?.lastReadDay || 0) < activeHer.startDay);
+    badgeDotEl.classList.toggle('hidden', !(hasArrived || hasRipeRelief || canRelief || hasUnreadHerald));
   }
 
   function renderSummaryBar() {
@@ -160,11 +167,18 @@ export function createEconomyModal({
       (g) => selectedCategory === 'ALL' || g.category === selectedCategory
     );
 
+    const day = gameState.data.day || 1;
+    const activeHerald = economyEngine.getActiveHeraldEvent?.(day) || null;
+    const heraldBannerHtml = renderMarketHeraldBanner(e, day, selectedPortId);
+
     const rowsHtml = filteredGoods
       .map((g) => {
         const q = economyEngine.getQuote(selectedPortId, g.id);
         const whQty = economyEngine.getWarehouseQty(selectedPortId, g.id);
         const whAvail = economyEngine.getWarehouseAvailableQty(selectedPortId, g.id);
+        const isHeraldHot = Boolean(
+          activeHerald && activeHerald.portId === selectedPortId && (activeHerald.goodIds || []).includes(g.id)
+        );
         const cat = CATEGORY_LABELS[g.category];
         const askDiff = q.ask - (q.prevAsk ?? q.ask);
         const bidDiff = q.bid - (q.prevBid ?? q.bid);
@@ -194,7 +208,7 @@ export function createEconomyModal({
             <td class="eco-good-cell">
               ${getGoodIconMarkup(g.id, 'eco-good-icon')}
               <div>
-                <div class="eco-good-name">${g.nameZh}</div>
+                <div class="eco-good-name">${g.nameZh}${isHeraldHot ? ' <span class="eco-herald-hot-tag">🔥晨报</span>' : ''}</div>
                 <div class="eco-good-meta">
                   <span class="eco-cat-dot" style="background:${cat.color}"></span>${cat.nameZh} · 基价 ${g.basePrice} · ${g.cargoSlots}舱
                 </div>
@@ -313,6 +327,7 @@ export function createEconomyModal({
           )
           .join('')}
       </div>
+      ${heraldBannerHtml}
       ${pendingHtml}
       ${stillwaterToolsHtml}
       <div class="eco-table-wrap">
@@ -732,6 +747,36 @@ export function createEconomyModal({
   }
 
   // ---------------------------------------------------------------------------
+  // Tab 3b: Seaside Tavern Intelligence (Herald & Contracts) + Overseas Port Guilds
+  // ---------------------------------------------------------------------------
+  function renderTavernTab() {
+    const e = economyEngine.getEcon();
+    const day = gameState.data.day || 1;
+    const activeConCount = e.tavern?.contracts?.active?.length || 0;
+    const subTabsHtml = `
+      <div class="eco-trade-subtabs">
+        <button class="eco-subtab-btn ${tavernSubView === 'herald' ? 'active' : ''}" data-act="tavern-subview" data-sub="herald" type="button">📰 海风晨报与每周契约${activeConCount > 0 ? ` (${activeConCount})` : ''}</button>
+        <button class="eco-subtab-btn ${tavernSubView === 'guilds' ? 'active' : ''}" data-act="tavern-subview" data-sub="guilds" type="button">🏛️ 五港商馆与中转仓</button>
+      </div>
+    `;
+
+    if (tavernSubView === 'guilds') {
+      bodyEl.innerHTML = `
+        ${renderAdvisorBanner('tavern', 'happy')}
+        ${subTabsHtml}
+        ${renderPortGuildPanel({ econ: e, economyEngine, selectedGuildPortId })}
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      ${renderAdvisorBanner('tavern', 'happy')}
+      ${subTabsHtml}
+      ${renderTavernHeraldPanel({ econ: e, economyEngine, day })}
+    `;
+  }
+
+  // ---------------------------------------------------------------------------
   // Tab 4: Residents SoL 1..10, 4 Autonomous Charters & Zero-Bankruptcy Relief
   // ---------------------------------------------------------------------------
   function renderCivicTab() {
@@ -897,6 +942,7 @@ export function createEconomyModal({
     if (activeTab === 'market') renderMarketTab();
     else if (activeTab === 'industry') renderIndustryTab();
     else if (activeTab === 'trade') renderTradeTab();
+    else if (activeTab === 'tavern') renderTavernTab();
     else if (activeTab === 'civic') renderCivicTab();
     else renderLedgerTab();
   }
@@ -994,6 +1040,59 @@ export function createEconomyModal({
       render();
     } else if (act === 'trade-subview') {
       tradeSubView = btn.dataset.sub || 'dispatch';
+      render();
+    } else if (act === 'tavern-subview') {
+      tavernSubView = btn.dataset.sub || 'herald';
+      render();
+    } else if (act === 'treat-tea') {
+      const res = economyEngine.treatTavernTea();
+      if (!res.ok) toast(res.reason, 'npc_chef', 'thinking');
+      else toast(`🍵 已请往来船客喝海风热茶！传闻碎片 +1，探得「${res.migratoryFish?.zoneNameZh}」最新洄游鱼讯！`, 'npc_chef', 'happy');
+      render();
+    } else if (act === 'accept-contract') {
+      const res = economyEngine.acceptShippingContract(btn.dataset.contract);
+      if (!res.ok) toast(res.reason, 'npc_chef', 'thinking');
+      else toast(`📜 已承接「${res.contract.titleZh}」，第 ${res.contract.deadlineDay} 天前运交即得赏金 +${res.contract.bonusCoins} 贝币！`, 'npc_chef', 'happy');
+      render();
+    } else if (act === 'deliver-contract') {
+      const res = economyEngine.deliverContractFromWarehouse(btn.dataset.contract);
+      if (!res.ok) toast(res.reason, 'npc_chef', 'thinking');
+      else if (res.completed) {
+        toast(`🎉 海运长约「${res.contract.titleZh}」圆满交割！货款 +${res.proceedsCoins} & 赏金 +${res.contract.bonusCoins} 贝币！`, 'npc_chef', 'happy');
+      } else {
+        toast(`📦 已交割 ${res.deliveredQty} 件契约货，实收货款 +${res.proceedsCoins} 贝币！`, 'npc_chef', 'happy');
+      }
+      render();
+    } else if (act === 'pick-guild-port') {
+      selectedGuildPortId = btn.dataset.port || 'whitecliff';
+      render();
+    } else if (act === 'upgrade-guild') {
+      const res = economyEngine.upgradePortGuild(btn.dataset.port || selectedGuildPortId);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else {
+        const msg = res.unlockedCrestId
+          ? `🏆 商馆晋升至 Lv.5 满级！已永久解锁专属水彩主帆纹章，可前往「三槽改装与主帆纹章」涂装！`
+          : `🏛️ 商馆已永久晋升至 Lv.${res.newLevel}！`;
+        toast(msg, 'npc_harbormaster', 'happy');
+      }
+      render();
+    } else if (act === 'transfer-deposit') {
+      const res = economyEngine.depositToTransferWarehouse(
+        btn.dataset.port || selectedGuildPortId,
+        btn.dataset.good,
+        Number(btn.dataset.qty || 1)
+      );
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`📦 已将 ${GOODS_BY_ID[res.goodId]?.nameZh} ×${res.qty} 存入海外中转仓（已用 ${res.transferUsed}/24）。`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'transfer-withdraw') {
+      const res = economyEngine.withdrawFromTransferWarehouse(
+        btn.dataset.port || selectedGuildPortId,
+        btn.dataset.good,
+        Number(btn.dataset.qty || 1)
+      );
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`📦 已从中转仓提取 ${GOODS_BY_ID[res.goodId]?.nameZh} ×${res.qty} 回主港仓。`, 'npc_harbormaster', 'happy');
       render();
     } else if (act === 'far-port-hint') {
       const fp = PORTS_EXT_CONFIG[btn.dataset.port];
@@ -1147,6 +1246,7 @@ export function createEconomyModal({
       activeTab = btn.dataset.ecoTab;
       focusedBuildingId = null;
       focusedVacantLotId = null;
+      if (activeTab === 'tavern') economyEngine.markHeraldRead?.();
       render();
     });
   });
@@ -1178,12 +1278,20 @@ export function createEconomyModal({
     }
   });
 
-  function open(tab = 'market', { buildingId = null, portId = null, vacantLotId = null } = {}) {
+  function open(tab = 'market', { buildingId = null, portId = null, vacantLotId = null, subView = null } = {}) {
     if (!modalEl) return;
     activeTab = tab || 'market';
     focusedBuildingId = buildingId || null;
     focusedVacantLotId = vacantLotId || null;
     if (portId && PORTS_BY_ID[portId]) selectedPortId = portId;
+    if (activeTab === 'tavern') {
+      if (subView === 'guilds' || subView === 'herald') tavernSubView = subView;
+      if (portId && PORTS_EXT_CONFIG[portId]) selectedGuildPortId = portId;
+      economyEngine.markHeraldRead?.();
+    }
+    if (activeTab === 'trade' && (subView === 'dispatch' || subView === 'autoroute' || subView === 'shipyard')) {
+      tradeSubView = subView;
+    }
     isOpen = true;
     modalEl.classList.remove('hidden');
     render();

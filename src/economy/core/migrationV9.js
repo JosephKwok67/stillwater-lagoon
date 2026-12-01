@@ -155,6 +155,7 @@ export function createDefaultEconomyExpansion(day = 1, existingPorts = null) {
     tavern: {
       teaTreatsCount: 0,
       rumorTokens: 0,
+      lastTeaDay: 0,
       herald: {
         activeEvent: null,
         upcomingPreview: null,
@@ -317,6 +318,7 @@ export function migrateEconomyToV9(econ, day = 1) {
   econ.tavern = {
     teaTreatsCount: Math.max(0, Number(rawTav.teaTreatsCount) || 0),
     rumorTokens: Math.max(0, Number(rawTav.rumorTokens) || 0),
+    lastTeaDay: Math.max(0, Number(rawTav.lastTeaDay) || 0),
     herald: {
       activeEvent: rawHer.activeEvent || null,
       upcomingPreview: rawHer.upcomingPreview || null,

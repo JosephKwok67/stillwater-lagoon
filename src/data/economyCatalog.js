@@ -735,6 +735,12 @@ export const ECONOMY_ADVISORS = {
     titleZh: '东港海关货栈与远洋泊位',
     lineZh: '海风顺畅、潮位刚好！挑准四港徽记上的高价差航线，满载 8 舱扬帆出海吧！',
   },
+  tavern: {
+    portraitKey: 'npc_chef',
+    nameZh: '料理屋主厨 · 小满',
+    titleZh: '海风酒馆晨报与五港商馆联络站',
+    lineZh: '来杯暖茶听听外港风声吧！海风晨报全是正向商机，海运长约逾期也绝无半点罚金。',
+  },
   civic: {
     portraitKey: 'npc_mayor',
     nameZh: '自治议事长 · 梅姨',

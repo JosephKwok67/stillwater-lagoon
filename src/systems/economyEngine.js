@@ -41,6 +41,26 @@ import {
   applyRealizedSaleBonuses,
   runEveningAutoFleetDispatch,
 } from '../economy/core/settlementPipeline.js';
+import {
+  advanceTavernMorning,
+  getHeraldDemandPulse as lookupHeraldPulse,
+  getActiveHeraldEvent as lookupActiveHerald,
+  acceptShippingContract as acceptContractCore,
+  creditContractDelivery,
+  treatTavernTea as treatTeaCore,
+  markHeraldRead as markHeraldReadCore,
+} from '../economy/core/tavernHeraldEngine.js';
+import {
+  getPortGuildQuotaBonus,
+  getPortGuildRebateRate,
+  getTransferWarehouseCapacity as getTransferCapCore,
+  getTransferWarehouseUsed as getTransferUsedCore,
+  getTransferWarehouseFree as getTransferFreeCore,
+  getTransferGoodQty,
+  upgradePortGuild as upgradePortGuildCore,
+  depositToTransferWarehouse as depositTransferCore,
+  withdrawFromTransferWarehouse as withdrawTransferCore,
+} from '../economy/core/overseasGuildEngine.js';
 
 /**
  * Stillwater Archipelago v2.1 Deterministic Cozy Economy & Maritime Trade Engine.
@@ -454,9 +474,18 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       }
     }
 
+    // (5b) v2.6 Phase 3: Advance Seaside Tavern Herald & Weekly Contracts (strictly silent on Day 1..5!)
+    advanceTavernMorning({
+      econ: e,
+      day,
+      worldSeed: gameState.data.worldSeed,
+      pushGazette,
+    });
+
     // (6) Compute & freeze today's 4-port quotes, public reserve release/refill, and daily caps
     const isInitialBootstrap = Object.keys(e.processedPhases).length === 0;
     for (const p of PORTS_CATALOG) {
+      const guildQuotaBonus = getPortGuildQuotaBonus(e, p.id);
       for (const g of GOODS_CATALOG) {
         const q = e.ports[p.id].quotes[g.id];
         const k = getPortItemBias(p.id, g.id);
@@ -486,6 +515,8 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
           );
           const seasonSupplyBoost = seasonPulse < 0 ? -seasonPulse * Q : 0;
           const seasonDemandBoost = seasonPulse > 0 ? seasonPulse * Q : 0;
+          const heraldPulse = lookupHeraldPulse(e, day, p.id, g.id);
+          const heraldDemandBoost = heraldPulse > 0 ? heraldPulse * Q : 0;
           const effS =
             S0 +
             (q.lastArrivedSupply || 0) +
@@ -495,7 +526,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
             carryS +
             seasonSupplyBoost;
           const popDelta = p.id === 'stillwater' ? (stillwaterHEst[g.id] || 0) - h0 : 0;
-          const effD = D0 + (q.dayTradePulseD || 0) + carryD + popDelta + seasonDemandBoost;
+          const effD = D0 + (q.dayTradePulseD || 0) + carryD + popDelta + seasonDemandBoost + heraldDemandBoost;
 
           const mStar = clip(1 + (0.6 * (effD - effS)) / Q, 0.7, 1.45);
           const step = clip(0.55 * (mStar - q.m), -0.12, 0.12);
@@ -522,8 +553,8 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         }
 
         // Refresh daily trade quotas & clear consumed pulses
-        q.npcSupplyLeft = Math.floor(S0) + reserveReleased;
-        q.npcDemandLeft = Math.floor(Math.max(0, D0 - h0));
+        q.npcSupplyLeft = Math.floor(S0) + reserveReleased + guildQuotaBonus;
+        q.npcDemandLeft = Math.floor(Math.max(0, D0 - h0)) + guildQuotaBonus;
         q.playerBuyLeft = Q;
         q.playerSellLeft = Q;
         q.dayTradePulseS = 0;
@@ -765,6 +796,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
             e.ledger.today.inventoryDelta += totalPaid;
             ord.filledQty = fill;
             ord.status = 'filled';
+            if (ord.portId !== 'stillwater' && e.portsExt?.[ord.portId]) {
+              e.portsExt[ord.portId].reputationExp = (e.portsExt[ord.portId].reputationExp || 0) + 2;
+            }
           } else {
             ord.status = 'unfilled';
           }
@@ -798,6 +832,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
           }
           ord.filledQty = totalFill;
           ord.status = 'filled';
+          if (ord.portId !== 'stillwater' && e.portsExt?.[ord.portId]) {
+            e.portsExt[ord.portId].reputationExp = (e.portsExt[ord.portId].reputationExp || 0) + 2;
+          }
         } else {
           ord.status = 'unfilled';
         }
@@ -1677,7 +1714,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       netProfit: baseNetProfit,
       goodsById: GOODS_BY_ID,
     });
-    const finalGrossNet = grossNetAfterImport + saleBonuses.freshnessBonusCoins;
+    const guildRebateRate = getPortGuildRebateRate(e, av.toPort);
+    const guildRebateCoins = guildRebateRate > 0 ? roundMoneyFloor(grossNetAfterImport * guildRebateRate) : 0;
+    const finalGrossNet = grossNetAfterImport + saleBonuses.freshnessBonusCoins + guildRebateCoins;
     const netProfit = finalGrossNet - totalCostBasis;
     if (enforceProfitGuard && netProfit < 0) {
       return { ok: false, netProfit, reason: `当前目的港买价折合净亏 ${netProfit} 贝币，已自动暂停出售` };
@@ -1698,6 +1737,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     av.settled = true;
     av.realizedNetProfit = netProfit;
     av.freshnessBonusCoins = saleBonuses.freshnessBonusCoins;
+    av.guildRebateCoins = guildRebateCoins;
 
     if (netProfit > 0 && !e.fleet.completedVoyageIds.includes(av.id)) {
       e.fleet.completedVoyageIds.push(av.id);
@@ -1706,8 +1746,17 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       if (pop) pop.jobBonusNextMorning = Math.min(24, (pop.jobBonusNextMorning || 0) + 8);
     }
 
+    const contractRes = creditContractDelivery({
+      econ: e,
+      portId: av.toPort,
+      items: av.items || [],
+      day: gameState.data.day || 1,
+      gameState,
+      pushGazette,
+    });
+
     pushGazette(
-      `💰 「${ship.nameZh}」${PORTS_BY_ID[av.toPort]?.shortZh}货单结案：税后实收 ${grossNetAfterImport} 贝币（净利 ${netProfit >= 0 ? '+' : ''}${netProfit}）。`,
+      `💰 「${ship.nameZh}」${PORTS_BY_ID[av.toPort]?.shortZh}货单结案：税后实收 ${finalGrossNet} 贝币（净利 ${netProfit >= 0 ? '+' : ''}${netProfit}）。`,
       'trade'
     );
     notify(true);
@@ -1715,8 +1764,10 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       ok: true,
       grossNetAfterImport: finalGrossNet,
       freshnessBonusCoins: saleBonuses.freshnessBonusCoins,
+      guildRebateCoins,
       importTaxPaid,
       netProfit,
+      completedContracts: contractRes.completed,
     };
   }
 
@@ -1830,6 +1881,165 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       directionSlotsUsed: {},
     });
     return calcRoundTrip({ econ: e, shipSlot, legA2BPlan, legB2APlan });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5c. Phase 3: Seaside Tavern Intelligence, Weekly Contracts & Overseas Port Guilds
+  // ---------------------------------------------------------------------------
+  function getActiveHeraldEvent(day = gameState.data.day || 1) {
+    return lookupActiveHerald(getEcon(), day);
+  }
+
+  function getHeraldDemandPulse(day, portId, goodId) {
+    return lookupHeraldPulse(getEcon(), day, portId, goodId);
+  }
+
+  function treatTavernTea() {
+    const e = getEcon();
+    const res = treatTeaCore({
+      econ: e,
+      gameState,
+      day: gameState.data.day || 1,
+      worldSeed: gameState.data.worldSeed,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function markHeraldRead() {
+    const e = getEcon();
+    const res = markHeraldReadCore(e, gameState.data.day || 1);
+    notify();
+    return res;
+  }
+
+  function acceptShippingContract(contractId) {
+    const e = getEcon();
+    const res = acceptContractCore({
+      econ: e,
+      contractId,
+      day: gameState.data.day || 1,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  /**
+   * Direct warehouse/transfer-warehouse handover for an active overseas shipping contract.
+   * Pays destination port bid (after import tax) plus contract bonusCoins & repExp on completion!
+   */
+  function deliverContractFromWarehouse(contractId) {
+    const e = getEcon();
+    const active = e.tavern?.contracts?.active || [];
+    const contract = active.find((c) => c.id === contractId);
+    if (!contract) return { ok: false, reason: '未找到该进行中的海运契约' };
+
+    const remain = Math.max(0, contract.targetQty - (contract.deliveredQty || 0));
+    if (remain <= 0) return { ok: false, reason: '该契约已交割完毕' };
+
+    const portId = contract.portId;
+    const goodId = contract.goodId;
+    const mainAvail = getWarehouseAvailableQty(portId, goodId);
+    const transAvail = getTransferGoodQty(e, portId, goodId);
+    const totalAvail = mainAvail + transAvail;
+    if (totalAvail <= 0) {
+      return {
+        ok: false,
+        reason: `${PORTS_BY_ID[portId]?.shortZh || portId}港仓与中转仓均暂无「${GOODS_BY_ID[goodId]?.nameZh || goodId}」（可派船运抵或先于该港购入）`,
+      };
+    }
+
+    const deliverQty = Math.min(remain, totalAvail);
+    const takeMain = Math.min(deliverQty, mainAvail);
+    const takeTrans = deliverQty - takeMain;
+    if (takeMain > 0) removeWarehouseStock(portId, goodId, takeMain, false);
+    if (takeTrans > 0) {
+      const tw = e.portsExt[portId].transferWarehouse;
+      tw[goodId] = Math.max(0, (tw[goodId] || 0) - takeTrans);
+      if (tw[goodId] <= 0) delete tw[goodId];
+    }
+
+    const dq = getQuote(portId, goodId);
+    const { importTax } = getPortTaxRates(portId, e.charter.activeId, GOODS_BY_ID[goodId]?.category || 'M');
+    const gross = (dq?.bid || GOODS_BY_ID[goodId]?.basePrice || 20) * deliverQty;
+    const afterTax = roundMoneyFloor(gross * (1 - importTax));
+    gameState.data.coins += afterTax;
+    e.ledger.today.operatingNet += afterTax;
+    e.ledger.today.taxPaid += gross - afterTax;
+
+    const cRes = creditContractDelivery({
+      econ: e,
+      portId,
+      items: [{ goodId, qty: deliverQty }],
+      day: gameState.data.day || 1,
+      gameState,
+      pushGazette,
+    });
+    notify(true);
+    return {
+      ok: true,
+      deliveredQty: deliverQty,
+      proceedsCoins: afterTax,
+      completed: cRes.completed.length > 0,
+      contract: cRes.completed[0] || contract,
+    };
+  }
+
+  function upgradePortGuild(portId) {
+    const e = getEcon();
+    const res = upgradePortGuildCore({
+      econ: e,
+      portId,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function getTransferWarehouseCapacity(portId) {
+    return getTransferCapCore(getEcon(), portId);
+  }
+
+  function getTransferWarehouseUsed(portId) {
+    return getTransferUsedCore(getEcon(), portId);
+  }
+
+  function getTransferWarehouseFree(portId) {
+    return getTransferFreeCore(getEcon(), portId);
+  }
+
+  function depositToTransferWarehouse(portId, goodId, qty = 1) {
+    const e = getEcon();
+    const res = depositTransferCore({
+      econ: e,
+      portId,
+      goodId,
+      qty,
+      getWarehouseAvailableQty,
+      removeWarehouseStock,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function withdrawFromTransferWarehouse(portId, goodId, qty = 1) {
+    const e = getEcon();
+    const res = withdrawTransferCore({
+      econ: e,
+      portId,
+      goodId,
+      qty,
+      getPortFreeSpace,
+      addWarehouseStock,
+      goodsById: GOODS_BY_ID,
+    });
+    if (res.ok) notify(true);
+    return res;
   }
 
   // ---------------------------------------------------------------------------
@@ -2023,6 +2233,18 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     equipShipMod,
     getPriceHistory,
     estimateRoundTrip,
+    getActiveHeraldEvent,
+    getHeraldDemandPulse,
+    treatTavernTea,
+    markHeraldRead,
+    acceptShippingContract,
+    deliverContractFromWarehouse,
+    upgradePortGuild,
+    getTransferWarehouseCapacity,
+    getTransferWarehouseUsed,
+    getTransferWarehouseFree,
+    depositToTransferWarehouse,
+    withdrawFromTransferWarehouse,
     scheduleCharterChange,
     canClaimEmergencyRelief,
     claimEmergencyRelief,

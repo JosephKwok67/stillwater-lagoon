@@ -372,4 +372,181 @@ function makeHarness({ day = 1, coins = 120 } = {}) {
   );
 }
 
-console.log('\nALL 10 DETERMINISTIC v2.6 PHASE-1 ECONOMY VERIFICATION SUITES PASSED 100%!');
+// ---------------------------------------------------------------------------
+// Test 11: Seaside Tavern Herald (D1-D5 Silence, Positive-Only Pulse & Bounds)
+//          + Weekly Shipping Contracts (Bonus Payout & Zero Default Penalty)
+// ---------------------------------------------------------------------------
+{
+  const { gameState, engine } = makeHarness({ day: 1, coins: 1500 });
+  const e = engine.getEcon();
+
+  // Days 1..5 MUST stay 100% silent for Herald events & pulses
+  for (let d = 1; d <= 5; d++) {
+    gameState.data.day = d;
+    if (d > 1) engine.runMorningSettlement(d, { skipFarmGrowth: true });
+    assert.equal(engine.getActiveHeraldEvent(d), null, `Day ${d} must have zero active Herald event`);
+    assert.equal(e.tavern.herald.upcomingPreview, null, `Day ${d} must have zero upcoming Herald preview`);
+    assert.equal(engine.getHeraldDemandPulse(d, 'whitecliff', 'ship_rigging'), 0, `Day ${d} Herald pulse must be 0`);
+    engine.runEveningSettlement(d);
+  }
+
+  // Advance from Day 6..24: verify Herald schedules preview, activates positive-only pulse,
+  // and keeps EVERY port quote strictly inside [0.70, 1.45] with |delta m| <= 0.12!
+  let sawPreview = false;
+  let sawActive = false;
+  let contractTested = false;
+  let expiredContractId = null;
+  let coinsBeforeExpiry = 0;
+  let repBeforeExpiry = 0;
+  let expiryChecked = false;
+
+  for (let d = 6; d <= 30; d++) {
+    gameState.data.day = d;
+    const prevMByPortGood = {};
+    for (const [pid, pObj] of Object.entries(e.ports)) {
+      prevMByPortGood[pid] = {};
+      for (const [gid, q] of Object.entries(pObj.quotes)) prevMByPortGood[pid][gid] = q.m;
+    }
+
+    engine.runMorningSettlement(d, { skipFarmGrowth: true });
+
+    if (e.tavern.herald.upcomingPreview) sawPreview = true;
+    const act = engine.getActiveHeraldEvent(d);
+    if (act) {
+      sawActive = true;
+      assert.ok(act.pulse > 0 && act.pulse <= 0.12, `Herald pulse must be positive & <=0.12, got ${act.pulse}`);
+      const pVal = engine.getHeraldDemandPulse(d, act.portId, act.goodIds[0]);
+      assert.equal(pVal, act.pulse);
+    }
+
+    // Verify bounds & daily damping across all ports and goods
+    for (const [pid, pObj] of Object.entries(e.ports)) {
+      for (const [gid, q] of Object.entries(pObj.quotes)) {
+        assert.ok(q.m >= 0.7 && q.m <= 1.45, `Day ${d} ${pid}.${gid} m out of bounds: ${q.m}`);
+        const delta = Math.abs(q.m - prevMByPortGood[pid][gid]);
+        assert.ok(delta <= 0.1201, `Day ${d} ${pid}.${gid} |Δm| exceeded 0.12: ${delta}`);
+      }
+    }
+
+    // On Day 6, test accepting 2 contracts, rejecting 3rd, completing 1st, and letting 2nd expire cleanly!
+    if (d === 6 && !contractTested) {
+      contractTested = true;
+      assert.equal(e.tavern.contracts.board.length, 3, 'Day 6 weekly contract board must offer 3 contracts');
+      const [c1, c2, c3] = [...e.tavern.contracts.board];
+      assert.equal(engine.acceptShippingContract(c1.id).ok, true);
+      assert.equal(engine.acceptShippingContract(c2.id).ok, true);
+      assert.equal(engine.acceptShippingContract(c3.id).ok, false, 'Max 2 active contracts must reject 3rd');
+
+      // Fulfill c1 from destination port warehouse -> verify proceeds + bonusCoins + repExp + completedCount!
+      const c1PortWh = e.ports[c1.portId].warehouse;
+      c1PortWh[c1.goodId] = { qty: c1.targetQty, reserved: 0, avgCost: 20, bondedQty: 0 };
+      const coinsBeforeC1 = gameState.data.coins;
+      const repBeforeC1 = e.portsExt[c1.portId].reputationExp;
+      const delRes = engine.deliverContractFromWarehouse(c1.id);
+      assert.equal(delRes.ok, true, `Contract delivery failed: ${delRes.reason}`);
+      assert.equal(delRes.completed, true);
+      assert.equal(gameState.data.coins, coinsBeforeC1 + delRes.proceedsCoins + c1.bonusCoins);
+      assert.equal(e.portsExt[c1.portId].reputationExp, repBeforeC1 + c1.repExp);
+      assert.equal(e.tavern.contracts.completedCount, 1);
+
+      expiredContractId = c2.id;
+      coinsBeforeExpiry = gameState.data.coins;
+      repBeforeExpiry = e.portsExt[c2.portId].reputationExp;
+    }
+
+    // Once Day passes c2's deadlineDay (Day 6 + 10..12 = 16..18), verify ZERO penalty on expiry!
+    if (expiredContractId && !expiryChecked && d >= 20) {
+      expiryChecked = true;
+      assert.equal(
+        e.tavern.contracts.active.some((c) => c.id === expiredContractId),
+        false,
+        'Overdue contract must be removed cleanly'
+      );
+      assert.equal(gameState.data.coins, coinsBeforeExpiry, 'Expired contract must incur ZERO coin penalty');
+      assert.ok(e.portsExt.whitecliff.reputationExp >= 0 && e.portsExt.coral_port.reputationExp >= 0);
+      assert.ok(repBeforeExpiry >= 0);
+    }
+
+    engine.runEveningSettlement(d);
+  }
+
+  assert.equal(sawPreview, true, 'Must schedule at least one Herald preview after Day 6');
+  assert.equal(sawActive, true, 'Must activate at least one positive-only Herald event after preview lead');
+  assert.equal(expiryChecked, true, 'Must verify overdue contract zero-penalty expiration');
+
+  // Tea treat daily cap + chart fragment progression
+  gameState.data.day = 31;
+  assert.equal(engine.treatTavernTea().ok, true);
+  assert.equal(engine.treatTavernTea().ok, false, 'Tea treat must be limited to once per day');
+  assert.equal(e.tavern.teaTreatsCount, 1);
+  assert.equal(e.tavern.rumorTokens, 1);
+  assert.ok(e.tavern.migratoryFish?.zoneId, 'Tea treat must reveal migratory fish rumor');
+  console.log('[PASS] Test 11: Tavern Herald (D1-D5 silent, positive-only bounded pulse) + Weekly Contracts (zero default penalty)');
+}
+
+// ---------------------------------------------------------------------------
+// Test 12: Overseas Port Guilds Lv.1-5, 24-Slot Transfer Warehouse & Crest Unlock
+// ---------------------------------------------------------------------------
+{
+  const { gameState, engine } = makeHarness({ day: 10, coins: 20000 });
+  const e = engine.getEcon();
+  e.portsExt.whitecliff.reputationExp = 200;
+
+  // Before Lv.3, transfer warehouse must reject deposits cleanly
+  e.ports.whitecliff.warehouse.cliff_ore = { qty: 30, reserved: 0, avgCost: 24, bondedQty: 0 };
+  assert.equal(engine.getTransferWarehouseCapacity('whitecliff'), 0);
+  assert.equal(engine.depositToTransferWarehouse('whitecliff', 'cliff_ore', 4).ok, false, 'Transfer warehouse locked before Lv.3');
+
+  // Monotonically upgrade Whitecliff Guild 0 -> 1 -> 2 -> 3 -> 4 -> 5
+  for (let lv = 1; lv <= 5; lv++) {
+    const up = engine.upgradePortGuild('whitecliff');
+    assert.equal(up.ok, true, `Upgrade to Lv.${lv} failed: ${up.reason}`);
+    assert.equal(up.newLevel, lv);
+    assert.equal(e.portsExt.whitecliff.guildLevel, lv);
+  }
+  assert.equal(engine.upgradePortGuild('whitecliff').ok, false, 'Cannot exceed Lv.5');
+  assert.equal(
+    e.unlockedCrests.includes('crest_whitecliff_anchor'),
+    true,
+    'Lv.5 Whitecliff Guild must unlock Whitecliff Anchor Sail Crest'
+  );
+  assert.equal(
+    e.chartExpeditions.jade_glaze.fragments.guildMilestone,
+    true,
+    'Whitecliff Guild Lv.2+ must deterministically light up Jade Glaze guild chart fragment'
+  );
+
+  // 24-slot transfer warehouse strict capacity & isolation check
+  assert.equal(engine.getTransferWarehouseCapacity('whitecliff'), 24);
+  assert.equal(engine.depositToTransferWarehouse('whitecliff', 'cliff_ore', 24).ok, true);
+  assert.equal(engine.getTransferWarehouseUsed('whitecliff'), 24);
+  assert.equal(engine.getWarehouseQty('whitecliff', 'cliff_ore'), 6);
+  assert.equal(engine.depositToTransferWarehouse('whitecliff', 'cliff_ore', 1).ok, false, '25th unit into transfer warehouse must be rejected');
+
+  // Withdraw 10 units back to main port warehouse cleanly
+  assert.equal(engine.withdrawFromTransferWarehouse('whitecliff', 'cliff_ore', 10).ok, true);
+  assert.equal(engine.getTransferWarehouseUsed('whitecliff'), 14);
+  assert.equal(engine.getWarehouseQty('whitecliff', 'cliff_ore'), 16);
+
+  // Guild level must NEVER drop across 20 idle days, and Lv.5 + max sail mod still obeys 0.55 freight floor!
+  e.unlockedMods.push('sail_starlight_silk');
+  engine.equipShipMod(4, 'sail', 'sail_starlight_silk');
+  const estMaxStack = engine.estimateVoyage({
+    fromPort: 'stillwater',
+    toPort: 'whitecliff',
+    shipSlot: 4,
+    items: [{ goodId: 'ship_rigging', qty: 4, source: 'buy' }],
+  });
+  assert.equal(estMaxStack.ok, true);
+  assert.ok(estMaxStack.fixedFee >= Math.ceil(0.55 * 18), `Stacked Lv.5 + Ship4 + SilkSail breached 0.55 floor: ${estMaxStack.fixedFee}`);
+
+  for (let d = 11; d <= 30; d++) {
+    gameState.data.day = d;
+    engine.runMorningSettlement(d, { skipFarmGrowth: true });
+    engine.runEveningSettlement(d);
+  }
+  assert.equal(e.portsExt.whitecliff.guildLevel, 5, 'Guild level must NEVER decrease across idle days');
+  console.log('[PASS] Test 12: Overseas Port Guilds Lv.1-5, 24-slot transfer warehouse, Lv.5 crest unlock & monotonic persistence');
+}
+
+console.log('\nALL 12 DETERMINISTIC v2.6 PHASE-3 ECONOMY VERIFICATION SUITES PASSED 100%!');
