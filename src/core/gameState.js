@@ -9,6 +9,12 @@ import { createDefaultEconomyState } from '../data/economyCatalog.js';
 import { createDefaultHomeState, SUNROOM_UPGRADE_SPEC } from '../data/homeDecorCatalog.js';
 import { DRIFTWOOD_BOTTLE_STORIES } from '../data/outerReefsCatalog.js';
 import { migrateEconomyToV9 } from '../economy/core/migrationV9.js';
+import {
+  DEFAULT_ISLAND_NAME,
+  sanitizeIslandName,
+  encodeSaveCode,
+  decodeSaveInput,
+} from './saveCodec.js';
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
 export const CURRENT_SAVE_VERSION = 9;
@@ -58,6 +64,8 @@ function createDefaultState() {
   return {
     version: CURRENT_SAVE_VERSION,
     worldSeed: generateWorldSeed(),
+    islandName: DEFAULT_ISLAND_NAME,
+    introTourSeen: false,
     day: 1,
     weather: 'sunny', // 'morning' | 'sunny' | 'sunset' | 'night' | 'overcast'
     clock: {
@@ -211,6 +219,11 @@ function migrateSaveData(parsed) {
     ...base,
     ...parsed,
     worldSeed: Number.isFinite(Number(parsed.worldSeed)) ? Number(parsed.worldSeed) : base.worldSeed,
+    islandName: sanitizeIslandName(parsed.islandName),
+    introTourSeen:
+      typeof parsed.introTourSeen === 'boolean'
+        ? parsed.introTourSeen
+        : Number(parsed.day) > 1 || (Number(parsed.stats?.caughtTotal) || 0) > 0,
     clock: {
       ...base.clock,
       ...(parsed.clock || {}),
@@ -495,6 +508,50 @@ export function createGameState(eventBus) {
       saveNow();
       eventBus.emit('state:changed', state);
       eventBus.emit('aquarium:updated', state.aquariumFish);
+    },
+
+    setIslandName(rawName) {
+      const next = sanitizeIslandName(rawName);
+      state.islandName = next;
+      eventBus.emit('island:renamed', { islandName: next });
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return next;
+    },
+
+    markIntroTourSeen() {
+      if (state.introTourSeen) return false;
+      state.introTourSeen = true;
+      scheduleSave();
+      return true;
+    },
+
+    exportSaveCode() {
+      saveNow();
+      return encodeSaveCode(state);
+    },
+
+    exportSaveJson() {
+      saveNow();
+      return JSON.stringify(state, null, 2);
+    },
+
+    importSaveData(rawInput) {
+      const decoded = decodeSaveInput(rawInput);
+      if (!decoded.ok) return decoded;
+      state = migrateSaveData(decoded.data);
+      saveNow();
+      eventBus.emit('island:renamed', { islandName: state.islandName });
+      eventBus.emit('aquarium:updated', state.aquariumFish);
+      eventBus.emit('inventory:updated', state.inventory);
+      eventBus.emit('state:changed', state);
+      return {
+        ok: true,
+        format: decoded.format,
+        islandName: state.islandName,
+        day: state.day,
+        coins: state.coins,
+      };
     },
 
     setPlayerMode(mode) {

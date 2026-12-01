@@ -294,13 +294,15 @@
           <div class="postcard-quote-box">
             <img id="postcard-npc-portrait" class="postcard-portrait" src="./assets/portraits/npc_market/happy.png" alt="" />
             <div class="postcard-quote-body">
+              <div id="postcard-story-badge" class="postcard-story-badge hidden">📖 静水七日初逢手账</div>
               <div id="postcard-npc-name" class="postcard-speaker">来自阿莲的清晨问候</div>
               <div id="postcard-npc-quote" class="postcard-quote">“早安呀小渔夫！”</div>
+              <div id="postcard-story-hint" class="postcard-story-hint hidden"></div>
             </div>
           </div>
           <div class="postcard-actions">
             <button id="btn-close-postcard" class="catch-btn catch-btn-primary" type="button">
-              <span>出发去静水泻湖！ <em>Space / Enter</em></span>
+              <span id="postcard-cta-label">出发去静水泻湖！ <em>Space / Enter</em></span>
             </button>
           </div>
         </div>
@@ -331,6 +333,28 @@
       <div id="sleep-zzz" class="sleep-zzz hidden">Z z z ...</div>
       <div id="sleep-overlay" class="sleep-overlay hidden">
         <div id="sleep-overlay-text" class="sleep-overlay-text">小憩片刻 · 静水微风轻轻吹过...</div>
+      </div>
+
+      <!-- v3.0.0 12-Second Skippable Studio Ghibli Aerial Island Flyover Overlay -->
+      <div id="intro-flyover-overlay" class="intro-flyover-overlay hidden" role="dialog" aria-label="静水群岛 12 秒环岛航拍">
+        <div class="flyover-letterbox flyover-letterbox-top">
+          <div class="flyover-kicker">STILLWATER LAGOON · v3.0 GOLD EDITION</div>
+          <div id="flyover-island-title" class="flyover-island-title">钓鱼大冒险 · 静水泻湖</div>
+        </div>
+        <div class="flyover-letterbox flyover-letterbox-bottom">
+          <div class="flyover-caption-row">
+            <span id="flyover-beat-tag" class="flyover-beat-tag">东岸航线</span>
+            <span id="flyover-beat-caption" class="flyover-beat-caption">潮汐商船与东岸深水港，迎接远海来风</span>
+          </div>
+          <div class="flyover-controls-row">
+            <div class="flyover-progress-track">
+              <div id="flyover-progress-fill" class="flyover-progress-fill" style="width: 0%"></div>
+            </div>
+            <button id="btn-flyover-skip" class="flyover-skip-btn" type="button">
+              跳过航拍 <em>Space / Esc</em>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Storybook NPC Subtitle Dialogue Box with Codex High-Res Portrait -->
@@ -477,7 +501,28 @@
         </button>
       </div>
 
-      <!-- 4K Supersampled Panorama & Postcard Photo Mode Viewfinder Bar -->
+      <!-- v3.0.0 Live Watercolor Postcard Frame Preview Overlay (shown only inside Photo Mode) -->
+      <div id="photo-frame-preview" class="photo-frame-preview hidden" data-frame="classic_parchment" data-season="spring" aria-hidden="true">
+        <div class="photo-frame-inner">
+          <div class="photo-preview-stamp">
+            <span class="stamp-kicker">STILLWATER</span>
+            <b id="photo-preview-stamp-season">春·海樱季</b>
+            <span id="photo-preview-stamp-day">DAY 1</span>
+          </div>
+        </div>
+        <div class="photo-frame-footer">
+          <div class="photo-frame-sig">
+            <div id="photo-preview-title" class="photo-preview-title">钓鱼大冒险 · 静水泻湖</div>
+            <div id="photo-preview-meta" class="photo-preview-meta"></div>
+          </div>
+          <div class="photo-frame-wax-wrap">
+            <span class="photo-wax-note">4K POSTCARD · v3.0 GOLD</span>
+            <span class="photo-wax-seal">静水</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4K Supersampled Panorama & Watercolor Postcard Studio Bar -->
       <div id="photo-mode-bar" class="photo-mode-bar hidden">
         <div class="photo-preset-row">
           <button class="photo-preset-btn active" data-photo-preset="panorama_4k" type="button">4K 整岛全景</button>
@@ -486,9 +531,20 @@
           <button class="photo-preset-btn" data-photo-preset="west_valley" type="button">西部风车农谷</button>
           <button class="photo-preset-btn" data-photo-preset="current" type="button">当前实景</button>
         </div>
+        <div class="photo-frame-row">
+          <span class="photo-row-label">明信片画框</span>
+          <button class="photo-frame-btn active" data-photo-frame="classic_parchment" type="button">奶油明信片</button>
+          <button class="photo-frame-btn" data-photo-frame="seasonal_watercolor" type="button">四季邮票框</button>
+          <button class="photo-frame-btn" data-photo-frame="gold_wax_seal" type="button">金箔火漆框</button>
+          <button class="photo-frame-btn" data-photo-frame="none" type="button">无边框原图</button>
+          <label class="photo-sig-label">
+            <span>岛名落款</span>
+            <input id="ctrl-photo-island-name" class="photo-sig-input" type="text" maxlength="16" value="静水泻湖" placeholder="输入自定义岛名" />
+          </label>
+        </div>
         <div class="photo-controls-row">
           <label class="photo-check"><input id="ctrl-photo-uhd-preview" type="checkbox" /> 窗口超清预览</label>
-          <label class="photo-check"><input id="ctrl-photo-stamp" type="checkbox" checked /> 明信片落款</label>
+          <label class="photo-check"><input id="ctrl-photo-stamp" type="checkbox" checked /> 明信片落款与火漆</label>
           <button id="btn-photo-snap-4k" class="photo-snap-btn" type="button">拍下 4K 明信片（3840×2160）</button>
           <button id="btn-photo-exit" class="photo-exit-btn" type="button">退出 <em>Esc</em></button>
         </div>
@@ -532,7 +588,7 @@
 
       <!-- Subtle bottom-left control legend (compact 2-row so it never collides with bottom dock) -->
       <div class="title-overlay">
-        <div class="title-main">钓鱼大冒险 · 静水泻湖</div>
+        <div id="hud-island-title" class="title-main">钓鱼大冒险 · 静水泻湖</div>
         <div class="title-sub">
           <span class="legend-line"><kbd>WASD</kbd> 划船/行走 · <kbd>Space</kbd> 抛竿/遛鱼</span>
           <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>H</kbd> 装扮 · <kbd>M</kbd> 地图 · <kbd>T</kbd> 商贸 · <kbd>P</kbd> 4K拍照</span>
@@ -670,6 +726,29 @@
           <button class="weather-btn quality-btn" data-quality="balanced">均衡</button>
           <button class="weather-btn quality-btn" data-quality="low">省电流畅</button>
         </div>
+
+        <div class="panel-divider"></div>
+
+        <div class="section-label">🏝️ 岛屿署名、跨设备存档与航拍</div>
+        <div class="island-name-row">
+          <input id="ctrl-island-name" class="island-name-input" type="text" maxlength="16" value="静水泻湖" placeholder="为你的海岛命名" />
+          <button id="btn-save-island-name" class="weather-btn island-name-save-btn" type="button">保存岛名</button>
+        </div>
+        <button id="btn-replay-flyover" class="weather-btn flyover-replay-btn" type="button">🎬 重温 12 秒吉卜力环岛航拍</button>
+        <div class="save-io-grid">
+          <button id="btn-export-save-code" class="weather-btn" type="button">📋 复制存档码</button>
+          <button id="btn-export-save-json" class="weather-btn" type="button">💾 导出 JSON</button>
+          <button id="btn-toggle-save-import" class="weather-btn" type="button">📥 导入存档</button>
+        </div>
+        <div id="save-import-box" class="save-import-box hidden">
+          <textarea id="ctrl-import-save-input" class="save-import-textarea" rows="3" placeholder="在此粘贴 STILLWATER3:... 跨设备存档码，或粘贴 JSON 备份内容"></textarea>
+          <div class="save-import-actions">
+            <input id="ctrl-import-save-file" type="file" accept=".json,.txt" hidden style="display:none" />
+            <button id="btn-import-save-file" class="weather-btn" type="button">📂 读取备份文件</button>
+            <button id="btn-apply-save-import" class="weather-btn save-apply-btn" type="button">✅ 恢复存档</button>
+          </div>
+        </div>
+        <div id="save-io-status" class="save-io-status hidden"></div>
 
         <div class="panel-divider"></div>
 

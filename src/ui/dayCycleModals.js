@@ -1,4 +1,5 @@
 import { PORTRAITS, getFishIconUrl } from '../core/assetRegistry.js';
+import { getStoryChapterForDay } from '../data/mainStoryArc.js';
 
 /**
  * Cozy Watercolor Storybook Day-Cycle Cards:
@@ -20,8 +21,11 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
   const postcardFestivalTextEl = document.getElementById('postcard-festival-text');
   const btnClaimFestival = document.getElementById('btn-claim-festival');
   const postcardPortraitEl = document.getElementById('postcard-npc-portrait');
+  const postcardStoryBadgeEl = document.getElementById('postcard-story-badge');
   const postcardSpeakerEl = document.getElementById('postcard-npc-name');
   const postcardQuoteEl = document.getElementById('postcard-npc-quote');
+  const postcardStoryHintEl = document.getElementById('postcard-story-hint');
+  const postcardCtaLabelEl = document.getElementById('postcard-cta-label');
   const btnClosePostcard = document.getElementById('btn-close-postcard');
 
   const bedtimeEl = document.getElementById('bedtime-summary-modal');
@@ -41,11 +45,15 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
     const f = forecast || gameClock.getTodayForecast();
     openKind = 'postcard';
 
+    const islandName = gameState.data.islandName || '静水泻湖';
     if (postcardDayEl) {
       const s = f.season;
       postcardDayEl.textContent = s
-        ? `${s.icon} ${s.dateBadgeZh} · ${s.nameZh.split('·')[1]?.trim() || s.nameZh}`
-        : `静水泻湖 · 第 ${f.day} 天`;
+        ? `${islandName} · ${s.icon} ${s.dateBadgeZh}`
+        : `${islandName} · 第 ${f.day} 天`;
+    }
+    if (postcardCtaLabelEl) {
+      postcardCtaLabelEl.innerHTML = `出发去${islandName}！ <em>Space / Enter</em>`;
     }
     if (postcardWeatherEl) {
       const icon = f.weatherIcon || (f.dayWeather === 'overcast' ? '☁️' : '☀️');
@@ -89,12 +97,34 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
         postcardFarmRowEl.classList.add('hidden');
       }
     }
-    if (postcardPortraitEl) {
-      const pSet = PORTRAITS[f.quote.speakerId] || PORTRAITS.npc_market;
-      postcardPortraitEl.src = pSet[f.quote.mood] || pSet.happy || pSet.neutral;
+    const storyChapter = getStoryChapterForDay(f.day, islandName);
+    if (storyChapter) {
+      if (postcardPortraitEl) {
+        const pSet = PORTRAITS[storyChapter.speakerId] || PORTRAITS.npc_lighthouse;
+        postcardPortraitEl.src = pSet[storyChapter.mood] || pSet.happy || pSet.neutral;
+      }
+      if (postcardStoryBadgeEl) {
+        postcardStoryBadgeEl.textContent = `📖 静水七日手账 · ${storyChapter.chapterBadge}`;
+        postcardStoryBadgeEl.classList.remove('hidden');
+      }
+      if (postcardSpeakerEl) {
+        postcardSpeakerEl.textContent = `「${storyChapter.title}」· ${storyChapter.speakerName}`;
+      }
+      if (postcardQuoteEl) postcardQuoteEl.textContent = `“${storyChapter.letter}”`;
+      if (postcardStoryHintEl) {
+        postcardStoryHintEl.textContent = `🧭 ${storyChapter.gentleHint}`;
+        postcardStoryHintEl.classList.remove('hidden');
+      }
+    } else {
+      if (postcardPortraitEl) {
+        const pSet = PORTRAITS[f.quote.speakerId] || PORTRAITS.npc_market;
+        postcardPortraitEl.src = pSet[f.quote.mood] || pSet.happy || pSet.neutral;
+      }
+      postcardStoryBadgeEl?.classList.add('hidden');
+      postcardStoryHintEl?.classList.add('hidden');
+      if (postcardSpeakerEl) postcardSpeakerEl.textContent = `来自 ${f.quote.speakerName} 的清晨问候`;
+      if (postcardQuoteEl) postcardQuoteEl.textContent = `“${f.quote.text}”`;
     }
-    if (postcardSpeakerEl) postcardSpeakerEl.textContent = `来自 ${f.quote.speakerName} 的清晨问候`;
-    if (postcardQuoteEl) postcardQuoteEl.textContent = `“${f.quote.text}”`;
 
     bedtimeEl?.classList.add('hidden');
     postcardEl.classList.remove('hidden');

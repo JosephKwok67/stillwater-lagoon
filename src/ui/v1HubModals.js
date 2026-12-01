@@ -1,6 +1,7 @@
 import { PORTRAITS, FESTIVAL_BADGE_ICONS, getFishIconUrl } from '../core/assetRegistry.js';
 import { getSpeciesEcology } from '../data/speciesEcology.js';
 import { SEASON_SPECS, SEASON_ORDER } from '../systems/seasonSystem.js';
+import { MAIN_STORY_CHAPTERS, getUnlockedStoryChapters } from '../data/mainStoryArc.js';
 
 /**
  * v1.0 Village Hub (Noticeboard Daily Requests / Lagoon Restoration / NPC Friendship)
@@ -165,6 +166,37 @@ export function createV1HubModals({
           <div class="hub-run-sub">湖面金色微光圈处咬钩率大幅提升 · 推荐鱼饵：${run.baitHint}</div>
         `;
         hubBodyEl.appendChild(runBanner);
+      }
+
+      // v3.0.0 Collapsible 7-Day Warm Main Story Journal (re-readable anytime!)
+      const unlockedChapters = getUnlockedStoryChapters(gameState.data.day, gameState.data.islandName);
+      if (unlockedChapters.length > 0) {
+        const journal = document.createElement('details');
+        journal.className = 'story-journal-box';
+        const latest = unlockedChapters[unlockedChapters.length - 1];
+        journal.innerHTML = `
+          <summary class="story-journal-summary">
+            <span>📖 静水七日初逢手账（已解锁 <b>${unlockedChapters.length}/${MAIN_STORY_CHAPTERS.length}</b> 章 · 最新：${latest.title}）</span>
+            <span class="story-journal-toggle">展开重温 ▾</span>
+          </summary>
+          <div class="story-journal-list">
+            ${unlockedChapters
+              .map(
+                (ch) => `
+              <div class="story-journal-item">
+                <div class="story-journal-head">
+                  <span class="story-journal-day">Day ${ch.day}</span>
+                  <b>${ch.chapterBadge} · ${ch.title}</b>
+                  <span class="story-journal-speaker">${ch.speakerName}</span>
+                </div>
+                <div class="story-journal-letter">“${ch.letter}”</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `;
+        hubBodyEl.appendChild(journal);
       }
 
       const inv = gameState.data.inventory;

@@ -1157,7 +1157,11 @@ body,
   position: fixed;
   top: 64px;
   right: 18px;
-  width: 276px;
+  width: 292px;
+  max-height: calc(100vh - 82px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
   padding: 14px 16px;
   border-radius: 18px;
   background: linear-gradient(168deg, #FDF8EA 0%, #F2E4C5 100%);
@@ -4217,4 +4221,652 @@ body.touch-ui-active .tutorial-guide {
   height: 100%;
   background: linear-gradient(90deg, #3FA094 0%, #277B72 100%);
   border-radius: 999px;
+}
+
+
+/* =========================================================================
+   v3.0.0 Gold Release — 12s Ghibli Aerial Flyover, 7-Day Story Journal,
+   4K Watercolor Postcard Studio & Cross-Device Save Manager
+   ========================================================================= */
+
+/* ---- 12-Second Studio Ghibli Aerial Flyover Overlay ---- */
+.intro-flyover-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+.intro-flyover-overlay.visible {
+  opacity: 1;
+}
+
+.intro-flyover-overlay.hidden {
+  display: none;
+}
+
+.flyover-letterbox {
+  padding: 24px 36px;
+  color: #FFFDF7;
+  text-shadow: 0 2px 14px rgba(10, 26, 36, 0.72);
+}
+
+.flyover-letterbox-top {
+  background: linear-gradient(180deg, rgba(16, 36, 44, 0.72) 0%, rgba(16, 36, 44, 0.28) 65%, rgba(16, 36, 44, 0) 100%);
+  text-align: center;
+  padding-top: 28px;
+  padding-bottom: 36px;
+}
+
+.flyover-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  color: #F8DFAA;
+  opacity: 0.92;
+}
+
+.flyover-island-title {
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #FFFDF5;
+}
+
+.flyover-letterbox-bottom {
+  background: linear-gradient(0deg, rgba(16, 36, 44, 0.80) 0%, rgba(16, 36, 44, 0.34) 68%, rgba(16, 36, 44, 0) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 40px;
+  padding-bottom: 24px;
+}
+
+.flyover-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.flyover-beat-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(246, 206, 114, 0.24);
+  border: 1.5px solid rgba(250, 220, 146, 0.78);
+  color: #FFF3D1;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.flyover-beat-caption {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFDF6;
+  letter-spacing: 0.04em;
+}
+
+.flyover-controls-row {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.flyover-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 252, 240, 0.26);
+  overflow: hidden;
+  border: 1px solid rgba(255, 244, 212, 0.32);
+}
+
+.flyover-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5FD1C0 0%, #F4CA6C 100%);
+  transition: width 0.1s linear;
+}
+
+.flyover-skip-btn {
+  appearance: none;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 244, 216, 0.72);
+  background: rgba(34, 62, 68, 0.76);
+  color: #FFFDF6;
+  border-radius: 999px;
+  padding: 6px 15px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+
+.flyover-skip-btn:hover {
+  background: rgba(47, 138, 128, 0.92);
+  transform: translateY(-1px);
+}
+
+.flyover-skip-btn em {
+  font-style: normal;
+  font-size: 10.5px;
+  opacity: 0.82;
+  margin-left: 4px;
+}
+
+/* ---- 7-Day Warm Main Story Arc (Morning Postcard + Noticeboard Journal) ---- */
+.postcard-story-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FCEBBF 0%, #F4D58B 100%);
+  border: 1px solid #C89137;
+  color: #6B3D0D;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.postcard-story-badge.hidden,
+.postcard-story-hint.hidden {
+  display: none;
+}
+
+.postcard-story-hint {
+  margin-top: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(47, 138, 128, 0.12);
+  border-left: 3px solid #2F8A80;
+  font-size: 11px;
+  font-weight: 700;
+  color: #215650;
+  line-height: 1.45;
+}
+
+.story-journal-box {
+  background: linear-gradient(180deg, #FFFDF5 0%, #FAF0D8 100%);
+  border: 1.5px solid #CCA163;
+  border-radius: 13px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.story-journal-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A2E14;
+  list-style: none;
+}
+
+.story-journal-summary::-webkit-details-marker {
+  display: none;
+}
+
+.story-journal-toggle {
+  font-size: 11px;
+  color: #277B72;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.story-journal-list {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(178, 134, 78, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.story-journal-item {
+  background: rgba(255, 253, 247, 0.88);
+  border: 1px solid rgba(188, 148, 94, 0.34);
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+
+.story-journal-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #3D2512;
+}
+
+.story-journal-day {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #2F8A80;
+  color: #FFFDF8;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.story-journal-speaker {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #7D5E3C;
+  font-weight: 600;
+}
+
+.story-journal-letter {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #553E2A;
+}
+
+/* ---- 4K Watercolor Postcard Studio Live Frame & Controls ---- */
+.photo-frame-preview {
+  position: fixed;
+  top: 14px;
+  left: 22px;
+  right: 22px;
+  bottom: 164px;
+  z-index: 32;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  padding: 14px 16px 12px;
+  box-sizing: border-box;
+  box-shadow: 0 18px 46px rgba(10, 26, 36, 0.34);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.photo-frame-preview.hidden {
+  display: none;
+}
+
+.photo-frame-preview[data-frame='classic_parchment'] {
+  background: rgba(251, 244, 228, 0.92);
+  border: 2.5px solid #C6A26E;
+  color: #4A311B;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'] {
+  background: rgba(253, 245, 242, 0.92);
+  border: 2.5px solid #D67C8F;
+  color: #5C313A;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='summer'] {
+  background: rgba(242, 250, 248, 0.92);
+  border-color: #2F9085;
+  color: #1E4C47;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='autumn'] {
+  background: rgba(253, 247, 235, 0.92);
+  border-color: #C97A2E;
+  color: #5A3818;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='winter'] {
+  background: rgba(243, 246, 250, 0.92);
+  border-color: #4A6E94;
+  color: #253952;
+}
+
+.photo-frame-preview[data-frame='gold_wax_seal'] {
+  background: rgba(30, 45, 44, 0.90);
+  border: 2.5px solid #D9B166;
+  color: #F6E8C8;
+}
+
+/* Transparent punched center window so the live 3D WebGL island shines through at 100% clarity! */
+.photo-frame-preview {
+  background: transparent !important;
+  padding: 0;
+  border-width: 14px;
+  border-bottom-width: 0;
+  border-style: solid;
+  overflow: hidden;
+}
+
+.photo-frame-preview[data-frame='classic_parchment'] {
+  border-color: #FBF4E4;
+  box-shadow: inset 0 0 0 2px #C9A875, 0 0 0 2px #8B5E34, 0 18px 42px rgba(10, 24, 32, 0.38);
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'] {
+  border-color: #FDF5F2;
+  box-shadow: inset 0 0 0 2px #D67C8F, 0 0 0 2px #B65E72, 0 18px 42px rgba(10, 24, 32, 0.36);
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='summer'] {
+  border-color: #F2FAF8;
+  box-shadow: inset 0 0 0 2px #2F9085, 0 0 0 2px #246F67, 0 18px 42px rgba(10, 24, 32, 0.36);
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='autumn'] {
+  border-color: #FDF7EB;
+  box-shadow: inset 0 0 0 2px #C97A2E, 0 0 0 2px #9F5D1D, 0 18px 42px rgba(10, 24, 32, 0.36);
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='winter'] {
+  border-color: #F3F6FA;
+  box-shadow: inset 0 0 0 2px #4A6E94, 0 0 0 2px #365474, 0 18px 42px rgba(10, 24, 32, 0.36);
+}
+
+.photo-frame-preview[data-frame='gold_wax_seal'] {
+  border-color: #1E2D2C;
+  box-shadow: inset 0 0 0 2px #D9B166, 0 0 0 2px #8C6E34, 0 18px 42px rgba(10, 24, 32, 0.48);
+}
+
+.photo-frame-inner {
+  flex: 1;
+  position: relative;
+}
+
+.photo-preview-stamp {
+  display: none;
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 82px;
+  padding: 8px 6px;
+  background: #FFFDF5;
+  border: 2px dashed #C97A2E;
+  border-radius: 6px;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(18, 28, 34, 0.25);
+  flex-direction: column;
+  gap: 2px;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'] .photo-preview-stamp {
+  display: flex;
+}
+
+.photo-preview-stamp .stamp-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  opacity: 0.72;
+}
+
+.photo-preview-stamp b {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.photo-preview-stamp span:last-child {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.photo-frame-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 20px;
+  background: #FBF4E4;
+  border-top: 1.5px solid #C9A875;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'] .photo-frame-footer {
+  background: #FDF5F2;
+  border-top-color: #D67C8F;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='summer'] .photo-frame-footer {
+  background: #F2FAF8;
+  border-top-color: #2F9085;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='autumn'] .photo-frame-footer {
+  background: #FDF7EB;
+  border-top-color: #C97A2E;
+}
+
+.photo-frame-preview[data-frame='seasonal_watercolor'][data-season='winter'] .photo-frame-footer {
+  background: #F3F6FA;
+  border-top-color: #4A6E94;
+}
+
+.photo-frame-preview[data-frame='gold_wax_seal'] .photo-frame-footer {
+  background: #1E2D2C;
+  border-top-color: #D9B166;
+}
+
+.photo-frame-preview.no-stamp .photo-frame-footer {
+  display: none;
+}
+
+.photo-preview-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.photo-preview-meta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.photo-frame-wax-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.photo-wax-note {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+
+.photo-wax-seal {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #E2624A 0%, #BD3928 58%, #822015 100%);
+  border: 2px solid rgba(255, 224, 178, 0.72);
+  color: #FFECC9;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(72, 18, 12, 0.35);
+}
+
+.photo-frame-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.photo-row-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7A542E;
+  margin-right: 2px;
+}
+
+.photo-frame-btn {
+  appearance: none;
+  border: 1.5px solid #C6A06C;
+  background: #FFFDF6;
+  color: #4D3522;
+  border-radius: 9px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.photo-frame-btn.active {
+  background: linear-gradient(180deg, #E2883F 0%, #C46322 100%);
+  border-color: #8E4112;
+  color: #FFFDF8;
+}
+
+.photo-sig-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #6B492A;
+}
+
+.photo-sig-input {
+  width: 118px;
+  border: 1.5px solid #C6A06C;
+  border-radius: 8px;
+  background: #FFFDF8;
+  color: #382314;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  outline: none;
+}
+
+.photo-sig-input:focus {
+  border-color: #2F8A80;
+  box-shadow: 0 0 0 2px rgba(47, 138, 128, 0.22);
+}
+
+/* ---- Settings Drawer Island Signature, Save Codec & Aerial Replay ---- */
+.island-name-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.island-name-input {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid #C9A674;
+  border-radius: 9px;
+  background: #FFFDF8;
+  color: #362212;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.island-name-input:focus {
+  border-color: #2F8A80;
+}
+
+.island-name-save-btn {
+  flex-shrink: 0;
+  padding: 5px 10px !important;
+}
+
+.flyover-replay-btn {
+  width: 100%;
+  margin-bottom: 7px;
+  background: linear-gradient(180deg, #EAF7F4 0%, #D5EFE9 100%) !important;
+  border-color: #4D9E93 !important;
+  color: #1D5C54 !important;
+}
+
+.save-io-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.save-io-grid .weather-btn {
+  padding: 6px 4px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.save-import-box {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.save-import-box.hidden {
+  display: none;
+}
+
+.save-import-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid #C9A674;
+  border-radius: 9px;
+  background: #FFFDF8;
+  color: #342112;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  outline: none;
+}
+
+.save-import-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.save-apply-btn {
+  background: linear-gradient(180deg, #3A9E93 0%, #277B72 100%) !important;
+  border-color: #1B5E56 !important;
+  color: #FFFDF8 !important;
+}
+
+.save-io-status {
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(47, 138, 128, 0.14);
+  border-left: 3px solid #2F8A80;
+  color: #1D564F;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.save-io-status.is-error {
+  background: rgba(204, 70, 43, 0.13);
+  border-left-color: #CC462B;
+  color: #8E2414;
+}
+
+.save-io-status.hidden {
+  display: none;
 }

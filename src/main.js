@@ -818,6 +818,13 @@ const photoMode = createLazyPanel(async () => (await import('./core/photoMode.js
   showToast,
 }), panelError);
 
+const introFlyover = createLazyPanel(async () => (await import('./core/introFlyover.js')).createIntroFlyover({
+  camera,
+  cameraDirector,
+  gameState,
+  eventBus,
+}), panelError);
+
 document.getElementById('btn-photo-mode')?.addEventListener('click', () => {
   if (photoMode.isOpen()) photoMode.close();
   else if (!isBusyModalOrSeq()) photoMode.open('panorama_4k');
@@ -900,6 +907,7 @@ const isBusyModalOrSeq = () =>
   islandMinimap.isOpen() ||
   economyModal.isOpen() ||
   photoMode.isOpen() ||
+  introFlyover.isOpen() ||
   kitchen.isOpen() ||
   Boolean(plazaDecor?.isOpen()) ||
   sleepSequence.isOpen();
@@ -1578,6 +1586,21 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || sleepSequence.isOpen()) return;
 
+  // Never steal keystrokes while typing custom Island Name or pasting Save Codes!
+  const activeTag = e.target?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+    if (e.code === 'Escape') e.target.blur();
+    return;
+  }
+
+  if (introFlyover.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      introFlyover.close();
+    }
+    return;
+  }
+
   if (kitchen.isOpen() || plazaDecor?.isOpen()) {
     if (e.code === 'Escape') {
       e.preventDefault();
@@ -1863,6 +1886,166 @@ document.getElementById('ctrl-companion')?.addEventListener('change', (e) => {
   companion.setVisible(e.target.checked);
 });
 
+// v3.0.0 Custom Island Name Signature, Cross-Device Save Code & Aerial Flyover Replay
+const hudIslandTitleEl = document.getElementById('hud-island-title');
+const islandNameInputEl = document.getElementById('ctrl-island-name');
+const btnSaveIslandName = document.getElementById('btn-save-island-name');
+const btnReplayFlyover = document.getElementById('btn-replay-flyover');
+const btnExportSaveCode = document.getElementById('btn-export-save-code');
+const btnExportSaveJson = document.getElementById('btn-export-save-json');
+const btnToggleSaveImport = document.getElementById('btn-toggle-save-import');
+const saveImportBoxEl = document.getElementById('save-import-box');
+const saveImportInputEl = document.getElementById('ctrl-import-save-input');
+const saveImportFileEl = document.getElementById('ctrl-import-save-file');
+const btnImportSaveFile = document.getElementById('btn-import-save-file');
+const btnApplySaveImport = document.getElementById('btn-apply-save-import');
+const saveIoStatusEl = document.getElementById('save-io-status');
+
+function syncIslandNameUI() {
+  const name = gameState.data.islandName || '静水泻湖';
+  if (hudIslandTitleEl) hudIslandTitleEl.textContent = `钓鱼大冒险 · ${name}`;
+  if (islandNameInputEl && document.activeElement !== islandNameInputEl) {
+    islandNameInputEl.value = name;
+  }
+  document.title = `钓鱼大冒险 · ${name}`;
+}
+syncIslandNameUI();
+eventBus.on('island:renamed', syncIslandNameUI);
+
+function showSaveIoStatus(msg, isError = false) {
+  if (!saveIoStatusEl) return;
+  saveIoStatusEl.textContent = msg;
+  saveIoStatusEl.classList.toggle('is-error', isError);
+  saveIoStatusEl.classList.remove('hidden');
+}
+
+function commitIslandNameFromSettings() {
+  if (!islandNameInputEl) return;
+  const saved = gameState.setIslandName(islandNameInputEl.value);
+  islandNameInputEl.value = saved;
+  showToast({ text: `🏝️ 岛屿已正式命名为「${saved}」，早安明信片与 4K 落款已同步！`, portrait: 'npc_mayor', mood: 'happy' });
+}
+
+btnSaveIslandName?.addEventListener('click', commitIslandNameFromSettings);
+islandNameInputEl?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    commitIslandNameFromSettings();
+    islandNameInputEl.blur();
+  }
+});
+
+btnReplayFlyover?.addEventListener('click', () => {
+  tweakPanel?.classList.add('hidden');
+  uiModals.closeSidePanels();
+  if (!isBusyModalOrSeq()) {
+    introFlyover.open();
+  }
+});
+
+btnExportSaveCode?.addEventListener('click', async () => {
+  try {
+    const code = gameState.exportSaveCode();
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied && saveImportBoxEl && saveImportInputEl) {
+      saveImportBoxEl.classList.remove('hidden');
+      saveImportInputEl.value = code;
+      saveImportInputEl.select();
+    }
+    showSaveIoStatus(
+      copied
+        ? `✅ 跨设备存档码已复制（${code.length} 字符，含防篡改校验），可在另一台设备粘贴恢复！`
+        : `📋 已生成存档码（${code.length} 字符），请从下方输入框 Ctrl+C 复制保存！`
+    );
+    showToast({ text: '📋 跨设备存档码已就绪！', portrait: 'player', mood: 'happy' });
+  } catch (err) {
+    showSaveIoStatus(`生成存档码失败：${err?.message || '未知错误'}`, true);
+  }
+});
+
+btnExportSaveJson?.addEventListener('click', () => {
+  try {
+    const json = gameState.exportSaveJson();
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stillwater-save-day${gameState.data.day || 1}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showSaveIoStatus(`💾 已下载第 ${gameState.data.day} 天本地 JSON 存档备份！`);
+    showToast({ text: '💾 本地 JSON 存档备份已开始下载！', portrait: 'player', mood: 'happy' });
+  } catch (err) {
+    showSaveIoStatus(`导出 JSON 失败：${err?.message || '未知错误'}`, true);
+  }
+});
+
+btnToggleSaveImport?.addEventListener('click', () => {
+  saveImportBoxEl?.classList.toggle('hidden');
+});
+
+btnImportSaveFile?.addEventListener('click', () => {
+  saveImportFileEl?.click();
+});
+
+saveImportFileEl?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    if (saveImportInputEl) saveImportInputEl.value = text;
+    showSaveIoStatus(`📂 已读取文件「${file.name}」，点击「恢复存档」即可应用。`);
+  } catch {
+    showSaveIoStatus('读取存档文件失败，请重试。', true);
+  } finally {
+    saveImportFileEl.value = '';
+  }
+});
+
+btnApplySaveImport?.addEventListener('click', () => {
+  const raw = saveImportInputEl?.value || '';
+  const res = gameState.importSaveData(raw);
+  if (!res.ok) {
+    showSaveIoStatus(`⚠️ ${res.error}`, true);
+    return;
+  }
+  // Sync all live visuals & subsystems seamlessly without requiring a hard page reload!
+  syncIslandNameUI();
+  syncHudState();
+  syncSeasonVisuals(true);
+  if (WEATHER_PRESETS[gameState.data.weather]) {
+    atmosphere.applyPreset(gameState.data.weather);
+    syncWeatherUI(gameState.data.weather);
+  }
+  syncFleet();
+  syncCoralReefVisuals();
+  syncEconomyBadgeDot();
+  town.syncFarmPlots?.(gameState.data.farmPlots);
+  town.syncHomeVisuals?.(gameState.data.home);
+  town.syncBuiltWorkshops?.(gameplaySystems.economy?.getBuiltWorkshops?.(), { instant: true });
+  town.syncReefForageVisuals?.(gameState.getReefCollectedMap());
+  playerAvatar.setRodStyle(gameState.data.equipment.rodId);
+  eventBus.emit('economy:changed', gameplaySystems.economy?.getEcon?.());
+  if (saveImportInputEl) saveImportInputEl.value = '';
+  saveImportBoxEl?.classList.add('hidden');
+  showSaveIoStatus(`✅ 已恢复「${res.islandName}」第 ${res.day} 天存档（${res.coins} 贝币）！`);
+  showToast({
+    text: `🎉 欢迎回到「${res.islandName}」（第 ${res.day} 天 · ${res.coins} 贝币）！`,
+    portrait: 'npc_mayor',
+    mood: 'happy',
+  });
+});
+
 cameraDirector.setMode(cameraDirector.state.mode);
 cameraDirector.updateImmediate();
 
@@ -1874,9 +2057,28 @@ loadingCurtain.onReady(() => {
   } catch (_) {}
 });
 
-// On a brand-new calendar day that hasn't shown today's postcard yet, gently greet with Morning Postcard
-// Wait until the watercolor loading curtain finishes fading so players see the finished GLB world!
-if ((gameState.data.lastPostcardDay || 0) < gameState.data.day) {
+// v3.0.0 New-Save First-Entry 12s Ghibli Aerial Flyover -> Seamless Morning Postcard Greeting!
+const shouldPlayIntroFlyover =
+  !gameState.data.introTourSeen &&
+  gameState.data.day === 1 &&
+  !gameState.data.tutorial?.dismissed;
+
+if (shouldPlayIntroFlyover) {
+  loadingCurtain.onReady(() => {
+    window.setTimeout(() => {
+      if (!isBusyModalOrSeq()) {
+        introFlyover.open({
+          onComplete: () => {
+            if ((gameState.data.lastPostcardDay || 0) < gameState.data.day && !isBusyModalOrSeq()) {
+              dayCycleModals.openMorningPostcard();
+            }
+          },
+        });
+      }
+    }, 360);
+  });
+} else if ((gameState.data.lastPostcardDay || 0) < gameState.data.day) {
+  // Returning calendar day that hasn't shown today's postcard yet -> gently open Morning Postcard
   loadingCurtain.onReady(() => {
     window.setTimeout(() => {
       if (!isBusyModalOrSeq()) {
@@ -1903,6 +2105,7 @@ window.addEventListener('resize', handleResize);
 
 const clock = new THREE.Clock();
 const actorPosTmp = new THREE.Vector3();
+const flyoverTargetTmp = new THREE.Vector3();
 let savePoseTimer = 0;
 let oarAudioTimer = 0;
 let stepAudioTimer = 0;
@@ -1927,6 +2130,7 @@ function animate() {
     islandMinimap.isOpen() ||
     economyModal.isOpen() ||
     photoMode.isOpen() ||
+    introFlyover.isOpen() ||
     kitchen.isOpen() ||
     plazaDecor?.isOpen() ||
     sleepSequence.isOpen();
@@ -2071,19 +2275,22 @@ function animate() {
     gameState.updateBoatPose(boat.state.pos.x, boat.state.pos.z, boat.state.yaw);
   }
 
-  // 4. Smart Camera Director, Atmosphere & Wind Meadow
-  cameraDirector.update(dt, {
-    boat,
-    town,
-    townNpcs,
-    ecosystem,
-    playerController,
-    fishingSystem,
-    insideBuilding,
-    isWalking,
-  });
+  // 4. Smart Camera Director (or 12s Ghibli Aerial Flyover), Atmosphere & Wind Meadow
+  const flyoverActive = Boolean(introFlyover.update(dt, flyoverTargetTmp));
+  if (!flyoverActive) {
+    cameraDirector.update(dt, {
+      boat,
+      town,
+      townNpcs,
+      ecosystem,
+      playerController,
+      fishingSystem,
+      insideBuilding,
+      isWalking,
+    });
+  }
 
-  atmosphere.update(elapsed, cameraDirector.state.target);
+  atmosphere.update(elapsed, flyoverActive ? flyoverTargetTmp : cameraDirector.state.target);
   lightPool.update(dt, camera);
   const todayCalCtx = gameClock.getTodayCalendarContext();
   const isFestivalFireworksNight =

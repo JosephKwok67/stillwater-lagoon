@@ -20,6 +20,7 @@ export default defineConfig({
           if (/\/(cookingCatalog|cookingSystem|cookingModal)\.(js|css)$/.test(id)) return 'app-cooking';
           if (id.endsWith('/src/ui/islandMinimap.js')) return 'app-island-map';
           if (id.endsWith('/src/core/photoMode.js')) return 'app-photo';
+          if (id.endsWith('/src/core/introFlyover.js')) return 'app-flyover';
           if (id.endsWith('/src/town/plazaDecorPanel.js')) return 'app-decor-panel';
           if (
             id.endsWith('/src/ui/economyModal.js') ||
