@@ -1,9 +1,15 @@
-import { PORTS_CATALOG, PORTS_BY_ID, GOODS_CATALOG, GOODS_BY_ID } from '../../data/economyCatalog.js';
+import { GOODS_BY_ID } from '../../data/economyCatalog.js';
 import {
   SHIP_SPECS_MODS,
   SHIP_MODS_BY_ID,
   SHIP_CRESTS_BY_ID,
 } from '../config/expansionConfig.js';
+import {
+  getActivePortsCatalog,
+  getActiveGoodsCatalog,
+  getAnyPortSpec,
+  getAnyGoodSpec,
+} from '../core/farSeaVoyageEngine.js';
 
 /**
  * 4-Ship Round-Trip Auto-Route Configurator & 3-Slot Shipyard Mods / Sail Crest Workbench
@@ -86,7 +92,9 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
     `;
   }
 
-  const rawGoodsOptions = GOODS_CATALOG.filter((g) => g.category === 'R' || g.category === 'F' || g.category === 'M');
+  const activePorts = getActivePortsCatalog(econ);
+  const activeGoods = getActiveGoodsCatalog(econ);
+  const rawGoodsOptions = activeGoods.filter((g) => g.category === 'R' || g.category === 'F' || g.category === 'M' || g.tier === 'far');
   const b2aGood = ar.legB2A?.whitelist?.[0] || 'cliff_ore';
   const a2bGood = ar.legA2B?.whitelist?.[0] || '';
 
@@ -118,13 +126,13 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
           <div class="eco-auto-field">
             <label>起始母港 A</label>
             <select class="eco-select" data-act="auto-field" data-slot="${activeShip.slot}" data-field="portA">
-              ${PORTS_CATALOG.map((p) => `<option value="${p.id}" ${p.id === ar.portA ? 'selected' : ''}>${p.nameZh}</option>`).join('')}
+              ${activePorts.map((p) => `<option value="${p.id}" ${p.id === ar.portA ? 'selected' : ''}>${p.nameZh}</option>`).join('')}
             </select>
           </div>
           <div class="eco-auto-field">
             <label>折返外港 B</label>
             <select class="eco-select" data-act="auto-field" data-slot="${activeShip.slot}" data-field="portB">
-              ${PORTS_CATALOG.filter((p) => p.id !== ar.portA)
+              ${activePorts.filter((p) => p.id !== ar.portA)
                 .map((p) => `<option value="${p.id}" ${p.id === ar.portB ? 'selected' : ''}>${p.nameZh}</option>`)
                 .join('')}
             </select>
@@ -143,7 +151,7 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
 
         <div class="eco-legs-grid">
           <div class="eco-leg-box">
-            <div class="eco-leg-head">➡️ 去程：${PORTS_BY_ID[ar.portA]?.shortZh} → ${PORTS_BY_ID[ar.portB]?.shortZh}</div>
+            <div class="eco-leg-head">➡️ 去程：${getAnyPortSpec(ar.portA)?.shortZh} → ${getAnyPortSpec(ar.portB)?.shortZh}</div>
             <select class="eco-select" data-act="auto-leg-mode" data-slot="${activeShip.slot}" data-leg="legA2B">
               ${Object.entries(LEG_MODE_LABELS)
                 .map(([k, lb]) => `<option value="${k}" ${ar.legA2B?.mode === k ? 'selected' : ''}>${lb}</option>`)
@@ -151,19 +159,19 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
             </select>
             <select class="eco-select" data-act="auto-leg-wl" data-slot="${activeShip.slot}" data-leg="legA2B">
               <option value="" ${!a2bGood ? 'selected' : ''}>自动精选全部高利商品</option>
-              ${GOODS_CATALOG.map((g) => `<option value="${g.id}" ${a2bGood === g.id ? 'selected' : ''}>限定：${g.nameZh}</option>`).join('')}
+              ${activeGoods.map((g) => `<option value="${g.id}" ${a2bGood === g.id ? 'selected' : ''}>限定：${g.nameZh}</option>`).join('')}
             </select>
             <div class="eco-leg-preview">
               ${
                 roundPreview?.legA2B?.ok
-                  ? `预估装运 <b>${GOODS_BY_ID[roundPreview.legA2B.items[0].goodId]?.nameZh}×${roundPreview.legA2B.items[0].qty}</b> · 净利 <b class="pos">+${roundPreview.legA2B.est.estimatedNetProfit}</b>`
+                  ? `预估装运 <b>${getAnyGoodSpec(roundPreview.legA2B.items[0].goodId)?.nameZh}×${roundPreview.legA2B.items[0].qty}</b> · 净利 <b class="pos">+${roundPreview.legA2B.est.estimatedNetProfit}</b>`
                   : `<span class="eco-muted">当前待风：${PAUSE_REASON_LABELS[roundPreview?.legA2B?.pauseReason] || '暂无匹配货单'}</span>`
               }
             </div>
           </div>
 
           <div class="eco-leg-box">
-            <div class="eco-leg-head">⬅️ 回程：${PORTS_BY_ID[ar.portB]?.shortZh} → ${PORTS_BY_ID[ar.portA]?.shortZh}</div>
+            <div class="eco-leg-head">⬅️ 回程：${getAnyPortSpec(ar.portB)?.shortZh} → ${getAnyPortSpec(ar.portA)?.shortZh}</div>
             <select class="eco-select" data-act="auto-leg-mode" data-slot="${activeShip.slot}" data-leg="legB2A">
               ${Object.entries(LEG_MODE_LABELS)
                 .map(([k, lb]) => `<option value="${k}" ${ar.legB2A?.mode === k ? 'selected' : ''}>${lb}</option>`)
@@ -182,7 +190,7 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
             <div class="eco-leg-preview">
               ${
                 roundPreview?.legB2A?.ok
-                  ? `预估装运 <b>${GOODS_BY_ID[roundPreview.legB2A.items[0].goodId]?.nameZh}×${roundPreview.legB2A.items[0].qty}</b> · 需现 ${roundPreview.legB2A.est.cashRequired} 贝币`
+                  ? `预估装运 <b>${getAnyGoodSpec(roundPreview.legB2A.items[0].goodId)?.nameZh}×${roundPreview.legB2A.items[0].qty}</b> · 需现 ${roundPreview.legB2A.est.cashRequired} 贝币`
                   : `<span class="eco-muted">当前待风：${PAUSE_REASON_LABELS[roundPreview?.legB2A?.pauseReason] || '暂无匹配货单'}</span>`
               }
             </div>

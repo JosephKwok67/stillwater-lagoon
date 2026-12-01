@@ -59,13 +59,13 @@ export const GUILD_LEVEL_SPECS = [
 
 export const CHART_FRAGMENT_REQUIREMENTS = {
   jade_glaze: {
-    fishingMilestone: '累计定标 ≥ 2 处近海渔场（Phase 4 干船坞）',
+    fishingMilestone: '手钓并完成定标 ≥ 2 处近海渔场',
     guildMilestone: '珊瑚港或白崖岛商馆达到 Lv.2',
     tavernMilestone: '在海风酒馆累计请海茶 ≥ 3 次',
     contractMilestone: '累计完成 ≥ 2 份海运长期契约',
   },
   frost_fjord: {
-    fishingMilestone: '累计定标 ≥ 4 处近海渔场（Phase 4 干船坞）',
+    fishingMilestone: '手钓并完成定标全部 4 处近海渔场',
     guildMilestone: '王都港商馆 Lv.2 或任意 2 座近海商馆达 Lv.2',
     tavernMilestone: '在海风酒馆累计请海茶 ≥ 6 次',
     contractMilestone: '累计完成 ≥ 4 份海运长期契约',
@@ -124,9 +124,14 @@ export function syncChartExpeditionFragments(econ) {
   const nearLv2Count = ['coral_port', 'whitecliff', 'royal_port'].filter(
     (pid) => (pExt[pid]?.guildLevel || 0) >= 2
   ).length;
+  const stakedZones = econ.fishery?.stakedZones || {};
+  const stakedNearCount = ['near_shallows', 'reef_driftwood', 'reef_quartz', 'reef_pearl'].filter(
+    (zid) => Boolean(stakedZones[zid]?.staked)
+  ).length;
 
   const jade = econ.chartExpeditions.jade_glaze;
   if (jade?.fragments) {
+    if (stakedNearCount >= 2) jade.fragments.fishingMilestone = true;
     if ((pExt.coral_port?.guildLevel || 0) >= 2 || (pExt.whitecliff?.guildLevel || 0) >= 2) {
       jade.fragments.guildMilestone = true;
     }
@@ -136,6 +141,7 @@ export function syncChartExpeditionFragments(econ) {
 
   const frost = econ.chartExpeditions.frost_fjord;
   if (frost?.fragments) {
+    if (stakedNearCount >= 4) frost.fragments.fishingMilestone = true;
     if ((pExt.royal_port?.guildLevel || 0) >= 2 || nearLv2Count >= 2) {
       frost.fragments.guildMilestone = true;
     }

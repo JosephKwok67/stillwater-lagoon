@@ -136,12 +136,152 @@ export function getFleetPlacement(ship, day, minute) {
   return { position: 0.04 + progress * 0.21, backwards: false };
 }
 
+function buildDrydockAndFisheryGroup(warmLights = null) {
+  const root = new THREE.Group();
+  root.name = 'EastHarbor_Drydock_And_Fishery';
+  root.visible = false;
+
+  const oakMat = new THREE.MeshStandardMaterial({ color: 0xa87643, roughness: 0.86 });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x674122, roughness: 0.9 });
+  const roofRedMat = new THREE.MeshStandardMaterial({ color: 0xc84b34, roughness: 0.78 });
+  const roofTealMat = new THREE.MeshStandardMaterial({ color: 0x2b6e66, roughness: 0.78 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf8f0dc, roughness: 0.82 });
+  const tealHullMat = new THREE.MeshStandardMaterial({ color: 0x2e8b80, roughness: 0.76 });
+  const navyHullMat = new THREE.MeshStandardMaterial({ color: 0x355c85, roughness: 0.74 });
+  const iceHoldMat = new THREE.MeshStandardMaterial({ color: 0xdaf2f5, roughness: 0.55 });
+  const warmGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffdf8c,
+    emissive: 0xffb84d,
+    emissiveIntensity: 1.25,
+    roughness: 0.35,
+  });
+
+  // 1. East Harbor Timber Drydock Slipway & A-Frame Hoist Gantry (grounded in cove water beside shore)
+  const drydock = new THREE.Group();
+  drydock.name = 'EastHarbor_Drydock';
+  drydock.position.set(65.6, 0.06, -44.2);
+  drydock.rotation.y = 0.36;
+  drydock.visible = false;
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.26, 4.75), oakMat);
+  deck.position.set(0, 0.32, 0);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  drydock.add(deck);
+
+  for (const [px, pz] of [[-1.45, -2.0], [1.45, -2.0], [-1.45, 0], [1.45, 0], [-1.45, 2.0], [1.45, 2.0]]) {
+    const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.2, 8), darkWoodMat);
+    pile.position.set(px, -0.45, pz);
+    pile.castShadow = true;
+    drydock.add(pile);
+  }
+  // Twin gantry hoist frames
+  for (const gz of [-1.25, 1.15]) {
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.17, 2.35, 0.17), darkWoodMat);
+    postL.position.set(-1.38, 1.56, gz);
+    const postR = new THREE.Mesh(new THREE.BoxGeometry(0.17, 2.35, 0.17), darkWoodMat);
+    postR.position.set(1.38, 1.56, gz);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.2, 0.2), darkWoodMat);
+    beam.position.set(0, 2.7, gz);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.12, 0.32), roofRedMat);
+    cap.position.set(0, 2.84, gz);
+    drydock.add(postL, postR, beam, cap);
+  }
+  // Side tool shed & harbor lantern
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.35), creamMat);
+  shed.position.set(-0.98, 0.98, -1.48);
+  const shedRoof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.5, 4), roofRedMat);
+  shedRoof.position.set(-0.98, 1.74, -1.48);
+  shedRoof.rotation.y = Math.PI * 0.25;
+  const lampOrb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), warmGlowMat);
+  lampOrb.position.set(1.38, 2.48, 1.15);
+  const drydockLight = new THREE.PointLight(0xffcb66, 1.2, 12, 1.6);
+  drydockLight.position.set(1.38, 2.42, 1.15);
+  drydockLight.visible = false;
+  drydock.add(shed, shedRoof, lampOrb, drydockLight);
+  if (Array.isArray(warmLights)) {
+    warmLights.push({ light: drydockLight, base: 1.2, essential: false });
+  }
+  root.add(drydock);
+
+  // 2. Working Vessel #1: `f1_trawler` (浅湾拖网艇 — Coastal Teal & Cream, afloat in clear cove water)
+  const trawler = new THREE.Group();
+  trawler.name = 'Fishery_Vessel_f1_trawler';
+  trawler.position.set(70.4, 0.04, -41.4);
+  trawler.rotation.y = -0.24;
+  trawler.visible = false;
+
+  const tHull = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.6, 3.4), tealHullMat);
+  tHull.position.set(0, 0.22, 0);
+  tHull.castShadow = true;
+  const tBow = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.05, 4), tealHullMat);
+  tBow.rotation.x = Math.PI * 0.5;
+  tBow.rotation.y = Math.PI * 0.25;
+  tBow.scale.set(1.42, 1, 0.55);
+  tBow.position.set(0, 0.22, 2.15);
+  const tDeck = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.13, 3.25), oakMat);
+  tDeck.position.set(0, 0.54, -0.02);
+  const tCabin = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.86, 1.28), creamMat);
+  tCabin.position.set(0, 1.02, 0.45);
+  const tRoof = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.15, 1.44), roofRedMat);
+  tRoof.position.set(0, 1.5, 0.45);
+  const tWin = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.26, 1.32), warmGlowMat);
+  tWin.position.set(0, 1.12, 0.45);
+  const tMast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 2.2, 8), darkWoodMat);
+  tMast.position.set(0, 1.56, -0.75);
+  const tBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 1.75, 8), darkWoodMat);
+  tBoom.position.set(0, 1.96, -1.3);
+  tBoom.rotation.x = 0.72;
+  const tBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), warmGlowMat);
+  tBeacon.position.set(0, 2.7, -0.75);
+  trawler.add(tHull, tBow, tDeck, tCabin, tRoof, tWin, tMast, tBoom, tBeacon);
+  root.add(trawler);
+
+  // 3. Working Vessel #2: `f2_coldchain` (远洋冷链船 — Deep-Sea Navy & Ivory Ice-Hold, afloat in open bay water)
+  const coldchain = new THREE.Group();
+  coldchain.name = 'Fishery_Vessel_f2_coldchain';
+  coldchain.position.set(75.2, 0.05, -39.8);
+  coldchain.rotation.y = -0.48;
+  coldchain.visible = false;
+
+  const cHull = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.74, 4.35), navyHullMat);
+  cHull.position.set(0, 0.26, 0);
+  cHull.castShadow = true;
+  const cStripe = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.14, 4.38), creamMat);
+  cStripe.position.set(0, 0.56, 0);
+  const cBow = new THREE.Mesh(new THREE.ConeGeometry(0.94, 1.25, 4), navyHullMat);
+  cBow.rotation.x = Math.PI * 0.5;
+  cBow.rotation.y = Math.PI * 0.25;
+  cBow.scale.set(1.42, 1, 0.56);
+  cBow.position.set(0, 0.26, 2.72);
+  const cDeck = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.13, 4.18), oakMat);
+  cDeck.position.set(0, 0.66, -0.02);
+  const cIceHold = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.52, 1.72), iceHoldMat);
+  cIceHold.position.set(0, 0.96, -0.88);
+  const cCabin = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.06, 1.44), creamMat);
+  cCabin.position.set(0, 1.24, 0.85);
+  const cRoof = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.16, 1.62), roofTealMat);
+  cRoof.position.set(0, 1.82, 0.85);
+  const cWin = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.3, 1.48), warmGlowMat);
+  cWin.position.set(0, 1.4, 0.85);
+  const cMast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.55, 8), darkWoodMat);
+  cMast.position.set(0, 2.34, 0.82);
+  const cBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), warmGlowMat);
+  cBeacon.position.set(0, 3.66, 0.82);
+  coldchain.add(cHull, cStripe, cBow, cDeck, cIceHold, cCabin, cRoof, cWin, cMast, cBeacon);
+  root.add(coldchain);
+
+  return { root, drydock, drydockLight, trawler, coldchain };
+}
+
 export function createHarborFleet(group, berths = [], warmLights = null) {
   const entries = [];
   const colliders = Array.from({ length: 8 }, () => ({ x: 1000, z: 1000, radius: 0 }));
   const point = new THREE.Vector3();
   const tangent = new THREE.Vector3();
-  let clock = { ships: [], charter: 'neutral', day: 1, minute: 420, merchantFleetExt: null };
+  let clock = { ships: [], charter: 'neutral', day: 1, minute: 420, merchantFleetExt: null, fishery: null };
+  let fisheryVisuals = buildDrydockAndFisheryGroup(warmLights);
+  group.add(fisheryVisuals.root);
 
   function attach(model) {
     if (!berths.length) return false;
@@ -153,6 +293,7 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
     }
     entries.length = 0;
     group.clear();
+    group.add(fisheryVisuals.root);
     for (let slot = 0; slot < 4; slot++) {
       const points = berths[slot]?.approachWaypoints || OFFSHORE_BERTHS[slot - 2];
       if (!points?.length) continue;
@@ -203,13 +344,23 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
       group.add(root);
       entries.push({ root, sails, flag, crestBanner, crestId: 'crest_stillwater_wave', lantern, curve, slot, mode: null, flagMaterial });
     }
-    sync(clock.ships, clock.charter, clock.day, clock.minute, clock.merchantFleetExt);
+    sync(clock.ships, clock.charter, clock.day, clock.minute, clock.merchantFleetExt, clock.fishery);
     return true;
   }
 
-  function sync(ships = [], charter = 'neutral', day = 1, minute = 420, merchantFleetExt = null) {
-    clock = { ships, charter, day, minute, merchantFleetExt };
+  function sync(ships = [], charter = 'neutral', day = 1, minute = 420, merchantFleetExt = null, fishery = null) {
+    clock = { ships, charter, day, minute, merchantFleetExt, fishery };
     const anyUnlocked = ships.some((s) => s?.unlocked);
+    if (fisheryVisuals) {
+      const built = Boolean(fishery?.drydockBuilt);
+      fisheryVisuals.root.visible = built;
+      fisheryVisuals.drydock.visible = built;
+      fisheryVisuals.drydockLight.visible = built;
+      const f1 = fishery?.vessels?.f1_trawler;
+      const f2 = fishery?.vessels?.f2_coldchain;
+      fisheryVisuals.trawler.visible = Boolean(built && f1?.owned && f1.status !== 'sailing');
+      fisheryVisuals.coldchain.visible = Boolean(built && f2?.owned && f2.status !== 'sailing');
+    }
     for (const entry of entries) {
       let mode = getFleetPlacement(ships.find((s) => s.slot === entry.slot + 1), day, minute);
       // Days 1-4 before player unlocks Ship 1: show a live visiting archipelago merchant schooner on Berth 01
@@ -293,6 +444,14 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
         collider.z = root.position.z - Math.sin(root.rotation.y) * side;
         collider.radius = 1.65;
       }
+    }
+    if (fisheryVisuals?.trawler?.visible) {
+      fisheryVisuals.trawler.position.y = 0.04 + Math.sin(elapsed * 1.45 + 0.7) * 0.048;
+      fisheryVisuals.trawler.rotation.z = Math.sin(elapsed * 1.2 + 0.4) * 0.028;
+    }
+    if (fisheryVisuals?.coldchain?.visible) {
+      fisheryVisuals.coldchain.position.y = 0.05 + Math.sin(elapsed * 1.25 + 2.1) * 0.042;
+      fisheryVisuals.coldchain.rotation.z = Math.cos(elapsed * 1.05 + 1.1) * 0.024;
     }
   }
   return { attach, sync, update, colliders };

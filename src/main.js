@@ -816,7 +816,8 @@ const syncFleet = () => town.syncFleetVisuals?.(
   gameState.data.economy.charter.activeId,
   gameState.data.day,
   gameState.data.clock.minuteOfDay,
-  gameState.data.economy.merchantFleetExt
+  gameState.data.economy.merchantFleetExt,
+  gameState.data.economy.fishery
 );
 syncFleet();
 eventBus.on('economy:changed', syncFleet);

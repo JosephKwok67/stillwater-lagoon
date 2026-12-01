@@ -741,6 +741,12 @@ export const ECONOMY_ADVISORS = {
     titleZh: '海风酒馆晨报与五港商馆联络站',
     lineZh: '来杯暖茶听听外港风声吧！海风晨报全是正向商机，海运长约逾期也绝无半点罚金。',
   },
+  fishery: {
+    portraitKey: 'npc_harbormaster',
+    nameZh: '东港港务长 · 雷船长',
+    titleZh: '东港干船坞、双渔船与总管调度室',
+    lineZh: '先亲手垂钓定标渔场，再派拖网艇与冷链船出海！两位总管严守工钱罐铁律，罐空自动歇业。',
+  },
   civic: {
     portraitKey: 'npc_mayor',
     nameZh: '自治议事长 · 梅姨',
@@ -835,8 +841,8 @@ export function syncDeliveredGoodsIcons(list) {
   for (const id of list) DELIVERED_GOODS_ICONS.add(id);
 }
 
-export function getGoodIconMarkup(goodId, sizeClass = 'eco-good-icon') {
-  const g = GOODS_BY_ID[goodId];
+export function getGoodIconMarkup(goodId, sizeClass = 'eco-good-icon', fallbackSpec = null) {
+  const g = GOODS_BY_ID[goodId] || fallbackSpec;
   if (!g) return '';
   if (DELIVERED_GOODS_ICONS.has(goodId)) {
     return `<img class="${sizeClass}" src="${g.icon}" alt="${g.nameZh}" loading="lazy" />`;

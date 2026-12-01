@@ -205,7 +205,7 @@ export function renderPortGuildPanel({ econ, economyEngine, selectedGuildPortId 
     </div>
 
     <div class="eco-box">
-      <div class="eco-box-title">🗺️ 远洋二港确定性海图拼图进度（零随机卡关 · Phase 4 正式启航）</div>
+      <div class="eco-box-title">🗺️ 远洋二港确定性海图拼图进度（集齐 4/4 后可前往「🎣 渔船与总管 → 远洋海图」正式启航！）</div>
       <div class="eco-chart-grid">${chartCardsHtml}</div>
     </div>
   `;

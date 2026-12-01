@@ -549,4 +549,149 @@ function makeHarness({ day = 1, coins = 120 } = {}) {
   console.log('[PASS] Test 12: Overseas Port Guilds Lv.1-5, 24-slot transfer warehouse, Lv.5 crest unlock & monotonic persistence');
 }
 
-console.log('\nALL 12 DETERMINISTIC v2.6 PHASE-3 ECONOMY VERIFICATION SUITES PASSED 100%!');
+// ---------------------------------------------------------------------------
+// Test 13: East Harbor Drydock, Hand-Fishing Zone Staking, 2 Working Vessels
+//          (Independent of 8/day Basket Cap!) & Eco-Fishing Echo Generation
+// ---------------------------------------------------------------------------
+{
+  const { gameState, engine } = makeHarness({ day: 10, coins: 12000 });
+  gameState.data.echoPoints = 0;
+  const e = engine.getEcon();
+  e.ports.stillwater.warehouse.timber = { qty: 12, reserved: 0, avgCost: 22, bondedQty: 0 };
+  e.ports.stillwater.warehouse.ship_rigging = { qty: 6, reserved: 0, avgCost: 66, bondedQty: 0 };
+  e.ports.stillwater.warehouse.glass_tools = { qty: 4, reserved: 0, avgCost: 92, bondedQty: 0 };
+
+  // Cannot build vessel before drydock
+  assert.equal(engine.buildFishingVessel('f1_trawler').ok, false, 'Vessel must require drydock first');
+  assert.equal(engine.buildDrydock().ok, true);
+  assert.equal(e.fishery.drydockBuilt, true);
+
+  // Cannot stake zone until player hand-catches >= 3 distinct species in that zone!
+  assert.equal(engine.stakeFishingZone('near_shallows').ok, false, 'Staking requires >= 3 hand-caught species');
+  engine.recordHandCatchForZone('koi', 'near_shallows');
+  engine.recordHandCatchForZone('bream', 'near_shallows');
+  engine.recordHandCatchForZone('koi', 'near_shallows'); // duplicate must not double-count!
+  assert.equal(engine.stakeFishingZone('near_shallows').ok, false, 'Duplicate species must not count toward 3-species rule');
+  engine.recordHandCatchForZone('horse_mackerel', 'near_shallows');
+  assert.equal(engine.stakeFishingZone('near_shallows').ok, true);
+
+  // Build coastal trawler & dispatch standard harvest mode (yields 4 fresh_fish straight into Stillwater warehouse!)
+  assert.equal(engine.buildFishingVessel('f1_trawler').ok, true);
+  assert.equal(engine.dispatchFishingVessel('f1_trawler', { zoneId: 'near_shallows', ecoMode: false }).ok, true);
+  assert.equal(e.fishery.vessels.f1_trawler.status, 'sailing');
+
+  engine.runEveningSettlement(10);
+  gameState.data.day = 11;
+  engine.runMorningSettlement(11, { skipFarmGrowth: true });
+  assert.equal(e.fishery.vessels.f1_trawler.status, 'docked');
+  assert.equal(engine.getWarehouseQty('stillwater', 'fresh_fish'), 4, 'Standard trawler trip must deliver 4 fresh_fish');
+  assert.equal(e.dailyCounters.freshFishPacked, 0, 'Fishing vessels MUST NOT consume hand-basket 8/day freshFishPacked cap');
+
+  // Dispatch in Eco-Fishing Mode -> halves fish (2) AND grants +18 echoPoints + 3-day ecoBuff!
+  assert.equal(engine.dispatchFishingVessel('f1_trawler', { zoneId: 'near_shallows', ecoMode: true }).ok, true);
+  engine.runEveningSettlement(11);
+  gameState.data.day = 12;
+  engine.runMorningSettlement(12, { skipFarmGrowth: true });
+  assert.equal(engine.getWarehouseQty('stillwater', 'fresh_fish'), 6);
+  assert.equal(gameState.data.echoPoints, 18, `Eco-fishing mode must grant +18 echoPoints, got ${gameState.data.echoPoints}`);
+  assert.ok(e.fishery.stakedZones.near_shallows.ecoBuffUntilDay >= 15, 'Eco-fishing must grant 3-day zone buff');
+  console.log('[PASS] Test 13: East Harbor drydock, hand-fishing staking, vessel harvest (bypasses 8/day cap) & eco-fishing echoPoints');
+}
+
+// ---------------------------------------------------------------------------
+// Test 14: Wage-Jar Stewards (ZERO Main-Wallet Deduction!) + Far-Sea 4-Fragment
+//          Deterministic Chart Assembly & Real Far-Sea Trade Voyage
+// ---------------------------------------------------------------------------
+{
+  const { gameState, engine } = makeHarness({ day: 12, coins: 12000 });
+  const e = engine.getEcon();
+
+  // 1. Hire both stewards, top up farmCraft wage jar with 40 coins (< 2 days of 30/day) and turn ON
+  assert.equal(engine.hireSteward('farmCraft').ok, true);
+  assert.equal(engine.hireSteward('maritime').ok, true);
+  assert.equal(engine.topUpStewardWageJar('farmCraft', 40).ok, true);
+  assert.equal(engine.configureSteward('farmCraft', { enabled: true }).ok, true);
+  assert.equal(engine.configureSteward('maritime', { enabled: true }).ok, true); // 0 in maritime wage jar!
+
+  const mainCoinsSnapshot = gameState.data.coins;
+
+  // Morning Day 13: farmCraft draws 30 from jar (40 -> 10), maritime pauses cleanly; state.coins untouched!
+  engine.runEveningSettlement(12);
+  gameState.data.day = 13;
+  engine.runMorningSettlement(13, { skipFarmGrowth: true });
+  assert.equal(e.stewards.farmCraft.wageJarCoins, 10);
+  assert.equal(e.stewards.farmCraft.lastWorkStatus, 'worked');
+  assert.equal(e.stewards.maritime.wageJarCoins, 0);
+  assert.equal(e.stewards.maritime.lastWorkStatus, 'paused_no_wage');
+  assert.equal(gameState.data.coins, mainCoinsSnapshot, 'Stewards MUST NEVER deduct from main wallet state.coins');
+
+  // Run 15 more days with insufficient wage jars -> ZERO main wallet coins lost!
+  for (let d = 13; d <= 27; d++) {
+    engine.runEveningSettlement(d);
+    gameState.data.day = d + 1;
+    engine.runMorningSettlement(d + 1, { skipFarmGrowth: true });
+  }
+  assert.equal(e.stewards.farmCraft.wageJarCoins, 10, 'Insufficient wage jar (10 < 30) must never go negative or drain');
+  assert.equal(e.stewards.farmCraft.lastWorkStatus, 'paused_no_wage');
+  assert.equal(gameState.data.coins, mainCoinsSnapshot, '15 idle days with empty steward jars must lose 0 main coins');
+
+  // Withdraw leftover 10 coins cleanly back to main wallet!
+  assert.equal(engine.withdrawStewardWageJar('farmCraft').ok, true);
+  assert.equal(e.stewards.farmCraft.wageJarCoins, 0);
+  assert.equal(gameState.data.coins, mainCoinsSnapshot + 10);
+
+  // 2. Deterministic 4-source Far-Sea Chart Assembly for Jade Glaze (`jade_glaze`)
+  assert.equal(engine.assembleFarSeaChart('jade_glaze').ok, false, 'Must reject chart assembly until all 4 fragments are true');
+  // Satisfy all 4 deterministic milestones:
+  // (a) Stake 2 near fishing zones
+  for (const zid of ['near_shallows', 'reef_driftwood']) {
+    engine.recordHandCatchForZone('sp_a', zid);
+    engine.recordHandCatchForZone('sp_b', zid);
+    engine.recordHandCatchForZone('sp_c', zid);
+    assert.equal(engine.stakeFishingZone(zid).ok, true);
+  }
+  // (b) Upgrade Whitecliff Guild to Lv.2
+  e.portsExt.whitecliff.reputationExp = 40;
+  assert.equal(engine.upgradePortGuild('whitecliff').ok, true);
+  assert.equal(engine.upgradePortGuild('whitecliff').ok, true);
+  // (c) 3 tavern tea treats (simulate across days)
+  e.tavern.teaTreatsCount = 3;
+  // (d) 2 completed contracts
+  e.tavern.contracts.completedCount = 2;
+
+  const assembleRes = engine.assembleFarSeaChart('jade_glaze');
+  assert.equal(assembleRes.ok, true, `Expected Jade Glaze chart unlock ok, got ${assembleRes.reason}`);
+  assert.equal(e.portsExt.jade_glaze.unlocked, true);
+  assert.ok(e.ports.jade_glaze?.quotes?.far_jade_porcelain, 'Jade Glaze must immediately quote Far-Sea Jade Porcelain');
+
+  // Dispatch real voyage Stillwater -> Jade Glaze (2-day voyage) and verify arrival & bounded quotes!
+  e.fleet.ships[0].unlocked = true;
+  e.fleet.ships[0].portId = 'stillwater';
+  e.fleet.ships[0].status = 'docked';
+  const farEst = engine.estimateVoyage({
+    fromPort: 'stillwater',
+    toPort: 'jade_glaze',
+    shipSlot: 1,
+    items: [{ goodId: 'smoked_fish', qty: 8, source: 'buy' }],
+  });
+  assert.equal(farEst.ok, true, `Far-sea voyage estimate failed: ${farEst.reason}`);
+  assert.equal(farEst.travelDays, 2);
+  assert.equal(farEst.fixedFee, 28);
+  assert.equal(
+    engine.scheduleVoyage(1, { toPort: 'jade_glaze', items: [{ goodId: 'smoked_fish', qty: 8, source: 'buy' }], autoSell: true, allowLowProfit: true }).ok,
+    true
+  );
+
+  // Sail 2 days -> arrive at Jade Glaze & check all quotes bounded inside [0.70, 1.45]!
+  for (let d = 28; d <= 30; d++) {
+    engine.runEveningSettlement(d);
+    gameState.data.day = d + 1;
+    engine.runMorningSettlement(d + 1, { skipFarmGrowth: true });
+  }
+  assert.equal(e.fleet.ships[0].portId, 'jade_glaze', 'Ship 1 must arrive cleanly at Jade Glaze');
+  const jadePorcQ = engine.getQuote('jade_glaze', 'far_jade_porcelain');
+  assert.ok(jadePorcQ.m >= 0.7 && jadePorcQ.m <= 1.45, `Jade Porcelain multiplier out of bounds: ${jadePorcQ.m}`);
+  console.log('[PASS] Test 14: Wage-jar stewards (0 main-wallet drain) + Far-Sea 4-fragment chart unlock & Jade Glaze trade voyage');
+}
+
+console.log('\nALL 14 DETERMINISTIC v2.6 ECONOMY VERIFICATION SUITES PASSED 100%!');

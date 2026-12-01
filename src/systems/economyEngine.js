@@ -61,6 +61,34 @@ import {
   depositToTransferWarehouse as depositTransferCore,
   withdrawFromTransferWarehouse as withdrawTransferCore,
 } from '../economy/core/overseasGuildEngine.js';
+import {
+  inferNearFishingZoneFromPosition,
+  recordHandCatchSpecies,
+  buildEastHarborDrydock,
+  stakeFishingZone as stakeZoneCore,
+  buildFishingVessel as buildVesselCore,
+  configureFishingVessel as configureVesselCore,
+  dispatchFishingVessel as dispatchVesselCore,
+  settleMorningFisheryVessels,
+  runEveningFisheryAutoDispatch,
+} from '../economy/core/fisheryFleetEngine.js';
+import {
+  hireSteward as hireStewardCore,
+  topUpStewardWageJar as topUpWageJarCore,
+  withdrawStewardWageJar as withdrawWageJarCore,
+  configureSteward as configureStewardCore,
+  runMorningStewards,
+} from '../economy/core/stewardsEngine.js';
+import {
+  getAnyPortSpec,
+  getAnyGoodSpec,
+  getAnyRouteSpec,
+  getActivePortsCatalog,
+  getActiveGoodsCatalog,
+  getDynamicPortItemBias,
+  ensureActivePortQuotes,
+  assembleFarSeaChart as assembleFarSeaChartCore,
+} from '../economy/core/farSeaVoyageEngine.js';
 
 /**
  * Stillwater Archipelago v2.1 Deterministic Cozy Economy & Maritime Trade Engine.
@@ -132,7 +160,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     const port = getEcon().ports[portId];
     if (!port) return null;
     if (!port.warehouse[goodId]) {
-      port.warehouse[goodId] = { qty: 0, reserved: 0, avgCost: GOODS_BY_ID[goodId]?.basePrice || 20, bondedQty: 0 };
+      port.warehouse[goodId] = { qty: 0, reserved: 0, avgCost: getAnyGoodSpec(goodId)?.basePrice || 20, bondedQty: 0 };
     }
     return port.warehouse[goodId];
   }
@@ -397,15 +425,26 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
             pushGazette,
           });
           pushGazette(
-            `⛵ 「${ship.nameZh}」已抵达${PORTS_BY_ID[v.toPort]?.nameZh}，${totalUnits} 件货已入港仓！`,
+            `⛵ 「${ship.nameZh}」已抵达${getAnyPortSpec(v.toPort)?.nameZh}，${totalUnits} 件货已入港仓！`,
             'trade'
           );
         } else {
-          pushGazette(`⛵ 空船「${ship.nameZh}」已调拨抵达${PORTS_BY_ID[v.toPort]?.nameZh}。`, 'trade');
+          pushGazette(`⛵ 空船「${ship.nameZh}」已调拨抵达${getAnyPortSpec(v.toPort)?.nameZh}。`, 'trade');
         }
         ship.voyage = null;
       }
     }
+
+    // (1b) v2.6 Phase 4: Settle returning East Harbor working fishing vessels (bypasses 8/day hand-basket cap!)
+    settleMorningFisheryVessels({
+      econ: e,
+      day,
+      gameState,
+      getPortFreeSpace,
+      addWarehouseStock,
+      goodsById: GOODS_BY_ID,
+      pushGazette,
+    });
 
     let completedBatchesCount = 0;
     for (const bSpec of BUILDINGS_CATALOG) {
@@ -482,13 +521,16 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       pushGazette,
     });
 
-    // (6) Compute & freeze today's 4-port quotes, public reserve release/refill, and daily caps
+    // (6) Compute & freeze today's active-port quotes (4 base + unlocked far-sea ports), public reserve & daily caps
+    ensureActivePortQuotes(e);
+    const activePortsList = getActivePortsCatalog(e);
+    const activeGoodsList = getActiveGoodsCatalog(e);
     const isInitialBootstrap = Object.keys(e.processedPhases).length === 0;
-    for (const p of PORTS_CATALOG) {
+    for (const p of activePortsList) {
       const guildQuotaBonus = getPortGuildQuotaBonus(e, p.id);
-      for (const g of GOODS_CATALOG) {
+      for (const g of activeGoodsList) {
         const q = e.ports[p.id].quotes[g.id];
-        const k = getPortItemBias(p.id, g.id);
+        const k = getDynamicPortItemBias(p.id, g.id);
         const Q = g.normalFlow;
         const B = g.basePrice;
         const S0 = Q * (1 - k * 0.5);
@@ -582,6 +624,20 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
 
     e.marketOpen = true;
     e.processedPhases[phaseKey] = true;
+
+    // (7) v2.6 Phase 4: Run Wage-Jar Stewards (strictly zero deduction from `state.coins`!)
+    if (!isInitialBootstrap) {
+      runMorningStewards({
+        econ: e,
+        day,
+        farmSystem,
+        depositCropFromBackpack,
+        scheduleProductionBatch,
+        trySellArrivedVoyage,
+        deliverContractFromWarehouse,
+        pushGazette,
+      });
+    }
 
     if (arrivedShipsCount > 0 || completedBatchesCount > 0) {
       pushGazette(
@@ -940,12 +996,13 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       v.arrivalDay = day + v.travelDays;
       ship.status = 'sailing';
       pushGazette(
-        `⛵ 「${ship.nameZh}」已从${PORTS_BY_ID[v.fromPort]?.shortZh}启航驶往${PORTS_BY_ID[v.toPort]?.shortZh}（预计第 ${v.arrivalDay} 天晨市抵港）。`,
+        `⛵ 「${ship.nameZh}」已从${getAnyPortSpec(v.fromPort)?.shortZh}启航驶往${getAnyPortSpec(v.toPort)?.shortZh}（预计第 ${v.arrivalDay} 天晨市抵港）。`,
         'trade'
       );
     }
 
     // Step F2 (v2.6 Phase 1): Deterministic 1->2->3->4 auto-route fleet dispatch (strict cashReserve & 8-slot cap)
+    const activePortsById = Object.fromEntries(getActivePortsCatalog(e).map((p) => [p.id, p]));
     runEveningAutoFleetDispatch({
       econ: e,
       day,
@@ -955,14 +1012,25 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       getPortFreeSpace,
       estimateVoyage,
       removeWarehouseStock,
-      portsById: PORTS_BY_ID,
+      portsById: activePortsById,
+      pushGazette,
+    });
+
+    // Step F3 (v2.6 Phase 4): Auto-dispatch docked working fishing vessels (respects 150-coin safety pad)
+    runEveningFisheryAutoDispatch({
+      econ: e,
+      day,
+      gameState,
       pushGazette,
     });
 
     // Step G: Public reserve gentle refill from unsold NPC surplus (up to floor(0.125*Q), max cap 2Q)
-    for (const p of PORTS_CATALOG) {
-      for (const g of GOODS_CATALOG) {
-        const q = e.ports[p.id].quotes[g.id];
+    const activePortsRefill = getActivePortsCatalog(e);
+    const activeGoodsRefill = getActiveGoodsCatalog(e);
+    for (const p of activePortsRefill) {
+      for (const g of activeGoodsRefill) {
+        const q = e.ports[p.id]?.quotes?.[g.id];
+        if (!q) continue;
         const maxRes = g.normalFlow * 2;
         if (q.publicReserve < maxRes && (q.npcSupplyLeft || 0) > 0) {
           const refill = Math.min(
@@ -1072,7 +1140,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   function placeMarketOrder({ portId, goodId, side, qty }) {
     const e = getEcon();
     if (!e.marketOpen) return { ok: false, reason: '今日昏市已关盘，次日 07:00 晨市开盘后可继续下单' };
-    const good = GOODS_BY_ID[goodId];
+    const good = getAnyGoodSpec(goodId);
     const q = getQuote(portId, goodId);
     const n = Math.floor(qty);
     if (!good || !q || n <= 0) return { ok: false, reason: '无效订单参数' };
@@ -1448,11 +1516,18 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
    */
   function estimateVoyage({ fromPort, toPort, items = [], shipSlot = null }) {
     const e = getEcon();
-    const route = getRouteSpec(fromPort, toPort);
+    const route = getAnyRouteSpec(fromPort, toPort);
     if (!route) return { ok: false, reason: '请选择不同的起止港口' };
+    if (fromPort !== 'stillwater' && e.portsExt?.[fromPort]?.unlocked === false) {
+      return { ok: false, reason: '起运港尚未通航解锁' };
+    }
+    if (toPort !== 'stillwater' && e.portsExt?.[toPort]?.unlocked === false) {
+      return { ok: false, reason: '目的港尚未通航解锁（请先拼合远洋海图）' };
+    }
 
     const calCtx = getCalendarDayContext(gameState.data.worldSeed, gameState.data.day || 1);
-    const weatherMods = getWeatherVoyageModifiers(calCtx.calendarWeather, fromPort, toPort, items, GOODS_BY_ID);
+    const allGoodsMap = Object.fromEntries(getActiveGoodsCatalog(e).map((g) => [g.id, g]));
+    const weatherMods = getWeatherVoyageModifiers(calCtx.calendarWeather, fromPort, toPort, items, allGoodsMap);
 
     let totalSlots = 0;
     let totalUnits = 0;
@@ -1464,7 +1539,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     const detailItems = [];
 
     for (const raw of items) {
-      const good = GOODS_BY_ID[raw.goodId];
+      const good = getAnyGoodSpec(raw.goodId);
       const qty = Math.floor(raw.qty || 0);
       if (!good || qty <= 0) continue;
 
@@ -1483,6 +1558,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
 
       const fq = getQuote(fromPort, good.id);
       const tq = getQuote(toPort, good.id);
+      if (!fq || !tq) return { ok: false, reason: '所选港口暂未挂牌该商品' };
       let { exportTax } = getPortTaxRates(fromPort, e.charter.activeId, good.category);
       if (weatherMods.exemptFreshExportTax && fromPort === 'stillwater' && good.category === 'F') {
         exportTax = 0;
@@ -1495,7 +1571,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       if (raw.source === 'warehouse') {
         const avail = getWarehouseAvailableQty(fromPort, good.id);
         if (qty > avail) {
-          return { ok: false, reason: `${PORTS_BY_ID[fromPort]?.shortZh}港仓「${good.nameZh}」可用库存不足` };
+          return { ok: false, reason: `${getAnyPortSpec(fromPort)?.shortZh}港仓「${good.nameZh}」可用库存不足` };
         }
         const entry = getWarehouseSlotEntry(fromPort, good.id);
         unitBasis = Math.max(fq.bid, Math.round(entry?.avgCost || fq.bid));
@@ -1503,7 +1579,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         itemCashOut = itemExportTax;
       } else {
         if (qty > (fq.npcSupplyLeft || 0)) {
-          return { ok: false, reason: `${PORTS_BY_ID[fromPort]?.shortZh}可购「${good.nameZh}」仅余 ${fq.npcSupplyLeft} 件` };
+          return { ok: false, reason: `${getAnyPortSpec(fromPort)?.shortZh}可购「${good.nameZh}」仅余 ${fq.npcSupplyLeft} 件` };
         }
         const totalWithExp = roundMoneyCeil(fq.ask * qty * (1 + exportTax));
         itemExportTax = totalWithExp - fq.ask * qty;
@@ -1541,7 +1617,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     const shipExt = shipSlot ? e.merchantFleetExt?.[String(shipSlot)] : null;
     const destGuildLv = e.portsExt?.[toPort]?.guildLevel || 0;
     const heavyUnits = detailItems.reduce(
-      (s, it) => s + ((GOODS_BY_ID[it.goodId]?.cargoSlots || 1) >= 4 ? it.qty : 0),
+      (s, it) => s + ((getAnyGoodSpec(it.goodId)?.cargoSlots || 1) >= 4 ? it.qty : 0),
       0
     );
     const fixedFee = isEmptyReposition
@@ -1602,7 +1678,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       if (est.totalUnits > getPortFreeSpace(toPort)) {
         return {
           ok: false,
-          reason: `目的港「${PORTS_BY_ID[toPort]?.shortZh}」玩家港仓剩余空间不足（需 ${est.totalUnits}，余 ${getPortFreeSpace(toPort)}）`,
+          reason: `目的港「${getAnyPortSpec(toPort)?.shortZh}」玩家港仓剩余空间不足（需 ${est.totalUnits}，余 ${getPortFreeSpace(toPort)}）`,
         };
       }
       if (est.cashRequired > getAvailableCash()) {
@@ -1691,12 +1767,13 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     const destGrossByItem = {};
 
     for (const it of av.items || []) {
+      const gSpec = getAnyGoodSpec(it.goodId);
       const avail = getWarehouseAvailableQty(av.toPort, it.goodId);
       if (avail < it.qty) {
-        return { ok: false, reason: `目的港仓「${GOODS_BY_ID[it.goodId]?.nameZh}」数量不足` };
+        return { ok: false, reason: `目的港仓「${gSpec?.nameZh || it.goodId}」数量不足` };
       }
       const dq = getQuote(av.toPort, it.goodId);
-      const { importTax } = getPortTaxRates(av.toPort, e.charter.activeId, GOODS_BY_ID[it.goodId].category);
+      const { importTax } = getPortTaxRates(av.toPort, e.charter.activeId, gSpec?.category || 'M');
       const gross = dq.bid * it.qty;
       const afterTax = roundMoneyFloor(gross * (1 - importTax));
       destGrossByItem[it.goodId] = (destGrossByItem[it.goodId] || 0) + gross;
@@ -1706,13 +1783,14 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     }
 
     const baseNetProfit = grossNetAfterImport - totalCostBasis;
+    const allGoodsById = Object.fromEntries(getActiveGoodsCatalog(e).map((g) => [g.id, g]));
     const saleBonuses = applyRealizedSaleBonuses({
       econ: e,
       ship,
       arrivedVoyage: av,
       destGrossByItem,
       netProfit: baseNetProfit,
-      goodsById: GOODS_BY_ID,
+      goodsById: allGoodsById,
     });
     const guildRebateRate = getPortGuildRebateRate(e, av.toPort);
     const guildRebateCoins = guildRebateRate > 0 ? roundMoneyFloor(grossNetAfterImport * guildRebateRate) : 0;
@@ -1756,7 +1834,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     });
 
     pushGazette(
-      `💰 「${ship.nameZh}」${PORTS_BY_ID[av.toPort]?.shortZh}货单结案：税后实收 ${finalGrossNet} 贝币（净利 ${netProfit >= 0 ? '+' : ''}${netProfit}）。`,
+      `💰 「${ship.nameZh}」${getAnyPortSpec(av.toPort)?.shortZh}货单结案：税后实收 ${finalGrossNet} 贝币（净利 ${netProfit >= 0 ? '+' : ''}${netProfit}）。`,
       'trade'
     );
     notify(true);
@@ -2043,6 +2121,136 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   }
 
   // ---------------------------------------------------------------------------
+  // 5d. Phase 4: East Harbor Drydock, 2 Fishing Vessels, Wage-Jar Stewards & Far-Sea Ports
+  // ---------------------------------------------------------------------------
+  function buildDrydock() {
+    const res = buildEastHarborDrydock({
+      econ: getEcon(),
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function recordHandCatchForZone(speciesId, zoneId = 'near_shallows') {
+    const res = recordHandCatchSpecies({ econ: getEcon(), zoneId, speciesId });
+    if (res.added) notify();
+    return res;
+  }
+
+  function stakeFishingZone(zoneId) {
+    const res = stakeZoneCore({
+      econ: getEcon(),
+      zoneId,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function buildFishingVessel(vesselId) {
+    const res = buildVesselCore({
+      econ: getEcon(),
+      vesselId,
+      gameState,
+      getAvailableCash,
+      getWarehouseAvailableQty,
+      removeWarehouseStock,
+      goodsById: GOODS_BY_ID,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function configureFishingVessel(vesselId, patch = {}) {
+    const res = configureVesselCore({ econ: getEcon(), vesselId, patch });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function dispatchFishingVessel(vesselId, { zoneId = null, ecoMode } = {}) {
+    const res = dispatchVesselCore({
+      econ: getEcon(),
+      vesselId,
+      zoneId,
+      ecoMode,
+      day: gameState.data.day || 1,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function hireSteward(stewardId) {
+    const res = hireStewardCore({
+      econ: getEcon(),
+      stewardId,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function topUpStewardWageJar(stewardId, amount) {
+    const res = topUpWageJarCore({
+      econ: getEcon(),
+      stewardId,
+      amount,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function withdrawStewardWageJar(stewardId, amount = null) {
+    const res = withdrawWageJarCore({
+      econ: getEcon(),
+      stewardId,
+      amount,
+      gameState,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function configureSteward(stewardId, patch = {}) {
+    const res = configureStewardCore({ econ: getEcon(), stewardId, patch });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function assembleFarSeaChart(farPortId) {
+    const res = assembleFarSeaChartCore({
+      econ: getEcon(),
+      farPortId,
+      gameState,
+      getAvailableCash,
+      pushGazette,
+    });
+    if (res.ok) notify(true);
+    return res;
+  }
+
+  function getActivePorts() {
+    return getActivePortsCatalog(getEcon());
+  }
+
+  function getActiveGoods() {
+    return getActiveGoodsCatalog(getEcon());
+  }
+
+  // ---------------------------------------------------------------------------
   // 6. Autonomous Charter Scheduling & Zero-Bankruptcy Emergency Relief
   // ---------------------------------------------------------------------------
   function scheduleCharterChange(charterId) {
@@ -2123,6 +2331,13 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   // ---------------------------------------------------------------------------
   if (eventBus) {
     // BUG #3 FIX: `fish:sold` strictly tracks true old fish market sales & reads `totalEarned ?? price`!
+    eventBus.on('fish:caught', ({ entry } = {}) => {
+      if (!entry?.speciesId) return;
+      const pos = gameState.data.playerPos || {};
+      const zoneId = inferNearFishingZoneFromPosition(pos.x, pos.z);
+      recordHandCatchSpecies({ econ: getEcon(), zoneId, speciesId: entry.speciesId });
+    });
+
     eventBus.on('fish:sold', ({ price, totalEarned, count = 1, isCrop = false } = {}) => {
       if (isCrop) return;
       const e = getEcon();
@@ -2245,6 +2460,19 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     getTransferWarehouseFree,
     depositToTransferWarehouse,
     withdrawFromTransferWarehouse,
+    buildDrydock,
+    recordHandCatchForZone,
+    stakeFishingZone,
+    buildFishingVessel,
+    configureFishingVessel,
+    dispatchFishingVessel,
+    hireSteward,
+    topUpStewardWageJar,
+    withdrawStewardWageJar,
+    configureSteward,
+    assembleFarSeaChart,
+    getActivePorts,
+    getActiveGoods,
     scheduleCharterChange,
     canClaimEmergencyRelief,
     claimEmergencyRelief,

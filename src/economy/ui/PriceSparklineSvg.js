@@ -1,4 +1,4 @@
-import { PORTS_CATALOG } from '../../data/economyCatalog.js';
+import { getActivePortsCatalog } from '../core/farSeaVoyageEngine.js';
 
 /**
  * Pure Native SVG 14-Day Price Sparkline & Cross-Port Spread Strip
@@ -63,7 +63,7 @@ export function renderCrossPortSpreadChip(econ, goodId, originPortId) {
 
   let bestPort = null;
   let bestDiff = -Infinity;
-  for (const p of PORTS_CATALOG) {
+  for (const p of getActivePortsCatalog(econ)) {
     if (p.id === originPortId) continue;
     const bid = econ?.ports?.[p.id]?.quotes?.[goodId]?.bid;
     if (!Number.isFinite(bid)) continue;

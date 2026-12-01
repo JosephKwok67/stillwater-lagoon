@@ -2007,3 +2007,84 @@
   color: #1D6654;
   font-weight: 700;
 }
+
+
+/* =========================================================================
+   v2.6 Phase 4: East Harbor Drydock, 2 Fishing Vessels, Stewards & Far-Sea Charts
+   ========================================================================= */
+.eco-vessel-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #FAF3E3;
+  border: 1px solid #DFC69B;
+}
+
+.eco-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eco-zone-card {
+  background: #FAF3E3;
+  border: 1.5px solid #D3B383;
+  border-radius: 11px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.eco-zone-card.is-staked {
+  background: #EAF7F3;
+  border-color: #469B8E;
+}
+
+.eco-zone-card.is-locked {
+  opacity: 0.65;
+  background: #F2ECE0;
+}
+
+.eco-wage-jar-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #FFF6DF;
+  border: 1.5px solid #D99F45;
+}
+
+.eco-wage-jar-val {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4E2D0F;
+}
+
+.eco-wage-jar-val em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7A5428;
+}
+
+.eco-wage-jar-btns {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.eco-far-goods-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #FAF3E3;
+}

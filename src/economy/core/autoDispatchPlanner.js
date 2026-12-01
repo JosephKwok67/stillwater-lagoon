@@ -1,4 +1,5 @@
-import { GOODS_CATALOG, GOODS_BY_ID, SHIP_CARGO_SLOTS } from '../../data/economyCatalog.js';
+import { SHIP_CARGO_SLOTS } from '../../data/economyCatalog.js';
+import { getActiveGoodsCatalog, getAnyGoodSpec } from './farSeaVoyageEngine.js';
 
 /**
  * Pure Deterministic Auto-Route Planner (`src/economy/core/autoDispatchPlanner.js`).
@@ -10,6 +11,7 @@ import { GOODS_CATALOG, GOODS_BY_ID, SHIP_CARGO_SLOTS } from '../../data/economy
  */
 
 function pickBestManifestForLeg({
+  econ,
   fromPort,
   toPort,
   shipSlot,
@@ -31,7 +33,7 @@ function pickBestManifestForLeg({
     return { ok: false, pauseReason: 'CAP_REACHED' };
   }
 
-  const candidateGoods = GOODS_CATALOG.filter((g) => !whitelist || whitelist.has(g.id));
+  const candidateGoods = getActiveGoodsCatalog(econ).filter((g) => !whitelist || whitelist.has(g.id));
   if (!candidateGoods.length) {
     return { ok: false, pauseReason: 'NO_STOCK' };
   }
@@ -190,6 +192,7 @@ export function planAutoRouteLeg({
   const destFreeSpace = getPortFreeSpace(toPort);
 
   const plan = pickBestManifestForLeg({
+    econ,
     fromPort,
     toPort,
     shipSlot: ship.slot,
@@ -212,5 +215,5 @@ export function planAutoRouteLeg({
 }
 
 export function getLegGoodSpec(goodId) {
-  return GOODS_BY_ID[goodId] || null;
+  return getAnyGoodSpec(goodId);
 }

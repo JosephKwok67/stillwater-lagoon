@@ -27,6 +27,18 @@ import { renderTradeMapPanel } from '../economy/ui/TradeMapPanel.js';
 import { renderAutoRoutePanel, renderShipyardModsPanel } from '../economy/ui/FleetShipyardModal.js';
 import { renderMarketHeraldBanner, renderTavernHeraldPanel } from '../economy/ui/TavernHeraldPanel.js';
 import { renderPortGuildPanel } from '../economy/ui/PortGuildPanel.js';
+import {
+  renderDrydockFisheryPanel,
+  renderStewardsPanel,
+  renderFarSeaChartsPanel,
+} from '../economy/ui/FisheryStewardsPanel.js';
+import {
+  getAnyPortSpec,
+  getAnyGoodSpec,
+  getAnyRouteSpec,
+  getActivePortsCatalog,
+  getActiveGoodsCatalog,
+} from '../economy/core/farSeaVoyageEngine.js';
 import { PORTS_EXT_CONFIG } from '../economy/config/expansionConfig.js';
 
 /**
@@ -65,6 +77,7 @@ export function createEconomyModal({
   // Trade manifest builder state
   let tradeSubView = 'dispatch'; // 'dispatch' | 'autoroute' | 'shipyard'
   let tavernSubView = 'herald'; // 'herald' | 'guilds'
+  let fisherySubView = 'drydock'; // 'drydock' | 'stewards' | 'charts'
   let selectedGuildPortId = 'whitecliff';
   let selectedShipSlot = 1;
   let selectedDestPort = 'whitecliff';
@@ -140,7 +153,10 @@ export function createEconomyModal({
   // ---------------------------------------------------------------------------
   function renderMarketTab() {
     const e = economyEngine.getEcon();
-    const port = PORTS_BY_ID[selectedPortId] || PORTS_CATALOG[0];
+    const activePorts = getActivePortsCatalog(e);
+    const activeGoods = getActiveGoodsCatalog(e);
+    const port = getAnyPortSpec(selectedPortId) || activePorts[0];
+    if (!e.ports[selectedPortId]) selectedPortId = 'stillwater';
     const usedSlots = economyEngine.getPortUsedUnits(selectedPortId);
     const portCapacity = economyEngine.getPortCapacity
       ? economyEngine.getPortCapacity(selectedPortId)
@@ -163,7 +179,7 @@ export function createEconomyModal({
     }
     const fishPreview = economyEngine.previewPackBasketFish([...selectedFishUids]);
 
-    const filteredGoods = GOODS_CATALOG.filter(
+    const filteredGoods = activeGoods.filter(
       (g) => selectedCategory === 'ALL' || g.category === selectedCategory
     );
 
@@ -174,6 +190,7 @@ export function createEconomyModal({
     const rowsHtml = filteredGoods
       .map((g) => {
         const q = economyEngine.getQuote(selectedPortId, g.id);
+        if (!q) return '';
         const whQty = economyEngine.getWarehouseQty(selectedPortId, g.id);
         const whAvail = economyEngine.getWarehouseAvailableQty(selectedPortId, g.id);
         const isHeraldHot = Boolean(
@@ -206,9 +223,9 @@ export function createEconomyModal({
         return `
           <tr>
             <td class="eco-good-cell">
-              ${getGoodIconMarkup(g.id, 'eco-good-icon')}
+              ${getGoodIconMarkup(g.id, 'eco-good-icon', g)}
               <div>
-                <div class="eco-good-name">${g.nameZh}${isHeraldHot ? ' <span class="eco-herald-hot-tag">🔥晨报</span>' : ''}</div>
+                <div class="eco-good-name">${g.nameZh}${g.tier === 'far' ? ' <span class="eco-perk-pill">远洋特产</span>' : ''}${isHeraldHot ? ' <span class="eco-herald-hot-tag">🔥晨报</span>' : ''}</div>
                 <div class="eco-good-meta">
                   <span class="eco-cat-dot" style="background:${cat.color}"></span>${cat.nameZh} · 基价 ${g.basePrice} · ${g.cargoSlots}舱
                 </div>
@@ -308,9 +325,9 @@ export function createEconomyModal({
       ${renderAdvisorBanner('market', e.marketOpen ? 'happy' : 'thinking')}
       <div class="eco-subbar">
         <div class="eco-port-pills">
-          ${PORTS_CATALOG.map(
+          ${activePorts.map(
             (p) =>
-              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}"><img class="eco-port-emblem-sm" src="${p.emblem}" alt="${p.nameZh}" />${p.nameZh}</button>`
+              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}">${p.isFarSea ? (p.id === 'jade_glaze' ? '🏺 ' : '🌌 ') : `<img class="eco-port-emblem-sm" src="${p.emblem}" alt="${p.nameZh}" />`}${p.nameZh}</button>`
           ).join('')}
         </div>
         <div class="eco-wh-meter">
@@ -319,7 +336,7 @@ export function createEconomyModal({
       </div>
       <div class="eco-port-role">${port.roleZh}</div>
       <div class="eco-cat-row">
-        <button class="eco-cat-btn ${selectedCategory === 'ALL' ? 'active' : ''}" data-act="pick-cat" data-cat="ALL">全部 18 品</button>
+        <button class="eco-cat-btn ${selectedCategory === 'ALL' ? 'active' : ''}" data-act="pick-cat" data-cat="ALL">全部 ${activeGoods.length} 品</button>
         ${Object.values(CATEGORY_LABELS)
           .map(
             (c) =>
@@ -539,11 +556,13 @@ export function createEconomyModal({
   // ---------------------------------------------------------------------------
   function renderTradeTab() {
     const e = economyEngine.getEcon();
+    const activePorts = getActivePortsCatalog(e);
+    const activeGoods = getActiveGoodsCatalog(e);
     const ships = e.fleet.ships || [];
     const activeShip = ships.find((s) => s.slot === selectedShipSlot) || ships[0];
     const fromPortId = activeShip?.portId || 'stillwater';
-    if (selectedDestPort === fromPortId) {
-      selectedDestPort = PORTS_CATALOG.find((p) => p.id !== fromPortId)?.id || 'whitecliff';
+    if (selectedDestPort === fromPortId || !activePorts.some((p) => p.id === selectedDestPort)) {
+      selectedDestPort = activePorts.find((p) => p.id !== fromPortId)?.id || 'whitecliff';
     }
 
     const autoEnabledCount = ships.filter((s) => s.unlocked && e.merchantFleetExt?.[String(s.slot)]?.autoRoute?.enabled).length;
@@ -620,14 +639,14 @@ export function createEconomyModal({
       items: tradeManifest,
       shipSlot: selectedShipSlot,
     });
-    const route = getRouteSpec(fromPortId, selectedDestPort);
+    const route = getAnyRouteSpec(fromPortId, selectedDestPort);
     const slotsUsed = est.ok ? est.totalSlots : 0;
 
-    // Best arbitrage recommendations from current port!
+    // Best arbitrage recommendations from current port (including unlocked Far-Sea Ports & Goods!)
     const topTips = [];
-    for (const dest of PORTS_CATALOG) {
+    for (const dest of activePorts) {
       if (dest.id === fromPortId) continue;
-      for (const g of GOODS_CATALOG) {
+      for (const g of activeGoods) {
         const maxQty = Math.floor(SHIP_CARGO_SLOTS / g.cargoSlots);
         const test = economyEngine.estimateVoyage({
           fromPort: fromPortId,
@@ -682,9 +701,9 @@ export function createEconomyModal({
                     <div class="eco-form-row">
                       <label>目的港</label>
                       <select class="eco-select" id="eco-dest-port">
-                        ${PORTS_CATALOG.filter((p) => p.id !== fromPortId)
+                        ${activePorts.filter((p) => p.id !== fromPortId)
                           .map((p) => {
-                            const r = getRouteSpec(fromPortId, p.id);
+                            const r = getAnyRouteSpec(fromPortId, p.id);
                             return `<option value="${p.id}" ${p.id === selectedDestPort ? 'selected' : ''}>${p.nameZh}（${r?.travelDays}晨 · 运费${r?.fixedFee}）</option>`;
                           })
                           .join('')}
@@ -692,7 +711,7 @@ export function createEconomyModal({
                     </div>
                     <div class="eco-form-row">
                       <select class="eco-select" id="eco-trade-good">
-                        ${GOODS_CATALOG.map(
+                        ${activeGoods.map(
                           (g) =>
                             `<option value="${g.id}" ${g.id === tradeGoodId ? 'selected' : ''}>${g.nameZh}（${g.cargoSlots}舱 · 仓${economyEngine.getWarehouseAvailableQty(fromPortId, g.id)}）</option>`
                         ).join('')}
@@ -773,6 +792,36 @@ export function createEconomyModal({
       ${renderAdvisorBanner('tavern', 'happy')}
       ${subTabsHtml}
       ${renderTavernHeraldPanel({ econ: e, economyEngine, day })}
+    `;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3c: East Harbor Drydock, 2 Fishing Vessels, Wage-Jar Stewards & Far-Sea Charts
+  // ---------------------------------------------------------------------------
+  function renderFisheryTab() {
+    const e = economyEngine.getEcon();
+    const day = gameState.data.day || 1;
+    const subTabsHtml = `
+      <div class="eco-trade-subtabs">
+        <button class="eco-subtab-btn ${fisherySubView === 'drydock' ? 'active' : ''}" data-act="fishery-subview" data-sub="drydock" type="button">⚓ 干船坞与 2 艘渔船</button>
+        <button class="eco-subtab-btn ${fisherySubView === 'stewards' ? 'active' : ''}" data-act="fishery-subview" data-sub="stewards" type="button">🎩 两位工钱罐总管</button>
+        <button class="eco-subtab-btn ${fisherySubView === 'charts' ? 'active' : ''}" data-act="fishery-subview" data-sub="charts" type="button">🗺️ 远洋二港海图启航</button>
+      </div>
+    `;
+
+    let innerHtml = '';
+    if (fisherySubView === 'stewards') {
+      innerHtml = renderStewardsPanel({ econ: e, economyEngine });
+    } else if (fisherySubView === 'charts') {
+      innerHtml = renderFarSeaChartsPanel({ econ: e, economyEngine });
+    } else {
+      innerHtml = renderDrydockFisheryPanel({ econ: e, economyEngine, day });
+    }
+
+    bodyEl.innerHTML = `
+      ${renderAdvisorBanner('fishery', 'happy')}
+      ${subTabsHtml}
+      ${innerHtml}
     `;
   }
 
@@ -943,6 +992,7 @@ export function createEconomyModal({
     else if (activeTab === 'industry') renderIndustryTab();
     else if (activeTab === 'trade') renderTradeTab();
     else if (activeTab === 'tavern') renderTavernTab();
+    else if (activeTab === 'fishery') renderFisheryTab();
     else if (activeTab === 'civic') renderCivicTab();
     else renderLedgerTab();
   }
@@ -1092,7 +1142,54 @@ export function createEconomyModal({
         Number(btn.dataset.qty || 1)
       );
       if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
-      else toast(`📦 已从中转仓提取 ${GOODS_BY_ID[res.goodId]?.nameZh} ×${res.qty} 回主港仓。`, 'npc_harbormaster', 'happy');
+      else toast(`📦 已从中转仓提取 ${getAnyGoodSpec(res.goodId)?.nameZh} ×${res.qty} 回主港仓。`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'fishery-subview') {
+      fisherySubView = btn.dataset.sub || 'drydock';
+      render();
+    } else if (act === 'build-drydock') {
+      const res = economyEngine.buildDrydock();
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast('🏗️ 东港干船坞已实景落成！现可打造浅湾拖网艇与远洋冷链船！', 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'stake-zone') {
+      const res = economyEngine.stakeFishingZone(btn.dataset.zone);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast('🚩 已完成该水域海图定标，作业渔船现可扬帆前往！', 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'build-vessel') {
+      const res = economyEngine.buildFishingVessel(btn.dataset.vessel);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`🚢 「${res.spec.nameZh}」已下水停泊在东港干船坞旁！`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'dispatch-vessel') {
+      const res = economyEngine.dispatchFishingVessel(btn.dataset.vessel, { zoneId: btn.dataset.zone || null });
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast('🎣 作业渔船已出发，返港时标准鲜鱼将自动入静水港仓！', 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'hire-steward') {
+      const res = economyEngine.hireSteward(btn.dataset.steward);
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'thinking');
+      else toast(`🎩 「${res.spec.nameZh}」已登岛就职！向工钱罐存币并开启值守即可自动打理！`, 'npc_mayor', 'happy');
+      render();
+    } else if (act === 'steward-topup') {
+      const res = economyEngine.topUpStewardWageJar(btn.dataset.steward, Number(btn.dataset.amt || 150));
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'thinking');
+      else toast(`🏺 工钱罐预存成功！当前余额 ${res.wageJarCoins} 贝币。`, 'npc_mayor', 'happy');
+      render();
+    } else if (act === 'steward-withdraw') {
+      const res = economyEngine.withdrawStewardWageJar(btn.dataset.steward);
+      if (!res.ok) toast(res.reason, 'npc_mayor', 'thinking');
+      else toast(`💰 已从工钱罐全额取回 ${res.withdrawn} 贝币至主钱包！`, 'npc_mayor', 'happy');
+      render();
+    } else if (act === 'assemble-chart') {
+      const res = economyEngine.assembleFarSeaChart(btn.dataset.port);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`🗺️ 远洋海图拼合完成！「${res.spec.nameZh}」已正式通航并挂牌远洋特产！`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'jump-far-market') {
+      selectedPortId = btn.dataset.port || 'stillwater';
+      activeTab = 'market';
       render();
     } else if (act === 'far-port-hint') {
       const fp = PORTS_EXT_CONFIG[btn.dataset.port];
@@ -1237,6 +1334,21 @@ export function createEconomyModal({
       const slot = Number(t.dataset.slot);
       const legKey = t.dataset.leg;
       economyEngine.configureShipAutoRoute(slot, { [legKey]: { keepInWarehouse: Boolean(t.checked) } });
+      render();
+    } else if (t.dataset?.act === 'vessel-zone') {
+      economyEngine.configureFishingVessel(t.dataset.vessel, { targetZoneId: t.value || null });
+      render();
+    } else if (t.dataset?.act === 'vessel-eco') {
+      economyEngine.configureFishingVessel(t.dataset.vessel, { ecoMode: Boolean(t.checked) });
+      render();
+    } else if (t.dataset?.act === 'vessel-auto') {
+      economyEngine.configureFishingVessel(t.dataset.vessel, { autoDispatch: Boolean(t.checked) });
+      render();
+    } else if (t.dataset?.act === 'steward-toggle') {
+      economyEngine.configureSteward(t.dataset.steward, { enabled: Boolean(t.checked) });
+      render();
+    } else if (t.dataset?.act === 'steward-opt') {
+      economyEngine.configureSteward(t.dataset.steward, { [t.dataset.opt]: Boolean(t.checked) });
       render();
     }
   });
