@@ -4,6 +4,21 @@
 
 ---
 
+## [v2.7.0] - 2026-12-02（Blender 5.3 东港干船坞与双渔船水粉精模 · 南湾 3D 活体珊瑚礁与海域祝福 · 8 基座四季光晕 · 36 项《静水全成就手账》）
+- **Blender 5.3 Cycles 手绘水粉+AO 烘焙 3 套东港渔业精模（`art_pipeline/blender_ag/build_v27_fishery_glbs.py`、`src/town/harborFleet.js`、`src/core/assetRegistry.js`、`public/assets/models/manifest.json`）**：
+  - 将东港干船坞与两艘作业渔船由程序几何全面升级为单 Draw Call、零非流形（`non_mani = 0`）的 Blender 5.3 Cycles 烘焙 GLB：
+    - `prop_east_drydock.glb`（`2,968 tris`）：斜撑木构双联人字吊架、拼缝橡木甲板、红瓦工具棚、黄铜滑轮、绳缆木桶与暖光港灯；
+    - `prop_fishing_trawler.glb`（`1,176 tris`）：弧面海松绿木船壳、内嵌橡木甲板、红瓦驾驶舱、船尾渔网卷筒与木鱼篓；
+    - `prop_fishing_coldchain.glb`（`1,372 tris`）：流线深蓝远洋船壳、双层海松绿顶驾驶桥、冰蓝保温鱼舱盖、救生圈与雷达导航桅杆；
+  - 经前/后 3/4 双视角棚拍复检零穿模、零悬空后无缝热替换进东港深水海湾。
+- **放生回响 3D 活体珊瑚礁培育、3 日海域祝福与 8 处公共美化基座四季光晕（`src/systems/longTermEcologySystem.js`、`src/world/coralReef.js`、`src/town/plazaDecor.js`、`src/ui/v1HubModals.js`）**：
+  - 无缝对接既有 `Schema v9` `economy.longTermProgression` 字段（零存档结构破坏）；
+  - **南湾 3D 活体珊瑚礁（Stage 0–3，仅 3 个 `InstancedMesh` Draw Call）**：消耗放生回响在南湾浅海底实景培育 18 → 42 → 72 簇手绘粉/紫/松石珊瑚穹丘、鹿角珊瑚扇与金珠海星，Stage 2/3 清晨自动回馈 `+4 / +8` 放生回响并永久提升王冠大物概率，Stage 3 星夜泛起柔和荧光；
+  - **3 款 3 日海域祝福**（`顺风清潮祝福` / `王冠大物眷顾 +18%` / `海风丰饶祝福 +6 回响`）与 **8 处公共美化基座四季光晕涂装**（`春樱花蔓 / 夏夜萤灯 / 秋枫金穗 / 冬雪暖绒`，单 Draw Call 环绕光晕，首次 1 装饰章解锁后免费随心切换）。
+- **统一《静水群岛全成就手账（36 项）》（`src/data/achievementsCatalog.js`、`src/ui/compendiumModal.js`、`vite.config.js`）**：
+  - 渔村公告板（`J`）新增第 4 单行页签 **`🏆 36 成就手账`**（按需异步分包 `app-compendium` `4.26 kB gzip`，零主包负担），纯确定性实时追踪 6 大章节 × 6 项共 **36 项治愈里程碑**（垂钓图鉴、菜地料理阳光房、工坊干船坞三礁、商队改装远洋、酒馆商馆总管、邻里四季传奇）。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（32/32，含新增 `tests/v27.test.mjs`）共计 **46/46 全绿**；`npm run build` 零警告通过（PC 主入口 **`128.25 kB gzip`** `< 250 kB`）；`scripts/verify-v27-browser.mjs` `1440×900` 实机浏览器 QA 确认 3 套新 GLB 全员 200 加载，南湾 3D 活体珊瑚礁、东港 5 船同框精模、36 成就手账与公告板单行 4 页签全部 **0 报错**。
+
 ## [v2.6.0] - 2026-12-02（Phase 4 正式收官：东港 3D 干船坞与双渔船 · 手钓定标与生态护渔回响 · 两位工钱罐总管 · 远洋二港拼图通航）
 - **东港干船坞、手钓定标与 2 艘独立作业渔船（`src/economy/core/fisheryFleetEngine.js`、`src/town/harborFleet.js`、`src/main.js`）**：
   - **一次性买断东港干船坞（`3,000` 贝币）**：落成后立即在东港内湾实景呈现 3D 木构干船坞吊架与暖光泊位，解锁打造 **浅湾拖网艇（`f1_trawler`）** 与 **远洋冷链船（`f2_coldchain`）**（两艘渔船待命时随波浮于东港碧水、出航时自动离泊）；

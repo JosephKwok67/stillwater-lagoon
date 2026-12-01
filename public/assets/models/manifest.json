@@ -39,7 +39,10 @@
     "workshop_timber_salt": true,
     "workshop_artisan_bakery": true,
     "workshop_glass_pearl": true,
-    "workshop_provision_depot": true
+    "workshop_provision_depot": true,
+    "prop_east_drydock": true,
+    "prop_fishing_trawler": true,
+    "prop_fishing_coldchain": true
   },
   "props": {
     "rowboat_v1": true,

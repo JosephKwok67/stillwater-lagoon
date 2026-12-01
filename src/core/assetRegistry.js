@@ -222,6 +222,9 @@ export const MODEL_PATHS = {
     workshop_artisan_bakery: './assets/models/environment/workshop_artisan_bakery.glb',
     workshop_glass_pearl: './assets/models/environment/workshop_glass_pearl.glb',
     workshop_provision_depot: './assets/models/environment/workshop_provision_depot.glb',
+    prop_east_drydock: './assets/models/environment/prop_east_drydock.glb',
+    prop_fishing_trawler: './assets/models/environment/prop_fishing_trawler.glb',
+    prop_fishing_coldchain: './assets/models/environment/prop_fishing_coldchain.glb',
   },
   props: {
     rowboat_v1: './assets/models/props/rowboat_v1.glb',

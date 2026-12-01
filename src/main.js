@@ -12,6 +12,8 @@ import { createLagoonWater } from './water.js';
 import { createPlayerAvatar } from './player.js';
 import { createPointLightPool } from './core/lightPool.js';
 import { createSeasonalAtmosphereEffects } from './world/seasonalParticles.js';
+import { buildUnderwaterCoralReef } from './world/coralReef.js';
+import { createLongTermEcologySystem } from './systems/longTermEcologySystem.js';
 import { getSeasonVisualPalette } from './data/seasonPalettes.js';
 import { createEventBus } from './core/eventBus.js';
 import { createGameState } from './core/gameState.js';
@@ -438,6 +440,32 @@ fetchAssetManifest()
       );
     }
 
+    // v2.7.0: Blender 5.3 Cycles-baked East Harbor Drydock + 2 Working Fishing Vessels (1-Draw-Call GLBs!)
+    if (town.attachFisheryGlbs) {
+      const fisheryKeys = [
+        ['drydock', 'prop_east_drydock'],
+        ['trawler', 'prop_fishing_trawler'],
+        ['coldchain', 'prop_fishing_coldchain'],
+      ].filter(([, k]) => envFlags[k] && MODEL_PATHS.environment?.[k]);
+      if (fisheryKeys.length > 0) {
+        loadingCurtain.track(
+          Promise.all(
+            fisheryKeys.map(([slotKey, glbKey]) =>
+              loadIslandLandmarkGlb(MODEL_PATHS.environment[glbKey])
+                .then((data) => [slotKey, data?.model || null])
+                .catch((err) => {
+                  console.warn(`[GLB] ${glbKey} load failed:`, err);
+                  return [slotKey, null];
+                })
+            )
+          ).then((pairs) => {
+            const bundle = Object.fromEntries(pairs.filter(([, m]) => Boolean(m)));
+            if (Object.keys(bundle).length) town.attachFisheryGlbs(bundle);
+          })
+        );
+      }
+    }
+
     loadingCurtain.markAllQueued();
   })
   .catch(() => loadingCurtain.finishNow());
@@ -811,6 +839,13 @@ const kitchen = createLazyPanel(async () => {
 }, panelError);
 
 let plazaDecor;
+const coralReef = buildUnderwaterCoralReef(scene);
+gameplaySystems.longTermEcology = createLongTermEcologySystem({ gameState, eventBus });
+const syncCoralReefVisuals = () => coralReef.syncStage(gameplaySystems.longTermEcology.getCoralStage());
+syncCoralReefVisuals();
+eventBus.on('ecology:coralChanged', syncCoralReefVisuals);
+eventBus.on('state:changed', syncCoralReefVisuals);
+
 const syncFleet = () => town.syncFleetVisuals?.(
   gameState.data.economy.fleet.ships,
   gameState.data.economy.charter.activeId,
@@ -2005,6 +2040,7 @@ function animate() {
     companion.root.visible && !isWalking ? companion.pos : null,
     atmosphere.state.nightGlow
   );
+  coralReef.update(elapsed, atmosphere.state.nightGlow || 0);
   ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
 
   // Live ecological depth zone HUD indicator (4 Hz, zero allocations!)

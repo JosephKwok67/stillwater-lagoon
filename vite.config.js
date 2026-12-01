@@ -29,6 +29,7 @@ export default defineConfig({
             return 'app-economy-panel';
           }
           if (id.endsWith('/src/ui/homeDecorModal.js') || id.endsWith('/src/ui/homeDecorModal.css')) return 'app-home-decor';
+          if (id.endsWith('/src/ui/compendiumModal.js') || id.endsWith('/src/data/achievementsCatalog.js')) return 'app-compendium';
           if (id.endsWith('/src/ui/farmModal.js')) return 'app-farm-panel';
           if (
             id.includes('/src/noise.js') ||
@@ -38,8 +39,10 @@ export default defineConfig({
             id.includes('/src/systems/farmSystem.js') ||
             id.includes('/src/systems/homeDecorSystem.js') ||
             id.includes('/src/systems/seasonSystem.js') ||
+            id.includes('/src/systems/longTermEcologySystem.js') ||
             id.includes('/src/data/seasonPalettes.js') ||
             id.includes('/src/world/seasonalParticles.js') ||
+            id.includes('/src/world/coralReef.js') ||
             id.includes('/src/core/lightPool.js')
           ) {
             return 'app-seasons';

@@ -2210,9 +2210,15 @@ body,
 }
 
 .hub-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+
+.hub-tabs > .hub-tab-btn,
+.hub-tabs > .farm-tab-btn {
+  flex: 1 1 0;
+  white-space: nowrap;
 }
 
 .hub-tab-btn {
@@ -3968,4 +3974,247 @@ body.touch-ui-active .tutorial-guide {
   font-size: 10px;
   color: #7A5C3D;
   margin-top: 2px;
+}
+
+
+/* =========================================================================
+   v2.7.0: 3D Coral Reef, Sea Blessings, Pedestal Skins & 36 Achievements Compendium
+   ========================================================================= */
+.hub-v27-box {
+  margin-top: 10px;
+}
+
+.hub-coral-grid,
+.hub-bless-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hub-coral-card {
+  background: #FFFDF7;
+  border: 1.5px solid #D3B383;
+  border-radius: 11px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-coral-card.unlocked {
+  background: #E9F7F3;
+  border-color: #469B8E;
+}
+
+.hub-coral-card.next {
+  background: #FFF6DF;
+  border-color: #D9953B;
+}
+
+.hub-coral-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #36200F;
+}
+
+.hub-pedestal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hub-pedestal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #FFFDF7;
+  border: 1px solid #DCC297;
+  font-size: 12px;
+  color: #3D2512;
+}
+
+.hub-skin-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hub-skin-pill {
+  appearance: none;
+  border: 1.5px solid #CCA876;
+  background: #FAF2E0;
+  color: #4B311A;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.hub-skin-pill.active {
+  background: #2F8D82;
+  border-color: #1D6159;
+  color: #FFFDF8;
+}
+
+.comp-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: linear-gradient(90deg, #FFF5DB 0%, #FCE7B8 100%);
+  border: 1.5px solid #D99A42;
+  margin-bottom: 10px;
+}
+
+.comp-hero-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #442810;
+}
+
+.comp-hero-sub {
+  font-size: 11px;
+  color: #6B4D2E;
+  margin-top: 3px;
+}
+
+.comp-hero-ring {
+  min-width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #2C877C;
+  color: #FFFDF7;
+  border: 3px solid #F6D888;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.comp-chap-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.comp-chap-btn {
+  appearance: none;
+  border: 1.5px solid #C8A474;
+  background: #FFFDF7;
+  color: #4B321C;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.comp-chap-btn.active {
+  background: #2E8B80;
+  border-color: #1D6058;
+  color: #FFFDF8;
+}
+
+.comp-ach-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.comp-ach-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #FAF3E4;
+  border: 1.5px solid #D6B98C;
+}
+
+.comp-ach-card.is-unlocked {
+  background: #E9F7F3;
+  border-color: #43998C;
+}
+
+.comp-ach-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #FFFDF7;
+  border: 1.5px solid #D5B27E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.comp-ach-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.comp-ach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #36200F;
+}
+
+.comp-ach-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #F1E1C2;
+  color: #5D3C1D;
+  white-space: nowrap;
+}
+
+.comp-ach-badge.done {
+  background: #FDECC2;
+  border: 1px solid #D99F38;
+  color: #844E0A;
+}
+
+.comp-ach-desc {
+  font-size: 11px;
+  color: #6B5139;
+  line-height: 1.35;
+}
+
+.comp-ach-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(126, 78, 37, 0.16);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.comp-ach-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3FA094 0%, #277B72 100%);
+  border-radius: 999px;
 }

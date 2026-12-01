@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createDecorBatch } from './plazaDecorMeshes.js';
+import { PEDESTAL_SKINS_BY_ID } from '../systems/longTermEcologySystem.js';
 
 const PAIRS = [['archway', 'bunting'], ['fountain', 'clock_planter'], ['blossom_tree', 'gazebo']];
 const SITES = [
@@ -43,6 +44,22 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
   base.receiveShadow = true;
   base.frustumCulled = false;
   town.inlandVisualGroup.add(base);
+
+  // v2.7 Single-Draw-Call Seasonal Halo Rings for customized plaza monuments
+  const haloGeo = new THREE.TorusGeometry(0.95, 0.065, 8, 24);
+  haloGeo.rotateX(Math.PI * 0.5);
+  const haloMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: new THREE.Color(0xfff1cc),
+    emissiveIntensity: 0.45,
+    roughness: 0.45,
+  });
+  const seasonHalos = new THREE.InstancedMesh(haloGeo, haloMat, sites.length);
+  seasonHalos.name = 'V27_Pedestal_Season_Glows';
+  seasonHalos.frustumCulled = false;
+  seasonHalos.count = 0;
+  town.inlandVisualGroup.add(seasonHalos);
+  const haloColorTmp = new THREE.Color();
   const transform = new THREE.Object3D();
   let panel;
   let openSerial = 0;
@@ -64,6 +81,8 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
 
   function render() {
     base.count = 0;
+    seasonHalos.count = 0;
+    const skinsMap = gameState.data.economy?.longTermProgression?.pedestalSeasons || {};
     for (const batch of batches) if (batch) batch.mesh.count = 0;
     for (const site of sites) {
       transform.position.copy(site.position);
@@ -73,6 +92,14 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
       if (built(site) && batch) {
         batch.variants.setX(batch.mesh.count, batch.ids.indexOf(site.model));
         batch.mesh.setMatrixAt(batch.mesh.count++, transform.matrix);
+        const skinSpec = PEDESTAL_SKINS_BY_ID[skinsMap[site.id]];
+        if (skinSpec) {
+          transform.position.y = site.position.y + 0.09;
+          transform.updateMatrix();
+          seasonHalos.setMatrixAt(seasonHalos.count, transform.matrix);
+          seasonHalos.setColorAt(seasonHalos.count, haloColorTmp.setHex(skinSpec.glowHex));
+          seasonHalos.count++;
+        }
         if (!site.circles.length) {
           for (const [x, z, radius] of COLLISION[site.model]) {
             const loc = new THREE.Vector3(x, 0, z).applyMatrix4(transform.matrix);
@@ -87,6 +114,8 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
       }
     }
     base.instanceMatrix.needsUpdate = true;
+    seasonHalos.instanceMatrix.needsUpdate = true;
+    if (seasonHalos.instanceColor) seasonHalos.instanceColor.needsUpdate = true;
     for (const batch of batches) if (batch) {
       batch.variants.needsUpdate = true;
       batch.mesh.instanceMatrix.needsUpdate = true;
@@ -129,6 +158,7 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
   }
   restore();
   let decorState = gameState.data.plazaDecor;
+  eventBus.on('ecology:pedestalSkinChanged', () => render());
   eventBus.on('state:changed', () => {
     if (decorState !== gameState.data.plazaDecor) {
       decorState = gameState.data.plazaDecor;

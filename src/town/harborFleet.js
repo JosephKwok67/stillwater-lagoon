@@ -454,5 +454,28 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
       fisheryVisuals.coldchain.rotation.z = Math.cos(elapsed * 1.05 + 1.1) * 0.024;
     }
   }
-  return { attach, sync, update, colliders };
+  function attachFisheryGlbs({ drydock = null, trawler = null, coldchain = null } = {}) {
+    if (!fisheryVisuals) return false;
+    let swapped = 0;
+    const swapChildren = (container, glbModel, keepLight = null) => {
+      if (!container || !glbModel) return false;
+      const toRemove = container.children.filter((c) => c !== keepLight);
+      for (const old of toRemove) container.remove(old);
+      const clone = glbModel.clone(true);
+      clone.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+        }
+      });
+      container.add(clone);
+      return true;
+    };
+    if (swapChildren(fisheryVisuals.drydock, drydock, fisheryVisuals.drydockLight)) swapped++;
+    if (swapChildren(fisheryVisuals.trawler, trawler)) swapped++;
+    if (swapChildren(fisheryVisuals.coldchain, coldchain)) swapped++;
+    return swapped > 0;
+  }
+
+  return { attach, attachFisheryGlbs, sync, update, colliders };
 }

@@ -40,6 +40,8 @@ export function createV1HubModals({
   let hubOpen = false;
   let ecoOpen = false;
   let activeTab = 'requests';
+  let activeAchievementChapter = 'ALL';
+  let compendiumModPromise = null;
 
   function updateNotificationBadges() {
     if (!hubBadgeDot) return;
@@ -308,6 +310,155 @@ export function createV1HubModals({
         </div>
       `;
       hubBodyEl.appendChild(festBox);
+
+      // v2.7.0: 3-Stage 3D Living Underwater Coral Reef, 3-Day Sea Blessings & 8 Plaza Pedestal Seasonal Skins!
+      const ltEco = systems.longTermEcology;
+      if (ltEco) {
+        const coralStage = ltEco.getCoralStage();
+        const haveEcho = Number(gameState.data.echoPoints) || 0;
+        const coralBox = document.createElement('div');
+        coralBox.className = 'hub-festival-shelf hub-v27-box';
+        coralBox.innerHTML = `
+          <div class="hub-req-title">🪸 南湾 3D 活体珊瑚礁培育（当前 Stage ${coralStage} / 3）</div>
+          <div class="hub-run-sub">用放生回响在南湾水底培育实景彩色珊瑚礁群，满级于星夜泛起柔和荧光，并每日清晨自动回馈回响！</div>
+          <div class="hub-coral-grid">
+            ${ltEco.CORAL_REEF_STAGES.map((cs) => {
+              const done = coralStage >= cs.stage;
+              const isNext = coralStage + 1 === cs.stage;
+              const canDo = isNext && haveEcho >= cs.costEcho;
+              return `
+                <div class="hub-coral-card ${done ? 'unlocked' : isNext ? 'next' : 'locked'}">
+                  <div class="hub-coral-head">
+                    <b>${cs.icon} Stage ${cs.stage} · ${cs.titleZh}</b>
+                    <span class="${done ? 'hub-done-pill' : 'hub-locked-pill'}">${done ? '已繁盛 ✓' : `${cs.costEcho} 回响`}</span>
+                  </div>
+                  <div class="hub-req-desc">${cs.summaryZh}</div>
+                  <div class="hub-stage-effect">${cs.perkZh}</div>
+                  ${
+                    isNext
+                      ? `<button type="button" class="hub-action-btn ${canDo ? 'primary' : 'disabled'}" data-lt-act="cultivate-coral" ${canDo ? '' : 'disabled'}>${canDo ? `🪸 注入 ${cs.costEcho} 回响培育` : `还差 ${cs.costEcho - haveEcho} 回响`}</button>`
+                      : ''
+                  }
+                </div>`;
+            }).join('')}
+          </div>
+        `;
+        coralBox.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-lt-act="cultivate-coral"]');
+          if (!btn) return;
+          const res = ltEco.cultivateCoralReef();
+          if (!res.ok) showToast({ text: res.reason, portrait: 'npc_lighthouse', mood: 'neutral' });
+          else {
+            showToast({ text: `🪸 南湾水底已绽放「${res.spec.titleZh}」！快划船俯瞰清澈海床吧！`, portrait: 'npc_lighthouse', mood: 'happy' });
+            renderHubContent();
+            updateNotificationBadges();
+          }
+        });
+        hubBodyEl.appendChild(coralBox);
+
+        // Sea Blessings (3-day echo blessings)
+        const activeBless = ltEco.getActiveBlessing(gameState.data.day || 1);
+        const blessBox = document.createElement('div');
+        blessBox.className = 'hub-festival-shelf hub-v27-box';
+        blessBox.innerHTML = `
+          <div class="hub-req-title">✨ 静水海域祝福（3 日灵气祈福${activeBless ? ` · 当前生效：${activeBless.icon} ${activeBless.nameZh}（余 ${activeBless.daysLeft} 日）` : ''}）</div>
+          <div class="hub-bless-grid">
+            ${ltEco.SEA_BLESSINGS.map((b) => {
+              const isOn = activeBless?.id === b.id;
+              const canPray = haveEcho >= b.costEcho && !(isOn && activeBless.daysLeft >= 3);
+              return `
+                <div class="hub-coral-card ${isOn ? 'unlocked' : ''}">
+                  <div class="hub-coral-head"><b>${b.icon} ${b.nameZh}</b><span class="hub-locked-pill">${b.costEcho} 回响 · 3日</span></div>
+                  <div class="hub-req-desc">${b.descZh}</div>
+                  <button type="button" class="hub-action-btn ${canPray ? 'primary' : 'disabled'}" data-bless-id="${b.id}" ${canPray ? '' : 'disabled'}>
+                    ${isOn ? `生效中（余 ${activeBless.daysLeft} 日）` : `祈福开启（${b.costEcho} 回响）`}
+                  </button>
+                </div>`;
+            }).join('')}
+          </div>
+        `;
+        blessBox.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-bless-id]');
+          if (!btn) return;
+          const res = ltEco.activateSeaBlessing(btn.dataset.blessId);
+          if (!res.ok) showToast({ text: res.reason, portrait: 'npc_lighthouse', mood: 'neutral' });
+          else {
+            showToast({ text: `✨ 「${res.blessing.nameZh}」已降临静水群岛（持续 3 天）！`, portrait: 'npc_lighthouse', mood: 'happy' });
+            renderHubContent();
+          }
+        });
+        hubBodyEl.appendChild(blessBox);
+
+        // 8 Public Monument Pedestal Seasonal Skins
+        const builtSites = [
+          ['market_arch', '市集花藤拱门'],
+          ['market_fountain', '广场海豚喷泉'],
+          ['market_clock', '广场时钟花箱'],
+          ['market_bunting', '市集彩旗灯串'],
+          ['bay_tree', '南湾花树石坛'],
+          ['bay_gazebo', '南湾休憩凉亭'],
+          ['harbor_arch', '东港迎客拱门'],
+          ['harbor_bunting', '东港彩旗灯串'],
+        ].filter(([id]) => Boolean(gameState.data.plazaDecor?.[id]));
+        const skinsMap = ltEco.getState()?.pedestalSeasons || {};
+        const badgesAvail = Number(gameState.data.economy?.decorationBadges) || 0;
+        const skinBox = document.createElement('div');
+        skinBox.className = 'hub-festival-shelf hub-v27-box';
+        skinBox.innerHTML = `
+          <div class="hub-req-title">🎀 公共美化基座四季光晕涂装（已建 ${builtSites.length}/8 · 现有装饰章 ×${badgesAvail}）</div>
+          <div class="hub-run-sub">首次为已建广场摆件解锁四季光晕需 1 枚街区装饰章，解锁后可在春樱/夏灯/秋枫/冬雪间免费随心切换！</div>
+          ${
+            builtSites.length
+              ? `<div class="hub-pedestal-list">
+                  ${builtSites
+                    .map(([sid, label]) => {
+                      const curSkin = skinsMap[sid] || null;
+                      return `
+                        <div class="hub-pedestal-row">
+                          <b>${label}</b>
+                          <div class="hub-skin-btns">
+                            ${ltEco.PEDESTAL_SEASON_SKINS.map(
+                              (sk) =>
+                                `<button type="button" class="hub-skin-pill ${curSkin === sk.id ? 'active' : ''}" data-ped-site="${sid}" data-ped-skin="${sk.id}">${sk.icon} ${sk.nameZh}</button>`
+                            ).join('')}
+                          </div>
+                        </div>`;
+                    })
+                    .join('')}
+                </div>`
+              : '<div class="hub-run-sub">尚未建成广场摆件——靠近市集广场、南湾或东港基座按 E 消耗 1 枚装饰章落成后即可在此换装四季光晕！</div>'
+          }
+        `;
+        skinBox.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-ped-site]');
+          if (!btn) return;
+          const res = ltEco.applyPedestalSeasonSkin(btn.dataset.pedSite, btn.dataset.pedSkin);
+          if (!res.ok) showToast({ text: res.reason, portrait: 'npc_mayor', mood: 'neutral' });
+          else {
+            showToast({ text: `🎀 已为该广场摆件换上「${res.skin.nameZh}」四季光晕！`, portrait: 'npc_mayor', mood: 'happy' });
+            renderHubContent();
+          }
+        });
+        hubBodyEl.appendChild(skinBox);
+      }
+    } else if (activeTab === 'achievements') {
+      if (hubTitleEl) hubTitleEl.textContent = '《静水群岛全成就手账》 · 36 项治愈里程碑';
+      hubBodyEl.innerHTML = '<div class="hub-run-sub" style="padding:16px;text-align:center;">正在翻开静水羊皮纸成就手账...</div>';
+      compendiumModPromise ??= import('./compendiumModal.js');
+      compendiumModPromise
+        .then(({ renderCompendiumAchievementsMarkup }) => {
+          if (activeTab !== 'achievements' || !hubOpen) return;
+          hubBodyEl.innerHTML = renderCompendiumAchievementsMarkup(gameState.data, activeAchievementChapter);
+          hubBodyEl.querySelectorAll('[data-comp-chap]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              activeAchievementChapter = btn.dataset.compChap || 'ALL';
+              renderHubContent();
+            });
+          });
+        })
+        .catch((err) => {
+          console.error('[Compendium]', err);
+        });
     } else if (activeTab === 'neighbors') {
       if (hubTitleEl) hubTitleEl.textContent = '渔村邻里羁绊与特权';
       const tip = document.createElement('div');

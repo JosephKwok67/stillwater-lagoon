@@ -1086,6 +1086,9 @@ export function buildLakesideTown(scene) {
     attachMerchantSchoonerGlb(schoonerAsset) {
       return islandLandmarks.attachMerchantSchoonerGlb(schoonerAsset);
     },
+    attachFisheryGlbs(fisheryAssets) {
+      return islandLandmarks.attachFisheryGlbs?.(fisheryAssets) || false;
+    },
     syncFleetVisuals(...args) {
       islandLandmarks.syncFleetVisuals?.(...args);
     },

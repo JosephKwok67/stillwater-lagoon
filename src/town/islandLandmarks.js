@@ -635,6 +635,10 @@ export function buildIslandLandmarksSystem({
     return fleet.attach(asset.model);
   }
 
+  function attachFisheryGlbs(assets) {
+    return fleet.attachFisheryGlbs?.(assets) || false;
+  }
+
   return {
     landmarkAnchors,
     schoonerWaterColliders,
@@ -642,6 +646,7 @@ export function buildIslandLandmarksSystem({
     attachVacantWorkshopGlbs,
     syncBuiltWorkshops,
     attachMerchantSchoonerGlb,
+    attachFisheryGlbs,
     syncFleetVisuals: fleet.sync,
 
     update(dt, elapsedTime) {
