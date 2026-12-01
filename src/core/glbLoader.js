@@ -256,10 +256,14 @@ export function loadTreeGlb(url) {
             m.metalness = 0.0;
           }
           if (isFoliage) {
+            const isDeciduous = /alder/i.test(String(url || ''));
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uTime = meadowUniforms.uTime;
               shader.uniforms.uWindDir = meadowUniforms.uWindDir;
               shader.uniforms.uWindStrength = meadowUniforms.uWindStrength;
+              shader.uniforms.uSeasonTint = isDeciduous ? meadowUniforms.uAlderTint : meadowUniforms.uConiferTint;
+              shader.uniforms.uSeasonMix = isDeciduous ? meadowUniforms.uAlderMix : { value: 0.0 };
+              shader.uniforms.uWinterFrost = meadowUniforms.uWinterFrost;
               shader.vertexShader = shader.vertexShader
                 .replace(
                   '#include <common>',
@@ -267,6 +271,7 @@ export function loadTreeGlb(url) {
                   uniform float uTime;
                   uniform vec2 uWindDir;
                   uniform float uWindStrength;
+                  varying float vTreeUpNormal;
                   `
                 )
                 .replace(
@@ -282,11 +287,38 @@ export function loadTreeGlb(url) {
                     float amp = 0.065 * uWindStrength * tW * tW;
                     transformed.x += uWindDir.x * gust * amp;
                     transformed.z += uWindDir.y * gust * amp;
+                    vTreeUpNormal = clamp(objectNormal.y, 0.0, 1.0);
+                  }
+                  `
+                );
+              shader.fragmentShader = shader.fragmentShader
+                .replace(
+                  '#include <common>',
+                  `#include <common>
+                  uniform vec3 uSeasonTint;
+                  uniform float uSeasonMix;
+                  uniform float uWinterFrost;
+                  varying float vTreeUpNormal;
+                  `
+                )
+                .replace(
+                  '#include <color_fragment>',
+                  `#include <color_fragment>
+                  if (uSeasonMix > 0.01) {
+                    float leafLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+                    vec3 remapped = leafLum * uSeasonTint * 2.15;
+                    diffuseColor.rgb = mix(diffuseColor.rgb, remapped, uSeasonMix);
+                  } else {
+                    diffuseColor.rgb *= uSeasonTint;
+                  }
+                  if (uWinterFrost > 0.01) {
+                    float snowCap = smoothstep(0.42, 0.86, vTreeUpNormal) * uWinterFrost;
+                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.97), snowCap * 0.62);
                   }
                   `
                 );
             };
-            m.customProgramCacheKey = () => 'coastal_tree_foliage_sway_v1';
+            m.customProgramCacheKey = () => `coastal_tree_foliage_sway_v2_${isDeciduous ? 'dec' : 'con'}`;
           }
           return m;
         };

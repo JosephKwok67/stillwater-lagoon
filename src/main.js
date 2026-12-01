@@ -5,11 +5,14 @@ import { underwaterSharedUniforms } from './underwaterMaterial.js';
 import { createAtmosphereSystem, WEATHER_PRESETS } from './atmosphere.js';
 import { buildLagoonEnvironment } from './environment.js';
 import { buildLakesideTown } from './town.js';
-import { buildMeadowGrass } from './grass.js';
+import { buildMeadowGrass, setMeadowSeasonPalette } from './grass.js';
 import { buildAquaticEcosystem, buildSwimmingCompanion } from './wildlife.js';
 import { createPlayableBoat } from './boat.js';
 import { createLagoonWater } from './water.js';
 import { createPlayerAvatar } from './player.js';
+import { createPointLightPool } from './core/lightPool.js';
+import { createSeasonalAtmosphereEffects } from './world/seasonalParticles.js';
+import { getSeasonVisualPalette } from './data/seasonPalettes.js';
 import { createEventBus } from './core/eventBus.js';
 import { createGameState } from './core/gameState.js';
 import { createInteractionSystem } from './core/interactionSystem.js';
@@ -23,11 +26,9 @@ import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
 import { createDayCycleModals } from './ui/dayCycleModals.js';
 import { createV1HubModals } from './ui/v1HubModals.js';
-import { createFarmModal } from './ui/farmModal.js';
 import { createLoadingCurtain } from './ui/loadingCurtain.js';
 import { createTutorialGuide } from './ui/tutorialGuide.js';
 import { createTouchControls } from './ui/touchControls.js';
-import { createEconomyModal } from './ui/economyModal.js';
 import { syncDeliveredGoodsIcons } from './data/economyCatalog.js';
 import { loadIslandWorldData } from './world/islandData.js';
 import { installGameplaySystems } from './systems/index.js';
@@ -70,9 +71,9 @@ const voiceBlip = createVoiceBlip(audioEngine);
 const dialogueSystem = createDialogueSystem({ voiceBlip, eventBus });
 
 const QUALITY_PROFILES = {
-  high: { maxDpr: 2.0, shadowSize: 2048, refractionScale: 0.75, grassScale: 1.0 },
-  balanced: { maxDpr: 1.5, shadowSize: 1024, refractionScale: 0.55, grassScale: 0.75 },
-  low: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.45, grassScale: 0.48 },
+  high: { maxDpr: 2.0, shadowSize: 2048, refractionScale: 0.75, grassScale: 1.0, maxLights: 8, fxScale: 1.0 },
+  balanced: { maxDpr: 1.5, shadowSize: 1024, refractionScale: 0.55, grassScale: 0.75, maxLights: 5, fxScale: 0.65 },
+  low: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.45, grassScale: 0.48, maxLights: 0, fxScale: 0.38 },
 };
 
 function detectDefaultQuality() {
@@ -176,8 +177,10 @@ const gameplaySystems = installGameplaySystems({
 town.syncHomeAquarium(gameState.data.aquariumFish);
 atmosphere.applyPreset(gameState.data.weather);
 
-// Objects strictly inland (never underwater): skipped in water's off-screen refraction pass!
-const refractionHiddenObjects = [town.inlandVisualGroup, townNpcs.root];
+// Objects strictly inland or atmospheric FX: skipped in water's off-screen refraction pass!
+const seasonalFX = createSeasonalAtmosphereEffects(scene);
+const lightPool = createPointLightPool(scene, { maxActive: QUALITY_PROFILES[activeQualityKey].maxLights });
+const refractionHiddenObjects = [town.inlandVisualGroup, townNpcs.root, seasonalFX.root];
 
 if (gameState.data.playerMode === 'walking') {
   const dock = town.docks.find((d) => d.id === gameState.data.mooredDockId) || town.docks[0];
@@ -523,6 +526,8 @@ function applyQualityPreset(key, persist = true) {
   water.resize(w, h, dpr);
   atmosphere.setShadowQuality(profile.shadowSize);
   meadow.setQualityScale(profile.grassScale);
+  seasonalFX.setQualityScale(profile.fxScale);
+  lightPool.setMaxActive(profile.maxLights);
   town.setQuality(activeQualityKey);
 
   if (persist) {
@@ -550,12 +555,52 @@ const CLOCK_PHASE_SVGS = {
     '<svg viewBox="0 0 20 20" fill="none"><path d="M13.8 13.4A5.4 5.4 0 0 1 7.6 4.6A5.6 5.6 0 1 0 15.4 12.4C14.9 12.9 14.4 13.2 13.8 13.4Z" fill="#F2D479" stroke="#8C6B28" stroke-width="1.3" stroke-linejoin="round"/><circle cx="14.6" cy="5.6" r="1.1" fill="#F2D479"/></svg>',
 };
 
+const btnWeatherFollowAuto = document.getElementById('btn-weather-follow-auto');
+const seasonPreviewButtons = document.querySelectorAll('.season-btn[data-season-preview]');
+const _terrainGrassTarget = new THREE.Color('#ffffff');
+let _terrainGrassMixTarget = 0.0;
+let _terrainFrostTarget = 0.0;
+
+function getActiveVisualSeasonId() {
+  const ov = gameState.data.world?.visualSeasonOverride || 'auto';
+  if (ov !== 'auto') return ov;
+  return gameClock.getTodayCalendarContext().seasonId;
+}
+
+function syncSeasonVisuals(instant = false) {
+  const ov = gameState.data.world?.visualSeasonOverride || 'auto';
+  seasonPreviewButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.seasonPreview === ov);
+  });
+  const activeSeasonId = getActiveVisualSeasonId();
+  const pal = getSeasonVisualPalette(activeSeasonId);
+  setMeadowSeasonPalette(pal, instant);
+  _terrainGrassTarget.set(pal.terrainGrassTint || '#ffffff');
+  _terrainGrassMixTarget = Number(pal.terrainGrassMix) || 0.0;
+  _terrainFrostTarget = Number(pal.winterFrost) || 0.0;
+  if (instant) {
+    underwaterSharedUniforms.uSeasonGrassTint.value.copy(_terrainGrassTarget);
+    underwaterSharedUniforms.uSeasonGrassMix.value = _terrainGrassMixTarget;
+    underwaterSharedUniforms.uWinterFrost.value = _terrainFrostTarget;
+  }
+}
+
 function syncDayBadgeUI(day, clk) {
-  if (hudDayNumEl) hudDayNumEl.textContent = `第 ${day} 天`;
-  if (hudClockTimeEl) hudClockTimeEl.textContent = clk.timeText;
+  const s = clk?.season;
+  if (hudDayNumEl) {
+    const nextLabel = s ? `${s.icon} ${s.dateBadgeZh}` : `第 ${day} 天`;
+    if (hudDayNumEl.textContent !== nextLabel) hudDayNumEl.textContent = nextLabel;
+  }
+  if (hudClockTimeEl && hudClockTimeEl.textContent !== clk.timeText) {
+    hudClockTimeEl.textContent = clk.timeText;
+  }
+  if (btnWeatherFollowAuto) {
+    btnWeatherFollowAuto.classList.toggle('hidden', !clk.visualOverride);
+  }
   if (hudClockIconEl) {
+    const visW = clk.activeVisualWeather || clk.autoWeather;
     const iconKey =
-      clk.phase === 'day' && (gameState.data.weather === 'overcast' || clk.autoWeather === 'overcast')
+      clk.phase === 'day' && (visW === 'overcast' || visW === 'sea_mist' || visW === 'sunshower' || visW === 'snowfall')
         ? 'overcast'
         : clk.phase;
     if (hudClockIconEl.dataset.phase !== iconKey) {
@@ -564,6 +609,7 @@ function syncDayBadgeUI(day, clk) {
     }
   }
 }
+syncSeasonVisuals(true);
 
 function syncVoiceButtonUI(muted) {
   if (!btnVoice) return;
@@ -654,24 +700,24 @@ v1HubModals = createV1HubModals({
   showToast,
 });
 
-const farmModal = createFarmModal({
+const panelError = (error) => {
+  console.error('[Island panels]', error);
+  showToast({ text: '面板暂时无法打开，请重试。', portrait: 'player', mood: 'neutral' });
+};
+
+const farmModal = createLazyPanel(async () => (await import('./ui/farmModal.js')).createFarmModal({
   gameState,
   farmSystem: gameplaySystems.farm,
   specMap,
   eventBus,
   showToast,
-});
+}), panelError);
 
 const tutorialGuide = createTutorialGuide({
   gameState,
   eventBus,
   showToast,
 });
-
-const panelError = (error) => {
-  console.error('[Island panels]', error);
-  showToast({ text: '面板暂时无法打开，请重试。', portrait: 'player', mood: 'neutral' });
-};
 
 const islandMinimap = createLazyPanel(async () => (await import('./ui/islandMinimap.js')).createIslandMinimap({
   gameState,
@@ -682,13 +728,25 @@ const islandMinimap = createLazyPanel(async () => (await import('./ui/islandMini
   showToast,
 }), panelError);
 
-const economyModal = createEconomyModal({
+const economyModal = createLazyPanel(async () => (await import('./ui/economyModal.js')).createEconomyModal({
   gameState,
   gameClock,
   economyEngine: gameplaySystems.economy,
   eventBus,
   showToast,
-});
+}), panelError);
+
+const ecoBadgeDotEl = document.getElementById('economy-badge-dot');
+function syncEconomyBadgeDot() {
+  if (!ecoBadgeDotEl) return;
+  const e = gameplaySystems.economy.getEcon();
+  const hasArrived = (e.fleet?.ships || []).some((s) => s.lastArrivedVoyage && !s.lastArrivedVoyage.settled);
+  const hasRipeRelief = (e.relief?.pots || []).some((p) => p.active && p.ripe);
+  const canRelief = gameplaySystems.economy.canClaimEmergencyRelief().ok;
+  ecoBadgeDotEl.classList.toggle('hidden', !(hasArrived || hasRipeRelief || canRelief));
+}
+eventBus.on('economy:changed', syncEconomyBadgeDot);
+syncEconomyBadgeDot();
 
 uiModals = createShopAndModals({
   gameState,
@@ -718,7 +776,7 @@ const photoMode = createLazyPanel(async () => (await import('./core/photoMode.js
   gameState,
   gameClock,
   eventBus,
-  getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group],
+  getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group, seasonalFX.root],
   onRestoreQuality: () => applyQualityPreset(activeQualityKey, false),
   showToast,
 }), panelError);
@@ -940,15 +998,36 @@ async function talkToResident(npc) {
     npc.setTalking(true);
     cameraDirector.setMode('dialogue', npc.id);
     gameplaySystems.npcRelations.recordDailyTalk(npc.id);
+    const calCtx = gameClock.getTodayCalendarContext();
+    const choices = [];
+    if (npc.id === 'npc_mayor' && calCtx.isFestivalDay && calCtx.festival) {
+      const fKey = `d${calCtx.day}_${calCtx.festival.id}`;
+      const claimed = Boolean(gameState.data.festivals?.participatedDays?.[fKey]);
+      choices.push({
+        label: claimed ? `🎉 已领「${calCtx.festival.nameZh}」徽章` : `🎉 参加「${calCtx.festival.nameZh}」领限定徽章`,
+        primary: !claimed,
+        onSelect: () => {
+          const res = gameState.claimFestivalBadge(calCtx.festival.id, calCtx.day);
+          showToast({
+            text: res.ok
+              ? `🎉 梅姨为你别上「${calCtx.festival.nameZh}」徽章，并赠 +1 街区装饰章！`
+              : `今天已经领过「${calCtx.festival.nameZh}」庆典徽章啦，尽情逛逛广场吧！`,
+            portrait: 'npc_mayor',
+            mood: 'happy',
+          });
+        },
+      });
+    }
+    choices.push(
+      { label: npc.id === 'npc_chef' ? '打开食谱 · 委托与赠礼' : '领取送餐委托 / 赠送料理', primary: choices.length === 0, onSelect: () => kitchen.open(npc.id) },
+      { label: '打开商贸总署', onSelect: () => economyModal.open(npc.economyTab,
+        npc.id === 'npc_chef' ? { buildingId: 'seaside_tavern' } : {}) },
+      { label: '下次再聊' }
+    );
     dialogueSystem.open({
       speakerId: npc.id, speakerName: npc.nameZh, role: npc.roleLabel,
       lines: [{ mood: 'neutral', text: cooking.getTip(npc.id) }],
-      choices: [
-        { label: npc.id === 'npc_chef' ? '打开食谱 · 委托与赠礼' : '领取送餐委托 / 赠送料理', primary: true, onSelect: () => kitchen.open(npc.id) },
-        { label: '打开商贸总署', onSelect: () => economyModal.open(npc.economyTab,
-          npc.id === 'npc_chef' ? { buildingId: 'seaside_tavern' } : {}) },
-        { label: '下次再聊' },
-      ],
+      choices,
     }, () => {
       npc.setTalking(false);
       cameraDirector.setMode('walking');
@@ -1565,15 +1644,38 @@ document.getElementById('btn-toggle-panel')?.addEventListener('click', () => {
 });
 document.getElementById('btn-close-panel')?.addEventListener('click', () => tweakPanel?.classList.add('hidden'));
 
+// Pure visual weather preview buttons (STRICT DUAL-TRACK ISOLATION: never alters calendarWeather/farm/economy!)
 weatherButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.weather;
+    if (!WEATHER_PRESETS[key]) return;
     atmosphere.applyPreset(key);
     syncWeatherUI(key);
-    gameState.setWeather(key, false);
     gameClock.notifyManualWeatherPick(key);
+    btnWeatherFollowAuto?.classList.remove('hidden');
   });
 });
+
+btnWeatherFollowAuto?.addEventListener('click', () => {
+  gameClock.clearVisualWeatherPreview();
+  const clk = gameClock.getState();
+  atmosphere.applyPreset(clk.autoWeather);
+  syncWeatherUI(clk.autoWeather);
+  btnWeatherFollowAuto.classList.add('hidden');
+});
+
+seasonPreviewButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sKey = btn.dataset.seasonPreview || 'auto';
+    gameState.setVisualSeasonOverride(sKey);
+    syncSeasonVisuals(false);
+    const labelMap = { auto: '跟随日历自然流转', spring: '春 · 海樱季（预览）', summer: '夏 · 碧海季（预览）', autumn: '秋 · 金穗季（预览）', winter: '冬 · 暖灯季（预览）' };
+    showToast({ text: `四季画面：${labelMap[sKey] || sKey}`, portrait: 'player', mood: 'happy' });
+  });
+});
+
+eventBus.on('day:started', () => syncSeasonVisuals(false));
+eventBus.on('world:seasonPreviewChanged', () => syncSeasonVisuals(false));
 
 qualityButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1604,6 +1706,14 @@ document.getElementById('ctrl-companion')?.addEventListener('change', (e) => {
 
 cameraDirector.setMode(cameraDirector.state.mode);
 cameraDirector.updateImmediate();
+
+// Pre-compile WebGL shaders once all GLBs attach so initial camera pans have zero stutter!
+loadingCurtain.onReady(() => {
+  try {
+    lightPool.scanScene();
+    renderer.compile(scene, camera);
+  } catch (_) {}
+});
 
 // On a brand-new calendar day that hasn't shown today's postcard yet, gently greet with Morning Postcard
 // Wait until the watercolor loading curtain finishes fading so players see the finished GLB world!
@@ -1670,13 +1780,24 @@ function animate() {
       farmModal.isOpen() ||
       fishingSystem.state.phase === 'modal'
   );
+  const activeVisualSeason = getActiveVisualSeasonId();
+  const actorX = isWalking ? playerController.walkerState.pos.x : boat.state.pos.x;
+  const actorZ = isWalking ? playerController.walkerState.pos.z : boat.state.pos.z;
   ambientBed.update(dt, {
     weatherKey: atmosphere.state.presetKey,
     insideBuilding: Boolean(gameState.data.insideBuildingId),
     onWater: !isWalking,
+    playerX: actorX,
+    playerZ: actorZ,
+    seasonId: activeVisualSeason,
   });
 
   underwaterSharedUniforms.uTime.value = elapsed;
+  const terrainLerp = 1 - Math.exp(-dt * 3.0);
+  underwaterSharedUniforms.uSeasonGrassTint.value.lerp(_terrainGrassTarget, terrainLerp);
+  underwaterSharedUniforms.uSeasonGrassMix.value += (_terrainGrassMixTarget - underwaterSharedUniforms.uSeasonGrassMix.value) * terrainLerp;
+  underwaterSharedUniforms.uWinterFrost.value += (_terrainFrostTarget - underwaterSharedUniforms.uWinterFrost.value) * terrainLerp;
+  underwaterSharedUniforms.uWetness.value += ((atmosphere.state.wetness || 0) - underwaterSharedUniforms.uWetness.value) * terrainLerp;
 
   // 1. Update Boat, Land Walking (or Bed Sleeping Animation), Fishing & Dialogue
   boat.update(
@@ -1802,6 +1923,23 @@ function animate() {
   });
 
   atmosphere.update(elapsed, cameraDirector.state.target);
+  lightPool.update(dt, camera);
+  const todayCalCtx = gameClock.getTodayCalendarContext();
+  const isFestivalFireworksNight =
+    Boolean(todayCalCtx.isFestivalDay) &&
+    (atmosphere.state.presetKey === 'night' || atmosphere.state.presetKey === 'sunset');
+  seasonalFX.update(elapsed, camera, {
+    seasonId: activeVisualSeason,
+    rainIntensity: atmosphere.state.rainIntensity || 0,
+    snowIntensity:
+      atmosphere.state.presetKey === 'snowfall'
+        ? 1.0
+        : activeVisualSeason === 'winter'
+        ? 0.25
+        : 0.0,
+    insideBuilding: Boolean(gameState.data.insideBuildingId),
+    festivalFireworks: isFestivalFireworksNight,
+  });
   meadow.update(elapsed, camera, {
     dt,
     walkerPos: isWalking ? playerController.walkerState.pos : null,

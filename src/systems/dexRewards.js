@@ -42,7 +42,7 @@ export function createDexRewardsSystem({ gameState, eventBus }) {
     gameState.saveNow();
 
     eventBus.emit('dex:milestone', status);
-    eventBus.emit('fish:sold', { count: 1, totalEarned: status.rewardCoins });
+    eventBus.emit('sfx:coin');
     eventBus.emit('ui:toast', {
       text: `🏆 图鉴里程碑「${status.title}」达成！获得 +${status.rewardCoins} 贝币、${status.rewardBait.nameZh}×${status.rewardBait.qty} 与称号「${status.badge}」！`,
       portrait: 'player',

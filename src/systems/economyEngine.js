@@ -21,6 +21,12 @@ import {
   getPortTaxRates,
   createDefaultEconomyState,
 } from '../data/economyCatalog.js';
+import {
+  getCalendarDayContext,
+  getSeasonalPortPulse,
+  getWeatherVoyageModifiers,
+  getSeasonalWorkshopBonus,
+} from './seasonSystem.js';
 
 /**
  * Stillwater Archipelago v2.1 Deterministic Cozy Economy & Maritime Trade Engine.
@@ -170,11 +176,18 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         outputs[gid] = (outputs[gid] || 0) + extra;
       }
     }
-    const fee = Math.max(0, (recipe.fee || 0) - feeDiscount);
+    const ctx = getCalendarDayContext(gameState.data.worldSeed, gameState.data.day || 1);
+    const seasonal = getSeasonalWorkshopBonus(buildingId, ctx.seasonId, ctx.calendarWeather);
+    for (const [gid, extra] of Object.entries(seasonal.bonusOutputs || {})) {
+      outputs[gid] = (outputs[gid] || 0) + extra;
+    }
+    const rawFee = Math.max(0, (recipe.fee || 0) - feeDiscount);
+    const fee = Math.max(0, Math.round(rawFee * (seasonal.feeMultiplier || 1)));
     return {
       ...recipe,
       fee,
       feeDiscount,
+      seasonBonusNote: seasonal.noteZh || '',
       outputs,
     };
   }
@@ -274,12 +287,13 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   // ---------------------------------------------------------------------------
   // 1. Morning Settlement (07:00) — Deterministic & Idempotent
   // ---------------------------------------------------------------------------
-  function runMorningSettlement(day = gameState.data.day, { skipFarmGrowth = false } = {}) {
+  function runMorningSettlement(day = gameState.data.day, { skipFarmGrowth = false, calendarContext = null } = {}) {
     const e = getEcon();
     const phaseKey = `D${day}_morning`;
     if (e.processedPhases[phaseKey]) {
       return { ok: true, skipped: true };
     }
+    const calCtx = calendarContext || getCalendarDayContext(gameState.data.worldSeed, day);
 
     // Reset daily counters & daily ledger
     if (e.ledger.today && e.ledger.today.day !== day) {
@@ -363,11 +377,15 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       bSt.overnightQueue = [];
     }
 
-    // (2) Single idempotent morning crop growth + relief seedling pots
+    // (2) Single idempotent morning crop growth + authoritative weather moistening + relief seedling pots
     if (!skipFarmGrowth && e.lastFarmGrowthDay !== day) {
       e.lastFarmGrowthDay = day;
       if (farmSystem && typeof farmSystem.advanceOvernight === 'function') {
-        farmSystem.advanceOvernight();
+        const farmRes = farmSystem.advanceOvernight({ day, calendarContext: calCtx });
+        if (farmRes?.autoWateredCount > 0) {
+          const wName = calCtx.calendarWeather === 'snowfall' ? '海滨柔雪融润了耐寒作物' : '清晨太阳雨已自动浇透全部菜地';
+          pushGazette(`🌦️ ${wName}（共 ${farmRes.autoWateredCount} 格免浇水）。`, 'morning');
+        }
       }
       // Advance communal emergency relief seedling pots if watered
       for (const pot of e.relief.pots || []) {
@@ -433,9 +451,25 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         if (!isInitialBootstrap) {
           const carryS = Math.min(0.5 * Q, q.carrySupply || 0);
           const carryD = Math.min(0.5 * Q, q.carryDemand || 0);
-          const effS = S0 + (q.lastArrivedSupply || 0) + (q.lastCompletedSupply || 0) + (q.dayTradePulseS || 0) + reserveReleased + carryS;
+          const seasonPulse = getSeasonalPortPulse(
+            calCtx.seasonId,
+            p.id,
+            g.id,
+            calCtx.calendarWeather,
+            g.category
+          );
+          const seasonSupplyBoost = seasonPulse < 0 ? -seasonPulse * Q : 0;
+          const seasonDemandBoost = seasonPulse > 0 ? seasonPulse * Q : 0;
+          const effS =
+            S0 +
+            (q.lastArrivedSupply || 0) +
+            (q.lastCompletedSupply || 0) +
+            (q.dayTradePulseS || 0) +
+            reserveReleased +
+            carryS +
+            seasonSupplyBoost;
           const popDelta = p.id === 'stillwater' ? (stillwaterHEst[g.id] || 0) - h0 : 0;
-          const effD = D0 + (q.dayTradePulseD || 0) + carryD + popDelta;
+          const effD = D0 + (q.dayTradePulseD || 0) + carryD + popDelta + seasonDemandBoost;
 
           const mStar = clip(1 + (0.6 * (effD - effS)) / Q, 0.7, 1.45);
           const step = clip(0.55 * (mStar - q.m), -0.12, 0.12);
@@ -1331,6 +1365,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     const route = getRouteSpec(fromPort, toPort);
     if (!route) return { ok: false, reason: '请选择不同的起止港口' };
 
+    const calCtx = getCalendarDayContext(gameState.data.worldSeed, gameState.data.day || 1);
+    const weatherMods = getWeatherVoyageModifiers(calCtx.calendarWeather, fromPort, toPort, items, GOODS_BY_ID);
+
     let totalSlots = 0;
     let totalUnits = 0;
     let cashPurchase = 0;
@@ -1360,7 +1397,10 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
 
       const fq = getQuote(fromPort, good.id);
       const tq = getQuote(toPort, good.id);
-      const { exportTax } = getPortTaxRates(fromPort, e.charter.activeId, good.category);
+      let { exportTax } = getPortTaxRates(fromPort, e.charter.activeId, good.category);
+      if (weatherMods.exemptFreshExportTax && fromPort === 'stillwater' && good.category === 'F') {
+        exportTax = 0;
+      }
       const { importTax } = getPortTaxRates(toPort, e.charter.activeId, good.category);
 
       let unitBasis = fq.ask;
@@ -1412,7 +1452,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     }
 
     const isEmptyReposition = totalUnits === 0;
-    const fixedFee = isEmptyReposition ? 0 : route.fixedFee;
+    const fixedFee = isEmptyReposition
+      ? 0
+      : Math.max(0, Math.round(route.fixedFee * (weatherMods.freightMultiplier || 1)));
     const cashRequired = isEmptyReposition
       ? 0
       : detailItems.reduce((s, i) => s + i.cashOut, 0) + fixedFee;
@@ -1426,7 +1468,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       fromPort,
       toPort,
       travelDays: route.travelDays,
+      baseFixedFee: route.fixedFee,
       fixedFee,
+      weatherMods,
       totalSlots,
       totalUnits,
       isEmptyReposition,
@@ -1675,17 +1719,29 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   // 7. Event Wiring (Old Fish Market / Farm / Requests / Clock)
   // ---------------------------------------------------------------------------
   if (eventBus) {
-    eventBus.on('fish:sold', ({ price = 0, count = 1 } = {}) => {
+    // BUG #3 FIX: `fish:sold` strictly tracks true old fish market sales & reads `totalEarned ?? price`!
+    eventBus.on('fish:sold', ({ price, totalEarned, count = 1, isCrop = false } = {}) => {
+      if (isCrop) return;
       const e = getEcon();
-      e.milestones.soldOldMarketFish = (e.milestones.soldOldMarketFish || 0) + count;
-      e.ledger.today.oldFishMarketRevenue = (e.ledger.today.oldFishMarketRevenue || 0) + price;
+      const rev = Number(totalEarned ?? price) || 0;
+      e.milestones.soldOldMarketFish = (e.milestones.soldOldMarketFish || 0) + (Number(count) || 0);
+      e.ledger.today.oldFishMarketRevenue = (e.ledger.today.oldFishMarketRevenue || 0) + rev;
       refreshUnlocks();
     });
 
-    eventBus.on('farm:harvested', ({ cropId, qty = 1 } = {}) => {
+    // BUG #3 FIX: Dedicated crop sales event accurately increments `soldCrops` milestone!
+    eventBus.on('crop:sold', ({ count = 1 } = {}) => {
       const e = getEcon();
-      e.milestones.harvestedTotal = (e.milestones.harvestedTotal || 0) + qty;
-      if (cropId === 'wheat') e.milestones.harvestedWheat = (e.milestones.harvestedWheat || 0) + qty;
+      e.milestones.soldCrops = (e.milestones.soldCrops || 0) + (Number(count) || 0);
+      refreshUnlocks();
+    });
+
+    // BUG #2 FIX: Read `qty ?? yieldCount ?? 1` so both single & batch harvests count exact yields!
+    eventBus.on('farm:harvested', ({ cropId, qty, yieldCount } = {}) => {
+      const e = getEcon();
+      const amt = Math.max(0, Number(qty ?? yieldCount ?? 1) || 0);
+      e.milestones.harvestedTotal = (e.milestones.harvestedTotal || 0) + amt;
+      if (cropId === 'wheat') e.milestones.harvestedWheat = (e.milestones.harvestedWheat || 0) + amt;
       refreshUnlocks();
     });
 
@@ -1695,24 +1751,27 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       refreshUnlocks();
     });
 
-    // Early sleep catch-up evening settlement on day:ended, followed by 07:00 morning settlement on day:started!
+    // Early sleep or midnight rollover catch-up evening settlement on day:ended, followed by 07:00 morning settlement!
     eventBus.on('day:ended', (summary) => {
       const endedDay = summary?.day || gameState.data.day;
       runEveningSettlement(endedDay);
     });
 
-    eventBus.on('day:started', ({ day, fromSleep }) => {
+    eventBus.on('day:started', ({ day, fromSleep, calendarContext }) => {
       if (fromSleep) {
-        runMorningSettlement(day, { skipFarmGrowth: false });
+        runMorningSettlement(day, { skipFarmGrowth: false, calendarContext });
       }
     });
 
-    // Natural real-time clock triggers (strictly ignores manual weather presets!)
+    // BUG #5 FIX: Natural real-time clock triggers stay active even during pure visual weather previews!
     eventBus.on('clock:tick', (clk) => {
-      if (!clk || clk.manualLocked) return;
+      if (!clk) return;
       const d = clk.day || gameState.data.day;
       if (clk.minuteOfDay >= 420 && !getEcon().processedPhases[`D${d}_morning`]) {
-        runMorningSettlement(d, { skipFarmGrowth: d === getEcon().initializedDay });
+        runMorningSettlement(d, {
+          skipFarmGrowth: d === getEcon().initializedDay,
+          calendarContext: clk.calendarContext,
+        });
       }
       if (clk.minuteOfDay >= 1080 && !getEcon().processedPhases[`D${d}_evening`]) {
         runEveningSettlement(d);

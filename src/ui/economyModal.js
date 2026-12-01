@@ -1,4 +1,5 @@
 import './economyModal.css';
+import { getCalendarDayContext } from '../systems/seasonSystem.js';
 import {
   WAREHOUSE_CAPACITY_PER_PORT,
   FRESH_FISH_PACK_DAILY_LIMIT,
@@ -106,12 +107,14 @@ export function createEconomyModal({
     const statusText = e.marketOpen ? '☀️ 晨市收单中（18:00 结算）' : '🌙 今日已关盘（次晨 07:00 开盘）';
 
     const day = gameState.data.day || 1;
+    const calCtx = getCalendarDayContext(gameState.data.worldSeed, day);
     const morningDoneToday = Boolean(e.processedPhases?.[`D${day}_morning`]);
     const phaseActionBtn = e.marketOpen
       ? `<button class="eco-phase-btn" data-phase-act="settle-evening" type="button" title="立刻打烊至 18:00，结算今日所有买卖单、开工工坊并派发商船">🌇 结算今日昏市 (18:00)</button>`
       : `<button class="eco-phase-btn morning" data-phase-act="open-morning" type="button" title="歇息至 07:00 晨市开盘，接收完工产品与到港商船">${morningDoneToday ? '🌅 歇息至次晨 07:00 开盘' : '🌅 歇息至今晨 07:00 开盘'}</button>`;
 
     summaryBarEl.innerHTML = `
+      <span class="eco-stat-pill" title="${calCtx.season.spec.tradeHeadlineZh}">${calCtx.season.icon} <b>${calCtx.season.dateBadgeZh}</b> · ${calCtx.weatherIcon} ${calCtx.calendarWeatherLabel}</span>
       <span class="eco-stat-pill">💰 可用 <b>${avail}</b> 贝币${reserved > 0 ? ` <em>（预留 ${reserved}）</em>` : ''}</span>
       <span class="eco-stat-pill">🏘️ 全岛 SoL <b>${avgSol.toFixed(1)}</b> / 10</span>
       <span class="eco-stat-pill eco-seal-pill"><img class="eco-mini-seal" src="${ch.seal}" alt="${ch.nameZh}" /> ${ch.nameZh}${pendingCh ? ` → 明日 ${pendingCh.nameZh}` : ''}</span>
@@ -706,8 +709,9 @@ export function createEconomyModal({
                     ${
                       est.ok
                         ? `<div class="eco-voyage-preview">
-                            <span>预留现金：<b>${est.cashRequired}</b>（含出口税 ${est.exportTaxTotal} + 运费 ${est.fixedFee}）</span>
+                            <span>预留现金：<b>${est.cashRequired}</b>（含出口税 ${est.exportTaxTotal} + 运费 ${est.fixedFee}${est.baseFixedFee && est.fixedFee < est.baseFixedFee ? ` <em class="pos">原${est.baseFixedFee}</em>` : ''}）</span>
                             <span>目的港税后预估：<b>${est.destNetAfterImport}</b> · 预计净利：<b class="${est.estimatedNetProfit >= 0 ? 'pos' : 'neg'}">${est.estimatedNetProfit >= 0 ? '+' : ''}${est.estimatedNetProfit}</b></span>
+                            ${est.weatherMods?.summaryZh ? `<span class="pos">✨ 今日海况增益：${est.weatherMods.summaryZh}</span>` : ''}
                           </div>`
                         : `<div class="eco-voyage-err">⚠️ ${est.reason}</div>`
                     }

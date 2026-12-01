@@ -3,11 +3,22 @@ import { getSpeciesEcology, DEPTH_ZONES } from '../data/speciesEcology.js';
 
 /**
  * Daily Fish Run Director (`src/systems/fishRun.js`).
- * Deterministically picks today's active lagoon fish-run species & habitat spot,
- * then drives world adapters (ecosystem spawn weighting + subtle golden water shimmer ring).
+ * Deterministically picks today's active lagoon fish-run species & habitat spot from
+ * the authoritative `calendarContext` (NEVER mutated by visual weather look-dev overrides!).
  */
 export function createFishRunSystem({ gameState, eventBus, speciesCatalog, adapters }) {
   let activeRun = null;
+
+  function pushSpawnModifiers() {
+    if (!activeRun) return;
+    adapters.setSpawnModifiers?.({
+      runSpeciesId: activeRun.speciesId,
+      runCenter: activeRun.center,
+      restorationLevel: gameState.data.lagoon?.restorationLevel || 0,
+      weatherKey: activeRun.calendarWeather,
+      seasonId: activeRun.seasonId,
+    });
+  }
 
   function computeRun(day) {
     const forecast = getDailyForecast(gameState.data.worldSeed, day, speciesCatalog);
@@ -15,7 +26,6 @@ export function createFishRunSystem({ gameState, eventBus, speciesCatalog, adapt
     const eco = getSpeciesEcology(sp.id);
     const zone = DEPTH_ZONES[eco.depthZone] || DEPTH_ZONES.shallow;
 
-    // Pick a crisp navigable center from this species' own zones (preferring closer-to-bay visible water!)
     let center = { x: zone.sampleSpot.x, z: zone.sampleSpot.z };
     if (sp.zones && sp.zones.length) {
       let bestZ = sp.zones[0];
@@ -32,6 +42,8 @@ export function createFishRunSystem({ gameState, eventBus, speciesCatalog, adapt
 
     activeRun = {
       day,
+      seasonId: forecast.seasonId,
+      calendarWeather: forecast.dayWeather,
       speciesId: sp.id,
       speciesName: sp.nameZh,
       depthZone: eco.depthZone,
@@ -41,35 +53,14 @@ export function createFishRunSystem({ gameState, eventBus, speciesCatalog, adapt
       baitHint: eco.preferredBait,
     };
 
-    adapters.setSpawnModifiers?.({
-      runSpeciesId: activeRun.speciesId,
-      runCenter: activeRun.center,
-      restorationLevel: gameState.data.lagoon?.restorationLevel || 0,
-      weatherKey: gameState.data.weather,
-    });
+    pushSpawnModifiers();
     adapters.setFishRunMarker?.(activeRun);
     return activeRun;
   }
 
   eventBus.on('day:started', ({ day }) => computeRun(day));
-  eventBus.on('world:weatherChanged', ({ weather }) => {
-    if (!activeRun) return;
-    adapters.setSpawnModifiers?.({
-      runSpeciesId: activeRun.speciesId,
-      runCenter: activeRun.center,
-      restorationLevel: gameState.data.lagoon?.restorationLevel || 0,
-      weatherKey: weather,
-    });
-  });
-  eventBus.on('lagoon:stageUp', ({ level }) => {
-    if (!activeRun) return;
-    adapters.setSpawnModifiers?.({
-      runSpeciesId: activeRun.speciesId,
-      runCenter: activeRun.center,
-      restorationLevel: level,
-      weatherKey: gameState.data.weather,
-    });
-  });
+  // BUG #5 FIX: Do NOT listen to manual visual preview `world:weatherChanged` — only calendar day & lagoon upgrades!
+  eventBus.on('lagoon:stageUp', () => pushSpawnModifiers());
 
   computeRun(gameState.data.day || 1);
 

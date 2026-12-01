@@ -1,15 +1,30 @@
 import { FARM_CROPS, BAIT_CRAFT_RECIPES, FERTILIZER_ITEM_ID, getCropSpec } from '../data/farmCatalog.js';
+import { getCalendarDayContext, getCropSeasonStatus } from './seasonSystem.js';
 
 /**
  * Pure Logic 12-Plot Sunny Farm Garden System (`src/systems/farmSystem.js`).
  * Handles tilling, sowing, watering, natural fish fertilizer, overnight growth,
+ * 30-day seasonal peak/speed perks (zero-wither policy!), rain/snow idempotent moistening,
  * harvesting, seed purchasing, crop selling, and homemade eco-bait crafting.
  */
 export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
-  function computeGrowthStage(crop, growthDays) {
+  function getTodayContext(dayOverride = null) {
+    const day = dayOverride || gameState.data.day || 1;
+    return getCalendarDayContext(gameState.data.worldSeed, day);
+  }
+
+  function getEffectiveGrowDays(crop, seasonId = null) {
+    if (!crop) return 1;
+    const sId = seasonId || getTodayContext().seasonId;
+    const st = getCropSeasonStatus(crop.id, sId);
+    return Math.max(1, crop.growDays + (st.growDaysDelta || 0));
+  }
+
+  function computeGrowthStage(crop, growthDays, seasonId = null) {
     if (!crop) return 0;
-    if (growthDays >= crop.growDays) return 3; // Ripe & harvestable!
-    if (growthDays > 0 && crop.growDays >= 2) return 2; // Leafy mid-stage
+    const reqDays = getEffectiveGrowDays(crop, seasonId);
+    if (growthDays >= reqDays) return 3; // Ripe & harvestable!
+    if (growthDays > 0 && reqDays >= 2) return 2; // Leafy mid-stage
     return 1; // Fresh sprout
   }
 
@@ -27,7 +42,19 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     return gameState.data.farmPlots;
   }
 
+  function getCalendarCropMeta(cropId) {
+    const ctx = getTodayContext();
+    const crop = getCropSpec(cropId);
+    const status = getCropSeasonStatus(cropId, ctx.seasonId, ctx.calendarWeather);
+    return {
+      ...status,
+      effectiveGrowDays: crop ? getEffectiveGrowDays(crop, ctx.seasonId) : 1,
+      calendarContext: ctx,
+    };
+  }
+
   function getSummary() {
+    const ctx = getTodayContext();
     const plots = gameState.data.farmPlots || [];
     let ripeCount = 0;
     let needsWaterCount = 0;
@@ -38,7 +65,8 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
       if (p.cropId) {
         plantedCount += 1;
         const crop = getCropSpec(p.cropId);
-        if (crop && (p.growthDays || 0) >= crop.growDays) {
+        const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+        if (crop && (p.growthDays || 0) >= reqDays) {
           ripeCount += 1;
         } else if (p.soilState !== 'watered') {
           needsWaterCount += 1;
@@ -49,7 +77,7 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
         emptyCount += 1;
       }
     }
-    return { ripeCount, needsWaterCount, plantedCount, tilledCount, emptyCount };
+    return { ripeCount, needsWaterCount, plantedCount, tilledCount, emptyCount, calendarContext: ctx };
   }
 
   function tillPlot(index) {
@@ -87,6 +115,7 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
       return { ok: false, reason: `「${crop.nameZh}种子」已用完，可在下方种子小铺补充` };
     }
 
+    const ctx = getTodayContext();
     gameState.addStackItem(crop.seedId, -1, { silent: true });
     if (plot.soilState === 'grass') plot.soilState = 'tilled';
     plot.cropId = crop.id;
@@ -94,6 +123,12 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     plot.growthStage = 1;
     plot.plantedDay = gameState.data.day;
     plot.fertilized = false;
+
+    // On a sunshower morning, newly sowed seeds get gentle rain hydration right away!
+    if (ctx.calendarWeather === 'sunshower') {
+      plot.soilState = 'watered';
+      plot.lastWateredDay = gameState.data.day;
+    }
 
     eventBus.emit('farm:sfx', { kind: 'plant' });
     eventBus.emit('farm:planted', { index, cropId });
@@ -118,11 +153,13 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
   }
 
   function waterAllPlanted() {
+    const ctx = getTodayContext();
     let count = 0;
     for (const plot of gameState.data.farmPlots) {
       if (plot.cropId && plot.soilState !== 'watered') {
         const crop = getCropSpec(plot.cropId);
-        if (crop && (plot.growthDays || 0) >= crop.growDays) continue;
+        const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+        if (crop && (plot.growthDays || 0) >= reqDays) continue;
         plot.soilState = 'watered';
         plot.lastWateredDay = gameState.data.day;
         count += 1;
@@ -135,10 +172,12 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
   }
 
   function fertilizePlot(index) {
+    const ctx = getTodayContext();
     const plot = gameState.data.farmPlots[index];
     if (!plot || !plot.cropId) return { ok: false, reason: '请先种下作物再施天然鱼肥' };
     const crop = getCropSpec(plot.cropId);
-    if (crop && (plot.growthDays || 0) >= crop.growDays) {
+    const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+    if (crop && (plot.growthDays || 0) >= reqDays) {
       return { ok: false, reason: '这株作物已经成熟，直接收获吧！' };
     }
     if (plot.fertilized) return { ok: false, reason: '这块地已经施过天然鱼肥了' };
@@ -153,20 +192,35 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     return { ok: true };
   }
 
+  function computeHarvestYield(crop, plot, ctx) {
+    const baseYield =
+      crop.yieldMin + Math.floor(Math.random() * (crop.yieldMax - crop.yieldMin + 1));
+    const fertBonus = plot.fertilized ? 1 : 0;
+    const st = getCropSeasonStatus(crop.id, ctx.seasonId, ctx.calendarWeather);
+    const seasonBonus = st.harvestBonus || 0;
+    const weatherBonus = st.weatherBonus || 0;
+    return {
+      totalYield: baseYield + fertBonus + seasonBonus + weatherBonus,
+      fertBonus,
+      seasonBonus,
+      weatherBonus,
+      weatherNote: st.weatherNote || '',
+    };
+  }
+
   function harvestPlot(index) {
+    const ctx = getTodayContext();
     const plot = gameState.data.farmPlots[index];
     if (!plot || !plot.cropId) return { ok: false, reason: '这块地暂时没有作物' };
     const crop = getCropSpec(plot.cropId);
     if (!crop) return { ok: false };
-    if ((plot.growthDays || 0) < crop.growDays) {
-      const left = crop.growDays - (plot.growthDays || 0);
+    const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+    if ((plot.growthDays || 0) < reqDays) {
+      const left = reqDays - (plot.growthDays || 0);
       return { ok: false, reason: `还差 ${left} 天成熟（记得每天浇水后回家睡一觉哦）` };
     }
 
-    const baseYield =
-      crop.yieldMin + Math.floor(Math.random() * (crop.yieldMax - crop.yieldMin + 1));
-    const bonus = plot.fertilized ? 1 : 0;
-    const totalYield = baseYield + bonus;
+    const { totalYield, fertBonus, seasonBonus, weatherBonus, weatherNote } = computeHarvestYield(crop, plot, ctx);
 
     gameState.addStackItem(crop.cropItemId, totalYield, { silent: true });
     plot.cropId = null;
@@ -177,24 +231,35 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     plot.soilState = 'tilled';
 
     eventBus.emit('farm:sfx', { kind: 'harvest' });
-    eventBus.emit('farm:harvested', { index, cropId: crop.id, yieldCount: totalYield, fertilized: bonus > 0 });
+    // BUG #2 FIX: Emit both `qty` and `yieldCount` consistently!
+    eventBus.emit('farm:harvested', {
+      index,
+      cropId: crop.id,
+      qty: totalYield,
+      yieldCount: totalYield,
+      fertilized: fertBonus > 0,
+      seasonBonus,
+      weatherBonus,
+    });
     notifyChanged();
-    return { ok: true, crop, yieldCount: totalYield, fertilized: bonus > 0 };
+    return { ok: true, crop, yieldCount: totalYield, fertilized: fertBonus > 0, seasonBonus, weatherBonus, weatherNote };
   }
 
   function harvestAllRipe() {
-    const totals = new Map();
+    const ctx = getTodayContext();
+    const totalsByName = new Map();
+    const totalsByCropId = new Map();
     let plotCount = 0;
     for (const plot of gameState.data.farmPlots) {
       if (!plot.cropId) continue;
       const crop = getCropSpec(plot.cropId);
-      if (!crop || (plot.growthDays || 0) < crop.growDays) continue;
+      const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+      if (!crop || (plot.growthDays || 0) < reqDays) continue;
 
-      const baseYield =
-        crop.yieldMin + Math.floor(Math.random() * (crop.yieldMax - crop.yieldMin + 1));
-      const totalYield = baseYield + (plot.fertilized ? 1 : 0);
+      const { totalYield } = computeHarvestYield(crop, plot, ctx);
       gameState.addStackItem(crop.cropItemId, totalYield, { silent: true });
-      totals.set(crop.nameZh, (totals.get(crop.nameZh) || 0) + totalYield);
+      totalsByName.set(crop.nameZh, (totalsByName.get(crop.nameZh) || 0) + totalYield);
+      totalsByCropId.set(crop.id, (totalsByCropId.get(crop.id) || 0) + totalYield);
 
       plot.cropId = null;
       plot.growthDays = 0;
@@ -206,8 +271,12 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     }
     if (!plotCount) return { ok: false, plotCount: 0, summaryText: '' };
     eventBus.emit('farm:sfx', { kind: 'harvest' });
+    // BUG #2 FIX: Emit `farm:harvested` per crop on batch harvest so economy milestones stay 100% accurate!
+    for (const [cropId, qty] of totalsByCropId.entries()) {
+      eventBus.emit('farm:harvested', { cropId, qty, yieldCount: qty, batch: true });
+    }
     notifyChanged();
-    const summaryText = Array.from(totals.entries())
+    const summaryText = Array.from(totalsByName.entries())
       .map(([name, cnt]) => `${name} ×${cnt}`)
       .join('、');
     return { ok: true, plotCount, summaryText };
@@ -236,7 +305,8 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     const earned = crop.sellPrice * sellQty;
     gameState.addStackItem(crop.cropItemId, -sellQty, { silent: true });
     gameState.addCoins(earned);
-    eventBus.emit('fish:sold', { count: sellQty, totalEarned: earned, isCrop: true });
+    // BUG #3 FIX: Dedicated `crop:sold` event (never inflates old fish market counters!)
+    eventBus.emit('crop:sold', { cropId: crop.id, count: sellQty, totalEarned: earned });
     notifyChanged();
     return { ok: true, crop, sellQty, earned };
   }
@@ -254,7 +324,8 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     }
     if (!totalCount) return { ok: false, totalCount: 0, totalEarned: 0 };
     gameState.addCoins(totalEarned);
-    eventBus.emit('fish:sold', { count: totalCount, totalEarned, isCrop: true });
+    // BUG #3 FIX: Dedicated `crop:sold` event!
+    eventBus.emit('crop:sold', { count: totalCount, totalEarned, batch: true });
     notifyChanged();
     return { ok: true, totalCount, totalEarned };
   }
@@ -311,45 +382,66 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
     return { ok: true, recipe };
   }
 
-  function advanceOvernight() {
+  /**
+   * Idempotent morning growth + authoritative morning weather auto-hydration.
+   * ZERO-WITHER POLICY: Season transitions NEVER destroy or reset crops!
+   */
+  function advanceOvernight({ day = null, calendarContext = null } = {}) {
+    const ctx = calendarContext || getTodayContext(day);
     let grewCount = 0;
     let newlyRipe = 0;
+    let autoWateredCount = 0;
+
     for (const plot of gameState.data.farmPlots) {
       const crop = plot.cropId ? getCropSpec(plot.cropId) : null;
       if (crop) {
-        const wasRipe = (plot.growthDays || 0) >= crop.growDays;
+        const reqDays = getEffectiveGrowDays(crop, ctx.seasonId);
+        const wasRipe = (plot.growthDays || 0) >= reqDays;
         if (plot.soilState === 'watered' && !wasRipe) {
           const step = plot.fertilized ? 2 : 1;
-          plot.growthDays = Math.min(crop.growDays, (plot.growthDays || 0) + step);
-          plot.growthStage = computeGrowthStage(crop, plot.growthDays);
+          plot.growthDays = Math.min(reqDays, (plot.growthDays || 0) + step);
+          plot.growthStage = computeGrowthStage(crop, plot.growthDays, ctx.seasonId);
           grewCount += 1;
-          if (plot.growthDays >= crop.growDays) newlyRipe += 1;
+          if (plot.growthDays >= reqDays) newlyRipe += 1;
+        } else {
+          plot.growthStage = computeGrowthStage(crop, plot.growthDays || 0, ctx.seasonId);
         }
-        // Morning sun dries watered soil back to tilled (ready for today's watering)
+
+        // Morning sun dries yesterday's watering back to tilled
         if (plot.soilState === 'watered') {
           plot.soilState = 'tilled';
+        }
+
+        // Authoritative calendar weather morning hydration (strictly inside D{day}_morning!)
+        const stillUnripe = (plot.growthDays || 0) < reqDays;
+        if (stillUnripe) {
+          const st = getCropSeasonStatus(crop.id, ctx.seasonId, ctx.calendarWeather);
+          if (st.rainAutoWater || st.snowAutoMoist) {
+            plot.soilState = 'watered';
+            plot.lastWateredDay = ctx.day;
+            autoWateredCount += 1;
+          }
         }
       } else if (plot.soilState === 'watered') {
         plot.soilState = 'tilled';
       }
     }
+
     if (adapters.syncFarmVisuals) {
       adapters.syncFarmVisuals(gameState.data.farmPlots);
     }
     eventBus.emit('farm:changed', { plots: gameState.data.farmPlots, summary: getSummary() });
     gameState.saveNow();
-    return { grewCount, newlyRipe };
+    return { grewCount, newlyRipe, autoWateredCount, calendarWeather: ctx.calendarWeather };
   }
 
-  // Advance crop growth automatically on sleep ONLY if v2.1 economyEngine is not installed
-  // (when v2.1 economy is active, 07:00 Morning Settlement triggers advanceOvernight idempotently once/day!).
-  eventBus.on('day:started', ({ fromSleep }) => {
+  // Fallback ONLY if economyEngine is not installed (normally 07:00 Morning Settlement calls advanceOvernight once/day)
+  eventBus.on('day:started', ({ day, fromSleep, calendarContext }) => {
     if (fromSleep && !gameState.data.economy?.ports) {
-      advanceOvernight();
+      advanceOvernight({ day, calendarContext });
     }
   });
 
-  // Initial 3D visual sync
   if (adapters.syncFarmVisuals) {
     adapters.syncFarmVisuals(gameState.data.farmPlots);
   }
@@ -357,6 +449,8 @@ export function createFarmSystem({ gameState, eventBus, adapters = {} }) {
   return {
     getPlots,
     getSummary,
+    getEffectiveGrowDays,
+    getCalendarCropMeta,
     tillPlot,
     tillAllEmpty,
     plantPlot,

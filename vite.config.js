@@ -21,9 +21,23 @@ export default defineConfig({
           if (id.endsWith('/src/ui/islandMinimap.js')) return 'app-island-map';
           if (id.endsWith('/src/core/photoMode.js')) return 'app-photo';
           if (id.endsWith('/src/town/plazaDecorPanel.js')) return 'app-decor-panel';
+          if (id.endsWith('/src/ui/economyModal.js') || id.endsWith('/src/ui/economyModal.css')) return 'app-economy-panel';
+          if (id.endsWith('/src/ui/farmModal.js')) return 'app-farm-panel';
+          if (
+            id.includes('/src/noise.js') ||
+            id.includes('/src/data/farmCatalog.js') ||
+            id.includes('/src/systems/farmSystem.js') ||
+            id.includes('/src/systems/seasonSystem.js') ||
+            id.includes('/src/data/seasonPalettes.js') ||
+            id.includes('/src/world/seasonalParticles.js') ||
+            id.includes('/src/core/lightPool.js')
+          ) {
+            return 'app-seasons';
+          }
           if (id.includes('/src/data/economyCatalog.js') || id.includes('/src/systems/economyEngine.js')) {
             return 'app-economy';
           }
+          if (id.includes('/src/audio/')) return 'app-audio';
           if (id.includes('/src/fishCatalog.js') || id.includes('/src/ui/')) return 'app-ui-catalog';
         },
       },

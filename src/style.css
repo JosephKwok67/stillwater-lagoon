@@ -3803,3 +3803,112 @@ body.touch-ui-active .tutorial-guide {
     grid-template-columns: 1fr;
   }
 }
+
+/* v2.4.0 Four-Season Visual Preview & Weather Grid + Seasonal Farm Banners */
+.postcard-section.hidden,
+.postcard-farm-section.hidden {
+  display: none !important;
+}
+
+.postcard-stamp,
+.postcard-weather {
+  white-space: nowrap;
+}
+
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.season-btn-auto {
+  grid-column: 1 / -1;
+}
+
+.weather-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.season-btn {
+  appearance: none;
+  border: 1.5px solid #C6A276;
+  border-radius: 10px;
+  padding: 5px 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4A301B;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F4E7CE 100%);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.season-btn:hover {
+  transform: translateY(-1px);
+  border-color: #2E8B80;
+}
+
+.season-btn.active {
+  background: linear-gradient(180deg, #3FA79B 0%, #2B847B 100%);
+  border-color: #1D635B;
+  color: #FFFDF8;
+  box-shadow: 0 2px 0 #1A5750;
+}
+
+.weather-follow-btn {
+  width: 100%;
+  margin-top: 6px;
+  appearance: none;
+  border: 1.5px dashed #2E8B80;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1E6B62;
+  background: #EAF8F5;
+  cursor: pointer;
+}
+
+.weather-follow-btn:hover {
+  background: #D8F2EC;
+}
+
+.farm-season-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #FFFDF6 0%, #F3E9D3 100%);
+  border: 1.5px solid #D3B483;
+  color: #3E2715;
+  font-size: 12.5px;
+}
+
+.farm-season-banner small {
+  color: #5E452C;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.farm-tier-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+
+.farm-tier-tag.peak {
+  background: #E2F6EB;
+  color: #1E6B47;
+  border: 1px solid #88CCA7;
+}
+
+.farm-tier-tag.cool {
+  background: #E6F0FA;
+  color: #355D8A;
+  border: 1px solid #9DC0E4;
+}

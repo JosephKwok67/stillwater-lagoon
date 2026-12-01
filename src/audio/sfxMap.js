@@ -437,6 +437,9 @@ export function attachSfxListeners(audioEngine, eventBus) {
     eventBus.on('fishing:caught', (info) => playCatchFanfare(info)),
     eventBus.on('fish:released', () => playReleaseChime()),
     eventBus.on('fish:sold', () => playCoinChime()),
+    eventBus.on('crop:sold', () => playCoinChime()),
+    eventBus.on('sfx:coin', () => playCoinChime()),
+    eventBus.on('sfx:sunriseChord', () => playMorningSunriseChord()),
     eventBus.on('shop:bought', () => playCoinChime()),
     eventBus.on('door:toggled', ({ opened }) => playDoorCreak(opened)),
     eventBus.on('player:modeChanged', ({ next }) => {

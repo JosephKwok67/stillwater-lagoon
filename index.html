@@ -268,6 +268,15 @@
             <div class="postcard-kicker">静水潮汐鱼讯</div>
             <div id="postcard-run-rumor" class="postcard-rumor">今天东侧礁石区水波清亮，适合下竿！</div>
           </div>
+          <div class="postcard-section">
+            <div class="postcard-kicker">静水四时农商风向</div>
+            <div id="postcard-season-text" class="postcard-rumor"></div>
+          </div>
+          <div id="postcard-festival-row" class="postcard-section postcard-farm-section hidden">
+            <div class="postcard-kicker">🎉 全岛盛大庆典日（赠礼好感 ×1.5）</div>
+            <div id="postcard-festival-text" class="postcard-rumor"></div>
+            <button id="btn-claim-festival" class="catch-btn catch-btn-primary" type="button" style="margin-top:8px;">领取本季庆典徽章 + 1 装饰章</button>
+          </div>
           <div id="postcard-farm-row" class="postcard-section postcard-farm-section hidden">
             <div class="postcard-kicker">红顶小屋向阳菜地</div>
             <div id="postcard-farm-text" class="postcard-rumor"></div>
@@ -562,14 +571,28 @@
           <button id="btn-close-panel" class="icon-close" aria-label="关闭">×</button>
         </div>
 
-        <div class="section-label">天气与时段预设</div>
-        <div class="weather-grid weather-grid-5">
-          <button class="weather-btn active" data-weather="sunny">晴朗午后</button>
-          <button class="weather-btn" data-weather="morning">清晨微光</button>
-          <button class="weather-btn" data-weather="sunset">黄金日落</button>
-          <button class="weather-btn" data-weather="night">静谧星夜</button>
-          <button class="weather-btn" data-weather="overcast">薄雾微阴</button>
+        <div class="section-label">四季画面预览 <small style="opacity:0.75;font-weight:400;">(仅视觉, 不改农商)</small></div>
+        <div class="season-grid" id="season-preview-grid">
+          <button class="season-btn season-btn-auto active" data-season-preview="auto" type="button">📅 跟随日历自然四季</button>
+          <button class="season-btn" data-season-preview="spring" type="button">🌸 春</button>
+          <button class="season-btn" data-season-preview="summer" type="button">🌻 夏</button>
+          <button class="season-btn" data-season-preview="autumn" type="button">🍁 秋</button>
+          <button class="season-btn" data-season-preview="winter" type="button">❄️ 冬</button>
         </div>
+
+        <div class="section-label">天气与时段预览 <small style="opacity:0.75;font-weight:400;">(拍照随时切)</small></div>
+        <div class="weather-grid weather-grid-3">
+          <button class="weather-btn active" data-weather="sunny" type="button">☀️ 晴朗</button>
+          <button class="weather-btn" data-weather="breezy_clear" type="button">🌬️ 顺风</button>
+          <button class="weather-btn" data-weather="sunshower" type="button">🌦️ 太阳雨</button>
+          <button class="weather-btn" data-weather="sea_mist" type="button">🌫️ 海雾</button>
+          <button class="weather-btn" data-weather="overcast" type="button">☁️ 微阴</button>
+          <button class="weather-btn" data-weather="snowfall" type="button">❄️ 柔雪</button>
+          <button class="weather-btn" data-weather="morning" type="button">🌅 清晨</button>
+          <button class="weather-btn" data-weather="sunset" type="button">🌇 日落</button>
+          <button class="weather-btn" data-weather="night" type="button">🌙 星夜</button>
+        </div>
+        <button id="btn-weather-follow-auto" class="weather-follow-btn hidden" type="button">↺ 恢复跟随自然时辰与气象</button>
 
         <label class="control-row">
           <span>时钟昼夜流转</span>

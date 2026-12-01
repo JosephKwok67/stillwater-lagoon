@@ -33,7 +33,17 @@ const LEGACY_TERRAIN_SEGS = 184;
 const FULL_TERRAIN_SIZE = 360;
 const FULL_TERRAIN_SEGS = 256;
 
-const WIND_BY_PRESET = { sunny: 0.56, morning: 0.36, sunset: 0.44, overcast: 0.86, night: 0.30 };
+const WIND_BY_PRESET = {
+  sunny: 0.56,
+  breezy_clear: 1.05,
+  sunshower: 0.68,
+  sea_mist: 0.34,
+  snowfall: 0.42,
+  morning: 0.36,
+  sunset: 0.44,
+  overcast: 0.86,
+  night: 0.30,
+};
 
 export const meadowUniforms = {
   uTime: { value: 0 },
@@ -50,7 +60,49 @@ export const meadowUniforms = {
   uSheenCol: { value: new THREE.Color('#d2eb6e') },
   uStemCol: { value: new THREE.Color('#4d9430') },
   uHeartCol: { value: new THREE.Color('#f5c034') },
+  // Shared zero-draw-call seasonal canopy & frost uniforms (read by glbLoader coastal trees!)
+  uAlderTint: { value: new THREE.Color('#ffffff') },
+  uAlderMix: { value: 0.0 },
+  uConiferTint: { value: new THREE.Color('#ffffff') },
+  uWinterFrost: { value: 0.0 },
 };
+
+const _seasonTargetRoot = new THREE.Color('#2b6b28');
+const _seasonTargetMid = new THREE.Color('#519e2e');
+const _seasonTargetTip = new THREE.Color('#95cc3d');
+const _seasonTargetSheen = new THREE.Color('#d2eb6e');
+const _seasonTargetStem = new THREE.Color('#4d9430');
+const _seasonTargetHeart = new THREE.Color('#f5c034');
+const _seasonTargetAlder = new THREE.Color('#ffffff');
+const _seasonTargetConifer = new THREE.Color('#ffffff');
+let _seasonTargetAlderMix = 0.0;
+let _seasonTargetFrost = 0.0;
+
+export function setMeadowSeasonPalette(palette, instant = false) {
+  if (!palette) return;
+  _seasonTargetRoot.set(palette.grass.root);
+  _seasonTargetMid.set(palette.grass.mid);
+  _seasonTargetTip.set(palette.grass.tip);
+  _seasonTargetSheen.set(palette.grass.sheen);
+  _seasonTargetStem.set(palette.grass.stem);
+  _seasonTargetHeart.set(palette.grass.heart);
+  _seasonTargetAlder.set(palette.alderTint || '#ffffff');
+  _seasonTargetAlderMix = Number(palette.alderMix) || 0.0;
+  _seasonTargetConifer.set(palette.coniferTint || '#ffffff');
+  _seasonTargetFrost = Number(palette.winterFrost) || 0.0;
+  if (instant) {
+    meadowUniforms.uRootCol.value.copy(_seasonTargetRoot);
+    meadowUniforms.uMidCol.value.copy(_seasonTargetMid);
+    meadowUniforms.uTipCol.value.copy(_seasonTargetTip);
+    meadowUniforms.uSheenCol.value.copy(_seasonTargetSheen);
+    meadowUniforms.uStemCol.value.copy(_seasonTargetStem);
+    meadowUniforms.uHeartCol.value.copy(_seasonTargetHeart);
+    meadowUniforms.uAlderTint.value.copy(_seasonTargetAlder);
+    meadowUniforms.uAlderMix.value = _seasonTargetAlderMix;
+    meadowUniforms.uConiferTint.value.copy(_seasonTargetConifer);
+    meadowUniforms.uWinterFrost.value = _seasonTargetFrost;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Geometry
@@ -776,6 +828,19 @@ export function buildMeadowGrass(scene, { town = null, quality } = {}) {
       const targetWind = WIND_BY_PRESET[weatherKey] ?? 0.56;
       u.uWindStrength.value = THREE.MathUtils.lerp(u.uWindStrength.value, targetWind, clamp(dt * 0.8, 0, 1));
       u.uDaylight.value = clamp(1 - nightGlow * 0.75, 0.25, 1);
+
+      // Zero-allocation smooth seasonal palette transition across grass & tree canopies
+      const sAlpha = 1 - Math.exp(-Math.min(dt, 0.05) * 3.2);
+      u.uRootCol.value.lerp(_seasonTargetRoot, sAlpha);
+      u.uMidCol.value.lerp(_seasonTargetMid, sAlpha);
+      u.uTipCol.value.lerp(_seasonTargetTip, sAlpha);
+      u.uSheenCol.value.lerp(_seasonTargetSheen, sAlpha);
+      u.uStemCol.value.lerp(_seasonTargetStem, sAlpha);
+      u.uHeartCol.value.lerp(_seasonTargetHeart, sAlpha);
+      u.uAlderTint.value.lerp(_seasonTargetAlder, sAlpha);
+      u.uAlderMix.value += (_seasonTargetAlderMix - u.uAlderMix.value) * sAlpha;
+      u.uConiferTint.value.lerp(_seasonTargetConifer, sAlpha);
+      u.uWinterFrost.value += (_seasonTargetFrost - u.uWinterFrost.value) * sAlpha;
 
       if (walkerPos) u.uPushA.value.set(walkerPos.x, walkerPos.z, 0.95, 0.88);
       else u.uPushA.value.w = 0;

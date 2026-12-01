@@ -8,7 +8,7 @@
 import { createDefaultEconomyState } from '../data/economyCatalog.js';
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 export const MAX_BASKET_FISH = 60;
 
 const NPC_IDS = [
@@ -141,6 +141,13 @@ function createDefaultState() {
     npcs: Object.fromEntries(NPC_IDS.map((id) => [id, defaultNpcState()])),
     cooking: defaultCookingState(),
     plazaDecor: {},
+    world: {
+      visualSeasonOverride: 'auto', // 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' (visual preview only)
+    },
+    festivals: {
+      claimedBadges: [],
+      participatedDays: {},
+    },
     requests: {
       day: 1,
       completedIds: [],
@@ -353,6 +360,22 @@ function migrateSaveData(parsed) {
     activeBuff: cooking?.activeBuff?.day === data.day ? cooking.activeBuff : null,
   };
   data.plazaDecor = { ...parsed.plazaDecor };
+
+  // v6 -> v7: 30-day seasonal calendar visual preview preference & festival commemorative badges
+  const validSeasonOverrides = new Set(['auto', 'spring', 'summer', 'autumn', 'winter']);
+  const rawSeasonOverride = parsed.world?.visualSeasonOverride;
+  data.world = {
+    visualSeasonOverride: validSeasonOverrides.has(rawSeasonOverride) ? rawSeasonOverride : 'auto',
+  };
+  data.festivals = {
+    claimedBadges: Array.isArray(parsed.festivals?.claimedBadges)
+      ? Array.from(new Set(parsed.festivals.claimedBadges))
+      : [],
+    participatedDays:
+      parsed.festivals?.participatedDays && typeof parsed.festivals.participatedDays === 'object'
+        ? { ...parsed.festivals.participatedDays }
+        : {},
+  };
 
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)
   if (data.playerMode !== 'sailing' && data.playerMode !== 'walking') {
@@ -807,6 +830,35 @@ export function createGameState(eventBus) {
       state.settings.voiceMuted = Boolean(state.settings.audio.muted || state.settings.audio.voice <= 0.01);
       eventBus.emit('audio:settingsChanged', state.settings.audio);
       scheduleSave();
+    },
+
+    setVisualSeasonOverride(seasonKey = 'auto') {
+      const allowed = ['auto', 'spring', 'summer', 'autumn', 'winter'];
+      const next = allowed.includes(seasonKey) ? seasonKey : 'auto';
+      if (!state.world) state.world = { visualSeasonOverride: 'auto' };
+      if (state.world.visualSeasonOverride === next) return;
+      state.world.visualSeasonOverride = next;
+      eventBus.emit('world:seasonPreviewChanged', { seasonOverride: next });
+      scheduleSave();
+    },
+
+    claimFestivalBadge(festivalId, day = state.day) {
+      if (!festivalId) return { ok: false };
+      if (!state.festivals) state.festivals = { claimedBadges: [], participatedDays: {} };
+      const dayKey = `d${day}_${festivalId}`;
+      if (state.festivals.participatedDays[dayKey]) {
+        return { ok: false, alreadyClaimedToday: true };
+      }
+      state.festivals.participatedDays[dayKey] = true;
+      const isNewBadge = !state.festivals.claimedBadges.includes(festivalId);
+      if (isNewBadge) state.festivals.claimedBadges.push(festivalId);
+      if (state.economy) {
+        state.economy.decorationBadges = (state.economy.decorationBadges || 0) + 1;
+      }
+      eventBus.emit('sfx:sunriseChord');
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return { ok: true, isNewBadge, badgeCount: state.festivals.claimedBadges.length };
     },
   };
 }

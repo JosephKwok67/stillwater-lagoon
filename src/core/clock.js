@@ -1,15 +1,20 @@
 import { getDailyForecast, WEATHER_LABELS } from './worldRng.js';
+import { getCalendarDayContext, WEATHER_CATALOG } from '../systems/seasonSystem.js';
 
 /**
  * Cozy In-Game Day Clock (1 full game day ≈ 20 real minutes -> 1.2 game-min / real-sec).
  * Phases:
- *   morning : 06:00 - 09:59 (360..599)   -> 'morning'
- *   day     : 10:00 - 16:59 (600..1019)  -> deterministic daily weather ('sunny' | 'overcast')
+ *   morning : 06:00 - 09:59 (360..599)   -> 'morning' (or wet/snowy morning weather when sunshower/snowfall/sea_mist)
+ *   day     : 10:00 - 16:59 (600..1019)  -> authoritative deterministic calendarWeather
  *   sunset  : 17:00 - 19:59 (1020..1199) -> 'sunset'
  *   night   : 20:00 - 05:59 (1200..1439 & 0..359) -> 'night'
  *
- * Emits `clock:tick` at ~1 Hz (zero per-frame GC) and `clock:phaseChanged` on phase transitions.
- * Respects manual weather overrides so players can always freely experiment with look-dev presets!
+ * Dual-Track Isolation (per `docs/SYSTEM_FLOW_ARCHITECTURE.md`):
+ *   - `calendarContext`: Authoritative simulation truth derived solely from (worldSeed, day).
+ *     Drives farm watering, fish runs, daily requests, workshops, and maritime trade.
+ *   - `visualPresetOverride`: Purely visual look-dev preview picked by player in the weather drawer.
+ *     NEVER mutates `calendarContext`, NEVER shifts `minuteFloat` across market hours, and
+ *     NEVER freezes natural 07:00 / 18:00 economic settlement!
  */
 export const PHASE_LABELS = {
   morning: '清晨',
@@ -46,10 +51,14 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
 
   let minuteFloat = Number(gameState.data.clock?.minuteOfDay);
   if (!Number.isFinite(minuteFloat)) minuteFloat = 420; // 07:00 AM
-  let manualWeatherLock = false;
+  let visualPresetOverride = null; // pure visual look-dev override (never alters gameplay truth!)
   let currentPhase = getPhaseForMinute(minuteFloat);
   let tickAccum = 0;
   let saveAccum = 0;
+
+  function getTodayCalendarContext() {
+    return getCalendarDayContext(gameState.data.worldSeed, gameState.data.day);
+  }
 
   function getTodayForecast() {
     return getDailyForecast(gameState.data.worldSeed, gameState.data.day, speciesCatalog);
@@ -59,29 +68,42 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     return getDailyForecast(gameState.data.worldSeed, gameState.data.day + 1, speciesCatalog);
   }
 
-  function getPresetForPhase(phase, forecast = getTodayForecast()) {
-    if (phase === 'morning') return 'morning';
-    if (phase === 'sunset') return 'sunset';
+  function getPresetForPhase(phase, ctx = getTodayCalendarContext()) {
+    const cw = ctx.calendarWeather || 'sunny';
     if (phase === 'night') return 'night';
-    return forecast.dayWeather || 'sunny';
+    if (phase === 'sunset') return 'sunset';
+    if (phase === 'morning') {
+      // Distinctive seasonal morning phenomena show right at dawn so players feel the weather immediately!
+      if (cw === 'sunshower' || cw === 'sea_mist' || cw === 'snowfall') return cw;
+      return 'morning';
+    }
+    return cw;
   }
 
   function buildPayload() {
-    const forecast = getTodayForecast();
+    const ctx = getTodayCalendarContext();
     const min = Math.floor(((minuteFloat % 1440) + 1440) % 1440);
     const phase = getPhaseForMinute(min);
-    const autoWeather = getPresetForPhase(phase, forecast);
+    const autoWeather = getPresetForPhase(phase, ctx);
+    const activeVisualWeather = visualPresetOverride || autoWeather;
+    const cwMeta = WEATHER_CATALOG[ctx.calendarWeather] || WEATHER_CATALOG.sunny;
     return {
       day: gameState.data.day,
       minuteOfDay: min,
       timeText: formatClockTime(min),
       phase,
       phaseLabel: PHASE_LABELS[phase],
-      phaseIcon: phase === 'day' && forecast.dayWeather === 'overcast' ? '☁️' : PHASE_ICONS[phase],
+      phaseIcon: phase === 'day' ? cwMeta.icon : PHASE_ICONS[phase],
       autoWeather,
-      weatherLabel: WEATHER_LABELS[gameState.data.weather] || WEATHER_LABELS[autoWeather],
+      activeVisualWeather,
+      calendarWeather: ctx.calendarWeather,
+      calendarWeatherLabel: ctx.calendarWeatherLabel,
+      calendarContext: ctx,
+      season: ctx.season,
+      weatherLabel: WEATHER_LABELS[activeVisualWeather] || ctx.calendarWeatherLabel,
       autoAdvance: gameState.data.clock?.autoAdvance !== false,
-      manualLocked: manualWeatherLock,
+      manualLocked: Boolean(visualPresetOverride),
+      visualOverride: visualPresetOverride,
     };
   }
 
@@ -91,24 +113,32 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
   }
 
   /**
-   * Called when player manually picks a weather preset (panel or Captain Haibo).
-   * Temporarily locks auto-weather transition until next morning or auto-clock re-enable.
+   * Pure visual weather preview pick (drawer or photo mood preview).
+   * STRICT DUAL-TRACK ISOLATION: never alters `calendarContext`, never jumps clock across
+   * 18:00 market close, and never triggers rain watering or market changes!
    */
   function notifyManualWeatherPick(presetKey) {
-    manualWeatherLock = true;
-    // Align displayed clock smoothly to match chosen atmosphere so HUD feels cohesive
-    if (presetKey === 'morning') minuteFloat = 450; // 07:30
-    else if (presetKey === 'sunny' || presetKey === 'overcast') minuteFloat = 780; // 13:00
-    else if (presetKey === 'sunset') minuteFloat = 1080; // 18:00
-    else if (presetKey === 'night') minuteFloat = 1290; // 21:30
-    currentPhase = getPhaseForMinute(minuteFloat);
-    syncMinuteToState(true);
+    visualPresetOverride = presetKey || null;
     eventBus.emit('clock:tick', buildPayload());
+  }
+
+  function clearVisualWeatherPreview() {
+    if (!visualPresetOverride) return;
+    visualPresetOverride = null;
+    const payload = buildPayload();
+    eventBus.emit('clock:tick', payload);
+    eventBus.emit('clock:phaseChanged', {
+      prevPhase: currentPhase,
+      nextPhase: payload.phase,
+      weatherPreset: payload.autoWeather,
+      day: payload.day,
+      calendarContext: payload.calendarContext,
+    });
   }
 
   function setAutoAdvance(enabled) {
     gameState.setClockAutoAdvance(Boolean(enabled));
-    if (enabled) manualWeatherLock = false;
+    if (enabled) visualPresetOverride = null;
     eventBus.emit('clock:tick', buildPayload());
   }
 
@@ -120,12 +150,12 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     const endedSummary = gameState.getDailySummarySnapshot();
     eventBus.emit('day:ended', endedSummary);
 
-    manualWeatherLock = false;
+    visualPresetOverride = null;
     minuteFloat = 420; // 07:00 AM
     currentPhase = 'morning';
     const nextDay = gameState.data.day + 1;
     const forecast = getDailyForecast(gameState.data.worldSeed, nextDay, speciesCatalog);
-    const morningPreset = 'morning';
+    const morningPreset = getPresetForPhase('morning', forecast.calendarContext);
 
     gameState.advanceCalendarDay(morningPreset, 420);
     const payload = buildPayload();
@@ -133,6 +163,7 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     eventBus.emit('day:started', {
       day: nextDay,
       forecast,
+      calendarContext: forecast.calendarContext,
       weather: morningPreset,
       fromSleep: true,
     });
@@ -145,15 +176,19 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
 
     minuteFloat += Math.min(dt, 0.05) * GAME_MINS_PER_SEC;
     if (minuteFloat >= 1440) {
+      // BUG #4 FIX: Always close yesterday's evening settlement cleanly BEFORE rolling into Day+1!
+      const endedSummary = gameState.getDailySummarySnapshot();
+      eventBus.emit('day:ended', endedSummary);
+
       minuteFloat -= 1440;
-      // Gentle midnight rollover without jolting player out of their cozy night session
-      manualWeatherLock = false;
+      visualPresetOverride = null;
       const nextDay = gameState.data.day + 1;
       const forecast = getDailyForecast(gameState.data.worldSeed, nextDay, speciesCatalog);
       gameState.advanceCalendarDay(gameState.data.weather, Math.floor(minuteFloat));
       eventBus.emit('day:started', {
         day: nextDay,
         forecast,
+        calendarContext: forecast.calendarContext,
         weather: gameState.data.weather,
         fromSleep: false,
       });
@@ -173,12 +208,13 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
       if (nextPhase !== currentPhase) {
         const prevPhase = currentPhase;
         currentPhase = nextPhase;
-        if (!manualWeatherLock) {
+        if (!visualPresetOverride) {
           eventBus.emit('clock:phaseChanged', {
             prevPhase,
             nextPhase,
             weatherPreset: payload.autoWeather,
             day: payload.day,
+            calendarContext: payload.calendarContext,
           });
         }
       }
@@ -186,22 +222,25 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
   }
 
   /**
-   * Advances clock cleanly to 07:00 AM of the CURRENT day when the player is awake past midnight (00:00..06:59)
+   * Advances clock cleanly to 07:00 AM of the CURRENT day when awake past midnight (00:00..06:59)
    * without skipping an extra calendar day.
    */
   function advanceToMorningToday() {
-    manualWeatherLock = false;
+    visualPresetOverride = null;
     minuteFloat = 420;
     currentPhase = 'morning';
-    gameState.setWeather('morning', false);
+    const ctx = getTodayCalendarContext();
+    const morningPreset = getPresetForPhase('morning', ctx);
+    gameState.setWeather(morningPreset, false);
     syncMinuteToState(true);
     const payload = buildPayload();
     eventBus.emit('clock:tick', payload);
     eventBus.emit('clock:phaseChanged', {
       prevPhase: 'night',
       nextPhase: 'morning',
-      weatherPreset: 'morning',
+      weatherPreset: morningPreset,
       day: payload.day,
+      calendarContext: ctx,
     });
     return payload;
   }
@@ -211,7 +250,7 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
    * so trading players can settle today's orders & launch ships immediately when ready.
    */
   function advanceToEvening() {
-    manualWeatherLock = false;
+    visualPresetOverride = null;
     minuteFloat = 1080;
     const prev = currentPhase;
     currentPhase = 'sunset';
@@ -219,23 +258,24 @@ export function createGameClock({ gameState, eventBus, speciesCatalog = [] }) {
     syncMinuteToState(true);
     const payload = buildPayload();
     eventBus.emit('clock:tick', payload);
-    if (prev !== 'sunset') {
-      eventBus.emit('clock:phaseChanged', {
-        prevPhase: prev,
-        nextPhase: 'sunset',
-        weatherPreset: 'sunset',
-        day: payload.day,
-      });
-    }
+    eventBus.emit('clock:phaseChanged', {
+      prevPhase: prev,
+      nextPhase: 'sunset',
+      weatherPreset: 'sunset',
+      day: payload.day,
+      calendarContext: payload.calendarContext,
+    });
     return payload;
   }
 
   return {
     update,
     getState: buildPayload,
+    getTodayCalendarContext,
     getTodayForecast,
     getTomorrowForecast,
     notifyManualWeatherPick,
+    clearVisualWeatherPreview,
     setAutoAdvance,
     advanceToNextMorning,
     advanceToMorningToday,

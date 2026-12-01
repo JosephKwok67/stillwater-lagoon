@@ -42,6 +42,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uSkyHorizon;
   uniform float uCloudShadow;
+  uniform float uRainIntensity;
 
   uniform float uWaterClarity;
   uniform float uSparkleIntensity;
@@ -298,6 +299,27 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
       }
     }
 
+    // 1d. Pure Fragment Analytical Raindrop Rings during Sunshower (0 CPU ripple-slot overhead!)
+    if (uRainIntensity > 0.02) {
+      for (int rLayer = 0; rLayer < 2; rLayer++) {
+        float scale = rLayer == 0 ? 1.15 : 1.82;
+        float speed = rLayer == 0 ? 1.55 : 1.95;
+        vec2 rUv = vWorldPos.xz * scale + float(rLayer) * vec2(17.3, 9.1);
+        vec2 rCell = floor(rUv);
+        vec2 rLocal = fract(rUv);
+        float rnd = hash21(rCell);
+        float phase = fract(uTime * speed * (0.75 + rnd * 0.45) + rnd * 6.283);
+        vec2 dropCenter = vec2(hash21(rCell + 11.7), hash21(rCell + 37.9)) * 0.56 + 0.22;
+        vec2 toDrop = rLocal - dropCenter;
+        float d = length(toDrop);
+        float ringR = phase * 0.42;
+        float ringEnv = (1.0 - smoothstep(0.0, 0.055, abs(d - ringR))) * (1.0 - phase) * smoothstep(0.0, 0.12, phase);
+        vec2 dir = d > 0.001 ? toDrop / d : vec2(1.0, 0.0);
+        rippleSlope += dir * ringEnv * uRainIntensity * 0.28;
+        wakeFoam = max(wakeFoam, ringEnv * uRainIntensity * 0.20);
+      }
+    }
+
     // ---------------------------------------------------------------------
     // 2. Stylized Dual-Layer Animated Water Normal + Dynamic Wake/Oar Slope
     // ---------------------------------------------------------------------
@@ -491,6 +513,7 @@ export function createLagoonWater(scene, renderer, atmosphere) {
     uSunColor: atmosphere.sharedUniforms.uSunColor,
     uSkyHorizon: atmosphere.sharedUniforms.uSkyHorizon,
     uCloudShadow: atmosphere.sharedUniforms.uCloudShadow,
+    uRainIntensity: atmosphere.sharedUniforms.uRainIntensity,
     uWaterClarity: { value: 0.34 },
     uSparkleIntensity: { value: 1.08 },
     uBoatPos: { value: new THREE.Vector2(-1.15, 0.85) },

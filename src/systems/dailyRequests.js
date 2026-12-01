@@ -37,7 +37,14 @@ export function createDailyRequestsSystem({ gameState, eventBus, speciesCatalog,
       if (!canGoDeep && eco.depthZone === 'deep') return false;
       return true;
     });
-    const clueSpec = ecoPool[Math.floor(rng() * ecoPool.length)] || speciesCatalog[0];
+    // Prefer today's weather/season featured species when legal, keeping 100% completable pool!
+    const featLegal =
+      forecast.featured &&
+      ecoPool.some((sp) => sp.id === forecast.featured.id) &&
+      rng() < 0.45;
+    const clueSpec = featLegal
+      ? ecoPool.find((sp) => sp.id === forecast.featured.id)
+      : ecoPool[Math.floor(rng() * ecoPool.length)] || speciesCatalog[0];
     const clueEco = getSpeciesEcology(clueSpec.id);
     const clueZone = DEPTH_ZONES[clueEco.depthZone] || DEPTH_ZONES.shallow;
     const clueBaseReward = clueEco.depthZone === 'deep' ? 190 : clueEco.depthZone === 'reef' ? 135 : 95;
@@ -48,12 +55,12 @@ export function createDailyRequestsSystem({ gameState, eventBus, speciesCatalog,
       slot: 'ecology',
       npcId: 'npc_lighthouse',
       npcName: '海伯',
-      tag: '生态寻鱼科普',
+      tag: `${forecast.weatherIcon} ${forecast.dayWeatherLabel} · 生态寻鱼`,
       title: `寻找神秘的「${clueZone.nameZh}」住民`,
       depthZone: clueEco.depthZone,
       zoneLabel: `${clueZone.icon} ${clueZone.nameZh}（${clueZone.depthLabel}）`,
       // Gives vivid natural feature clue WITHOUT spoiling the species name until caught/delivered!
-      description: `海伯的潮汐笔记：“请去【${clueZone.nameZh}】，帮我寻一条『${clueEco.traitClue}』带回看看。推荐鱼饵：${clueEco.preferredBait}。”`,
+      description: `海伯的${forecast.season.shortZh}季潮汐笔记（${forecast.dayWeatherLabel}）：“请去【${clueZone.nameZh}】，帮我寻一条『${clueEco.traitClue}』带回看看。推荐鱼饵：${clueEco.preferredBait}。”`,
       targetSpeciesId: clueSpec.id,
       rewardCoins: clueReward,
       rewardFriendship: 28,
@@ -101,26 +108,41 @@ export function createDailyRequestsSystem({ gameState, eventBus, speciesCatalog,
       },
     };
 
-    // 3. OLD ZHOU'S COZY DAILY ACTIVITY (no fish consumption — rewards cozy play!)
-    const cozyMode = day % 2 === 1 ? 'release' : 'catch2';
+    // 3. OLD ZHOU'S WEATHER-AWARE COZY DAILY ACTIVITY (no fish consumption — 100% legal every day!)
+    const weatherKey = forecast.dayWeather || 'sunny';
+    const cozyMode =
+      weatherKey === 'sunshower' || weatherKey === 'breezy_clear'
+        ? 'catch2'
+        : weatherKey === 'snowfall'
+        ? 'release'
+        : day % 2 === 1
+        ? 'release'
+        : 'catch2';
     const log = gameState.getDailySummarySnapshot();
     const cozyCur = cozyMode === 'release' ? log.releasedCount : log.caughtCount;
     const cozyNeed = cozyMode === 'release' ? 1 : 2;
-    const cozyReward = Math.round(90 * bonusMul);
+    const cozyReward = Math.round((forecast.isFestivalDay ? 120 : 90) * bonusMul);
+    const cozyWeatherFlavor =
+      weatherKey === 'sunshower'
+        ? '趁着太阳雨浅湾鱼群欢跃，轻松钓起 2 条任意鱼儿吧！'
+        : weatherKey === 'breezy_clear'
+        ? '顺风朗晴最适合出海甩竿，钓起 2 条任意鱼儿来换几份虾仁饵。'
+        : weatherKey === 'snowfall'
+        ? '海滨飘起柔雪，放生 1 条鱼把暖意送回静水泻湖吧。'
+        : cozyMode === 'release'
+        ? '钓鱼不只图收获，把一条鱼温柔放回湖里，静水会记住这份善意。放生 1 条鱼即可来领我的饵料谢礼。'
+        : '今天风平浪静，顺手钓起 2 条任意鱼儿活动活动筋骨，来我这儿领几份虾仁饵和贝币吧。';
 
     const reqCozy = {
       id: `d${day}_cozy`,
       slot: 'cozy',
       npcId: 'npc_artisan',
       npcName: '老周',
-      tag: '静水垂钓手记',
+      tag: `${forecast.season.icon} ${forecast.season.shortZh}季气象手记`,
       title: cozyMode === 'release' ? '温柔放生 1 条鱼感受回响' : '今日悠闲钓起 2 条任意鱼儿',
       depthZone: null,
       zoneLabel: '🌊 静水泻湖全海域',
-      description:
-        cozyMode === 'release'
-          ? '老周：“钓鱼不只图收获，把一条鱼温柔放回湖里，静水会记住这份善意。放生 1 条鱼即可来领我的饵料谢礼。”'
-          : '老周：“今天风平浪静，顺手钓起 2 条任意鱼儿活动活动筋骨，来我这儿领几份虾仁饵和贝币吧。”',
+      description: `老周：“${cozyWeatherFlavor}”`,
       progressText: `${Math.min(cozyCur, cozyNeed)} / ${cozyNeed}`,
       rewardCoins: cozyReward,
       rewardBait: { id: 'bait_shrimp', qty: 4, nameZh: '鲜甜虾仁' },
@@ -173,7 +195,7 @@ export function createDailyRequestsSystem({ gameState, eventBus, speciesCatalog,
       deliveredFish,
       rewardCoins: req.rewardCoins,
     });
-    eventBus.emit('fish:sold', { count: 1, totalEarned: req.rewardCoins }); // crisp coin chime!
+    eventBus.emit('sfx:coin'); // pure coin chime — does not inflate old fish market counters!
 
     // For Ecology Trait-Clue Discovery Quest: pop open the collectible Marine Ecology Card!!
     if (req.slot === 'ecology' && req.targetSpeciesId) {

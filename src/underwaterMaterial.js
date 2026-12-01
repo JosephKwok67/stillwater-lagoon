@@ -7,6 +7,10 @@ import * as THREE from 'three';
 export const underwaterSharedUniforms = {
   uTime: { value: 0 },
   uCausticsIntensity: { value: 0.75 },
+  uSeasonGrassTint: { value: new THREE.Color('#ffffff') },
+  uSeasonGrassMix: { value: 0.0 },
+  uWinterFrost: { value: 0.0 },
+  uWetness: { value: 0.0 },
 };
 
 /**
@@ -33,6 +37,10 @@ export function applyLagoonMaterialShader(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = underwaterSharedUniforms.uTime;
     shader.uniforms.uCausticsIntensity = underwaterSharedUniforms.uCausticsIntensity;
+    shader.uniforms.uSeasonGrassTint = underwaterSharedUniforms.uSeasonGrassTint;
+    shader.uniforms.uSeasonGrassMix = underwaterSharedUniforms.uSeasonGrassMix;
+    shader.uniforms.uWinterFrost = underwaterSharedUniforms.uWinterFrost;
+    shader.uniforms.uWetness = underwaterSharedUniforms.uWetness;
     shader.uniforms.uCausticsScale = { value: causticsScale };
     shader.uniforms.uSwayAmount = { value: swayAmount };
     shader.uniforms.uSwaySpeed = { value: swaySpeed };
@@ -161,11 +169,19 @@ export function applyLagoonMaterialShader(
             vec3 plazaCol = mix(vec3(0.43, 0.40, 0.34), vec3(0.57, 0.53, 0.45), cobTex.r);
             vec3 dirtCol = mix(vec3(0.44, 0.33, 0.20), vec3(0.55, 0.43, 0.27), microN * 0.65 + macroN * 0.35);
             vec3 roadCol = mix(plazaCol, dirtCol, isDirtZone * 0.88);
+            // Sunshower / wet cobblestone subtle rain darkening & damp contrast
+            roadCol *= mix(1.0, 0.78, uWetness * (1.0 - isDirtZone * 0.4));
 
             // G: Luminous Ghibli meadow green matching grass.js roots + warm sunlit ridge variation
             float highLift = smoothstep(5.5, 13.5, vLagoonWorldPos.y);
             vec3 grassCol = mix(vec3(0.09, 0.26, 0.06), vec3(0.19, 0.39, 0.09), macroN * 0.72 + microN * 0.28);
             grassCol = mix(grassCol, vec3(0.15, 0.34, 0.11), highLift * 0.52);
+            if (uSeasonGrassMix > 0.01) {
+              float gLum = dot(grassCol, vec3(0.299, 0.587, 0.114));
+              grassCol = mix(grassCol, gLum * uSeasonGrassTint * 2.1, uSeasonGrassMix);
+            } else {
+              grassCol *= uSeasonGrassTint;
+            }
 
             // B: Warm coastal golden sand near water -> sunlit weathered coastal granite on steep/high cliffs
             float slopeAmt = clamp(1.0 - vLagoonWorldNormal.y, 0.0, 1.0);
@@ -183,6 +199,14 @@ export function applyLagoonMaterialShader(
             float steepCliff = smoothstep(0.14, 0.36, slopeAmt) * smoothstep(0.32, 1.45, vLagoonWorldPos.y);
             splatRgb = mix(splatRgb, rockCol, steepCliff * 0.82);
 
+            // Winter soft pastel snow-dusting on upper meadows & twin peaks (preserves cobblestone legibility!)
+            if (uWinterFrost > 0.01) {
+              float peakFrost = smoothstep(1.6, 10.5, vLagoonWorldPos.y) * smoothstep(0.55, 0.92, vLagoonWorldNormal.y);
+              float grassFrost = sp.g * smoothstep(0.25, 0.85, macroN) * 0.45;
+              float snowBlend = clamp((peakFrost * 0.82 + grassFrost) * uWinterFrost, 0.0, 0.78);
+              splatRgb = mix(splatRgb, vec3(0.84, 0.90, 0.95), snowBlend);
+            }
+
             // Blend seamlessly over vertex bathymetry color above waterline
             diffuseColor.rgb = mix(diffuseColor.rgb, splatRgb, landMask);
           }
@@ -197,6 +221,10 @@ export function applyLagoonMaterialShader(
         uniform float uTime;
         uniform float uCausticsIntensity;
         uniform float uCausticsScale;
+        uniform vec3 uSeasonGrassTint;
+        uniform float uSeasonGrassMix;
+        uniform float uWinterFrost;
+        uniform float uWetness;
         ${splatUniformDecl}
         varying vec3 vLagoonWorldPos;
         varying vec3 vLagoonWorldNormal;

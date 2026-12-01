@@ -4,6 +4,21 @@
 
 ---
 
+## [v2.4.0] - 2026-12-01（30 天四季因果闭环 · 6 天气农商联动 · 吉卜力四季水粉换装 · 4 大庆典与 WebAudio v2）
+- **清零 5 处现存跨系统事件暗坑（严格落实 [`docs/SYSTEM_FLOW_ARCHITECTURE.md`](./SYSTEM_FLOW_ARCHITECTURE.md)）**：
+  - 净化音效事件总线（`src/audio/sfxMap.js`、`src/systems/lagoonRestoration.js`、`src/systems/dailyRequests.js`、`src/systems/dexRewards.js`）：新增 `sfx:coin`、`sfx:sunriseChord`、`crop:sold`，彻底移除借发 `day:started` 与 `fish:sold` 播音效的隐患；
+  - 修正农田与经济引擎里程碑（`src/systems/farmSystem.js`、`src/systems/economyEngine.js`）：`harvestAllRipe()` 补发完整 `farm:harvested` 产量，卖菜准确计入 `milestones.soldCrops`，真卖鱼准确记账 `oldFishMarketRevenue`；
+  - 修复熬夜跨午夜补结与双轨视觉预览隔离（`src/core/clock.js`、`src/systems/fishRun.js`）：跨 24:00 先补发 `day:ended` 关闭昨日昏市，手动在「画风与天气」切换预览绝不污染真实日历气象、绝不白嫖浇水或锁死自然时钟结算。
+- **30 天/季（120 天/年）四季引擎与 6 天气全链因果联动（`src/systems/seasonSystem.js`、`src/core/worldRng.js`、`src/systems/farmSystem.js`、`src/systems/dailyRequests.js`、`src/systems/cookingSystem.js`、`src/systems/economyEngine.js`、`src/core/gameState.js`）**：
+  - 实现 30 天/季确定性四季时钟（春·海樱 / 夏·碧海 / 秋·金穗 / 冬·暖灯，D1 季初特刊、D14 季中市集、D28 盛大庆典日强制晴朗、连续 3 天阴雨防腻保护）及 `Schema v6 → v7` 无损存档迁移；
+  - **农耕联动（换季永不枯死铁律）**：春麦/春萝卜速熟、夏番茄丰产、秋麦/秋月光莓速熟、冬霜甜萝卜与月光莓融雪润土，太阳雨晨结自动幂等浇透全部未熟菜地；
+  - **委托料理与跨海海运联动**：公告板与 4 位镇区 NPC 料理委托按当季天气合法池筛选（120 天 0 死锁），庆典日赠礼好感 `×1.5` 并可领取限定徽章与装饰章；四港接入季节供需脉动（严守 `±0.12/日` 阻尼与 `[0.70, 1.45]` 围栏），顺风朗晴商船固定运费 `-25%` / 风车加工费 `-15%`，太阳雨静水生鲜出口税 `0%`，冬雪热食北运运费 `-20%`，盛夏晴日林盐站额外 `+1 海盐`。
+- **吉卜力四季水粉视觉、太阳雨双彩虹涟漪、GPU 环绕粒子与 WebAudio v2（`src/data/seasonPalettes.js`、`src/atmosphere.js`、`src/water.js`、`src/grass.js`、`src/underwaterMaterial.js`、`src/core/glbLoader.js`、`src/world/seasonalParticles.js`、`src/audio/ambientBed.js`、`src/core/lightPool.js`）**：
+  - 零新增贴图、零额外树草 Draw Call 实现草地/远山地形/阔叶树冠亮度保真四季换色（春樱粉冠、秋枫橘红与金丘、冬日雪顶霜草）与太阳雨湿石板微暗；
+  - 新增天空双峰柔彩虹、片元解析双层雨滴涟漪（0 占船桨涟漪槽位）、带近镜头平滑淡出裁剪与室内自动屏蔽的 GPU 环绕四季落英/雨丝/庆典花火；
+  - 上线 `lightPool.js` 实时点光源距离池（高画质 ≤ 8 / 均衡 ≤ 5 / 省电 0）与按需懒加载 `app-farm-panel` / `app-economy-panel`，以及 WebAudio v2 五区空间混音（含屋内 `340 Hz` 听雨声）。
+- **验证与构建**：`npm run test:economy`（8/8 含 100 日跨四季零损耗）+ `npm test`（13/13 含 `tests/v24.test.mjs` 120 天全年模拟与 5 暗坑回归）**21/21 全绿**；`npm run build` 零警告通过（主入口 `index-*.js` **`115.83 kB gzip`**，较 `v2.3.1` 下降 `1.99 kB`）；`1440×900` + `390×844` 实机浏览器双轮巡检早安明信片、太阳雨彩虹涟漪、春秋冬季切换、懒加载菜园/商贸面板全部 **0 控制台/WebGL/HTTP 报错**。
+
 ## [v2.3.1] - 2026-12-01（v2.3.0 实机 QA 全面精修：6 处穿模/布局/视觉回退清零 + v3.0 终极研发策略白皮书）
 - **30 天四季因果闭环系统流程图与源码规则一致性审计（[`docs/SYSTEM_FLOW_ARCHITECTURE.md`](./SYSTEM_FLOW_ARCHITECTURE.md)）**：定稿星露谷式 **30 天/季（120 天/年）** 季节时钟 → 6 种差异化天气概率矩阵 → 农业（旺季丰产/太阳雨自动浇水/霜雪润土/永不枯死）→ 渔业与合法委托池 → 工坊与四港跨海贸易（季节需求脉动 + 顺风/生鲜/暖舱海况优惠）的严格单向无环（DAG）系统可视化流程图，并提前源码审计揪出 5 处现存跨系统隐性事件暗坑（`lagoonRestoration` 借发 `day:started`、`farm:harvested` 批量漏发与字段错位、`fish:sold` 误计卖菜与领奖、`clock` 午夜跳过 `day:ended`、视觉预览污染天气状态）纳入 `v2.4.0` 首步清零清单；同步修订 `STRATEGY_PLAYBOOK_TO_V3.md` 至 30 天/季标准。
 - **v2.3.1 → v3.0.0 终极研发策略与分步精修白皮书落盘（[`docs/STRATEGY_PLAYBOOK_TO_V3.md`](./STRATEGY_PLAYBOOK_TO_V3.md)）**：确立四大工程质量红线（首刀异步面板瘦身守住 `< 120 kB gzip`、同屏 Draw Calls `≤ 95` 与点光源距离池锁死 `60 FPS`、吉卜力四季水粉统一规范、十条实战防 Bug 零回归铁律、Antigravity 全代码统管 + 全周期仅 2 批 Codex 纯 2D 生图分工），并逐一定稿 `v2.4.0` → `v2.5.0` → `v2.6.0` → `v3.0.0` 共 20 个原子执行步骤的玩法数值、视听细节与验收门禁。

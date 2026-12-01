@@ -121,13 +121,25 @@ export function createFarmModal({ gameState, farmSystem, specMap, eventBus, show
       { id: 'harvest', label: '收获' },
     ];
 
+    const ctx = summary.calendarContext;
+    const seasonBannerHtml = ctx
+      ? `<div class="farm-season-banner">
+           <span>${ctx.season.icon} <b>${ctx.season.dateBadgeZh} · ${ctx.season.nameZh}</b> · ${ctx.weatherIcon} ${ctx.calendarWeatherLabel}</span>
+           <small>${ctx.weatherMeta.farmHintZh}（换季永不枯死）</small>
+         </div>`
+      : '';
+
     const seedPillsHtml = FARM_CROPS.map((c) => {
       const cnt = gameState.getStackCount(c.seedId);
       const active = selectedSeedCropId === c.id ? 'active' : '';
+      const meta = farmSystem.getCalendarCropMeta ? farmSystem.getCalendarCropMeta(c.id) : null;
+      const tierCls = meta?.tier === 'peak' ? ' is-peak' : meta?.tier === 'cool' ? ' is-cool' : '';
+      const tierTag = meta?.tier === 'peak' ? `<em class="farm-tier-tag peak">${meta.labelZh}</em>` : meta?.tier === 'cool' ? `<em class="farm-tier-tag cool">冬慢熟</em>` : '';
       return `
-        <button class="farm-seed-pill ${active}" data-select-seed="${c.id}" type="button">
+        <button class="farm-seed-pill ${active}${tierCls}" data-select-seed="${c.id}" type="button">
           <span class="farm-svg-mini">${c.iconSvg}</span>
           <span>${c.nameZh}</span>
+          ${tierTag}
           <b>×${cnt}</b>
         </button>
       `;
@@ -136,7 +148,8 @@ export function createFarmModal({ gameState, farmSystem, specMap, eventBus, show
     const tilesHtml = plots
       .map((p) => {
         const crop = p.cropId ? getCropSpec(p.cropId) : null;
-        const isRipe = Boolean(crop && (p.growthDays || 0) >= crop.growDays);
+        const reqDays = crop && farmSystem.getEffectiveGrowDays ? farmSystem.getEffectiveGrowDays(crop) : crop?.growDays || 1;
+        const isRipe = Boolean(crop && (p.growthDays || 0) >= reqDays);
         const watered = p.soilState === 'watered';
         const soilCls = `soil-${p.soilState || 'grass'}`;
         const stateCls = isRipe ? 'is-ripe' : crop ? 'is-growing' : '';
@@ -155,13 +168,13 @@ export function createFarmModal({ gameState, farmSystem, specMap, eventBus, show
           mainContent = `<div class="farm-tile-crop ripe">${crop.iconSvg}</div>`;
           subLabel = `✨ ${crop.nameZh} · 可收`;
         } else {
-          const pct = Math.round(((p.growthDays || 0) / crop.growDays) * 100);
+          const pct = Math.round(((p.growthDays || 0) / reqDays) * 100);
           const stageTag = (p.growthDays || 0) === 0 ? '嫩芽' : '茂叶';
           mainContent = `
             <div class="farm-tile-crop growing">${crop.iconSvg}</div>
             <div class="farm-tile-bar"><i style="width:${Math.max(18, pct)}%"></i></div>
           `;
-          subLabel = `${stageTag} ${p.growthDays || 0}/${crop.growDays}天`;
+          subLabel = `${stageTag} ${p.growthDays || 0}/${reqDays}天`;
         }
 
         const badges = [];
@@ -179,6 +192,7 @@ export function createFarmModal({ gameState, farmSystem, specMap, eventBus, show
       .join('');
 
     bodyEl.innerHTML = `
+      ${seasonBannerHtml}
       <div class="farm-toolbar">
         <div class="farm-tool-group">
           ${tools

@@ -1,5 +1,13 @@
 import { COOKING_RECIPES, MEAL_BUFFS, RECIPE_BY_ID, RESIDENT_BY_ID, STARTER_RECIPES } from '../data/cookingCatalog.js';
 import { GOODS_BY_ID, PORTS_BY_ID } from '../data/economyCatalog.js';
+import { getCalendarDayContext } from './seasonSystem.js';
+
+const WARM_DISH_IDS = new Set([
+  'dish_seafood_chowder',
+  'dish_radish_fish_stew',
+  'dish_spice_fish_pot',
+  'dish_smoked_chowder_bowl',
+]);
 
 const shellfish = new Set(['bigfin_reef_squid', 'golden_cuttlefish', 'red_bee_shrimp']);
 const fishGrade = { 普通: 0, 大物: 1, 王冠: 2 };
@@ -114,7 +122,9 @@ export function createCookingSystem({ gameState, eventBus, npcRelations, economy
     if (!resident || !RECIPE_BY_ID.has(dishId)) return fail('请选择一位邻居和一道料理。');
     if (resident.giftedToday) return fail('今天已经送过一份心意，明天再来吧。');
     if (portionCount(dishId) < 1) return fail('请先把这道料理装进餐篮。');
-    const delta = resident.profile.favorites.includes(dishId) ? 24 : 10;
+    const ctx = getCalendarDayContext(gameState.data.worldSeed, gameState.data.day);
+    const baseDelta = resident.profile.favorites.includes(dishId) ? 24 : 10;
+    const delta = ctx.isFestivalDay ? Math.round(baseDelta * 1.5) : baseDelta;
     const learned = !resident.hasLesson && resident.friendship + delta >= 30;
     const record = gameState.data.npcs[npcId] ??= { friendship: 0, lastTalkDay: 0, flags: [] };
     takePortion(dishId);
@@ -123,7 +133,8 @@ export function createCookingSystem({ gameState, eventBus, npcRelations, economy
     npcRelations.addFriendship(npcId, delta, 'cookingGift');
     notify();
     const extra = learned ? `，还教会了你「${resident.profile.baitRecipe.name}」` : '';
-    return { ok: true, delta, learned, message: `${resident.profile.name}收下料理，好感 +${delta}${extra}。` };
+    const festNote = ctx.isFestivalDay ? `（${ctx.festival?.nameZh || '庆典'} ×1.5）` : '';
+    return { ok: true, delta, learned, message: `${resident.profile.name}收下料理，好感 +${delta}${festNote}${extra}。` };
   }
 
   function craftBait(npcId) {
@@ -146,8 +157,12 @@ export function createCookingSystem({ gameState, eventBus, npcRelations, economy
     if (saved && RECIPE_BY_ID.has(saved.dishId) && (!saved.completed || saved.completedDay === day)) {
       return { ...saved, accepted: true };
     }
+    const ctx = getCalendarDayContext(gameState.data.worldSeed, day);
     const known = profile.favorites.filter((id) => book.unlockedRecipes.includes(id));
-    const dishId = known[(day - 1) % known.length] || STARTER_RECIPES[0];
+    const wantsWarm = ctx.seasonId === 'winter' || ctx.calendarWeather === 'sunshower' || ctx.calendarWeather === 'snowfall';
+    const seasonalKnown = wantsWarm ? known.filter((id) => WARM_DISH_IDS.has(id)) : known;
+    const pool = seasonalKnown.length ? seasonalKnown : known;
+    const dishId = pool[(day - 1) % pool.length] || STARTER_RECIPES[0];
     return { dishId, accepted: false, completed: false, issuedDay: day };
   }
 

@@ -117,6 +117,99 @@ export const WEATHER_PRESETS = {
     nightGlow: 1.42,
     isNight: true,
   },
+  breezy_clear: {
+    label: '顺风朗晴',
+    elevation: 49,
+    azimuth: 42,
+    sunColor: '#fff6dc',
+    sunIntensity: 2.52,
+    hemiSky: '#bceeff',
+    hemiGround: '#0f566b',
+    hemiIntensity: 1.26,
+    fillColor: '#78d4e8',
+    fillIntensity: 0.45,
+    skyZenith: '#3b98c7',
+    skyHorizon: '#c5f0f2',
+    sunGlow: '#fff7d4',
+    fogColor: '#82cedb',
+    fogNear: 215,
+    fogFar: 520,
+    cloudShadow: 0.11,
+    sparkleBoost: 1.26,
+    exposure: 1.10,
+    nightGlow: 0.18,
+  },
+  sunshower: {
+    label: '晴空太阳雨',
+    elevation: 38,
+    azimuth: 50,
+    sunColor: '#ffe7b8',
+    sunIntensity: 1.98,
+    hemiSky: '#cde2ea',
+    hemiGround: '#164c58',
+    hemiIntensity: 1.32,
+    fillColor: '#90c7d6',
+    fillIntensity: 0.48,
+    skyZenith: '#5b93b2',
+    skyHorizon: '#d9e6dc',
+    sunGlow: '#ffeeb8',
+    fogColor: '#a2c9cf',
+    fogNear: 125,
+    fogFar: 360,
+    cloudShadow: 0.24,
+    sparkleBoost: 1.16,
+    exposure: 1.06,
+    nightGlow: 0.56,
+    rainIntensity: 1.0,
+    rainbowStrength: 1.0,
+    wetness: 1.0,
+  },
+  sea_mist: {
+    label: '晨海柔雾',
+    elevation: 28,
+    azimuth: 54,
+    sunColor: '#f8e6cb',
+    sunIntensity: 1.56,
+    hemiSky: '#d4e4e8',
+    hemiGround: '#1a535e',
+    hemiIntensity: 1.34,
+    fillColor: '#a2cbd4',
+    fillIntensity: 0.50,
+    skyZenith: '#7ca7ba',
+    skyHorizon: '#dfe9e6',
+    sunGlow: '#fff1d4',
+    fogColor: '#c2dad8',
+    fogNear: 56,
+    fogFar: 225,
+    cloudShadow: 0.20,
+    sparkleBoost: 0.72,
+    exposure: 1.04,
+    nightGlow: 0.78,
+    wetness: 0.35,
+  },
+  snowfall: {
+    label: '海滨柔雪',
+    elevation: 32,
+    azimuth: 22,
+    sunColor: '#e7f0fb',
+    sunIntensity: 1.48,
+    hemiSky: '#cadbef',
+    hemiGround: '#1e4256',
+    hemiIntensity: 1.32,
+    fillColor: '#9ab7d4',
+    fillIntensity: 0.46,
+    skyZenith: '#6c8eb3',
+    skyHorizon: '#dbe6f2',
+    sunGlow: '#f2f7ff',
+    fogColor: '#b9cde0',
+    fogNear: 95,
+    fogFar: 310,
+    cloudShadow: 0.22,
+    sparkleBoost: 0.85,
+    exposure: 1.05,
+    nightGlow: 0.92,
+    snowIntensity: 1.0,
+  },
 };
 
 const SKY_VERTEX_SHADER = /* glsl */ `
@@ -137,6 +230,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uCloudStrength;
   uniform float uNightAmount;
+  uniform float uRainbowStrength;
   varying vec3 vWorldDir;
 
   float hash21(vec2 p) {
@@ -209,6 +303,25 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
       vec3 nightCloud = mix(vec3(0.18, 0.28, 0.44), uSunGlowColor * 0.45, 0.25 + scatter * 0.5);
       vec3 cloudCol = mix(dayCloud, nightCloud, uNightAmount);
       col = mix(col, cloudCol, cloudMask * clamp(0.48 + uCloudStrength * 1.1, 0.0, 0.85) * mix(1.0, 0.55, uNightAmount));
+    }
+
+    // Dreamy Ghibli pastel double rainbow arc right above Twin Peaks during Sunshower!
+    if (uRainbowStrength > 0.01 && dir.y > 0.01 && uNightAmount < 0.5) {
+      vec3 bowAxis = normalize(vec3(0.08, -0.24, -0.967));
+      float ang = acos(clamp(dot(dir, bowAxis), -1.0, 1.0));
+      float primaryBand = (ang - 0.34) / 0.075;
+      float horizonFade = smoothstep(0.01, 0.10, dir.y) * (1.0 - smoothstep(0.45, 0.72, dir.y));
+      if (primaryBand > 0.0 && primaryBand < 1.0) {
+        vec3 rb = 0.55 + 0.45 * cos(6.28318 * (primaryBand * 0.78 + vec3(0.0, 0.33, 0.67)));
+        float edge = sin(primaryBand * 3.14159);
+        col += rb * edge * horizonFade * uRainbowStrength * 0.32;
+      }
+      float secondBand = (ang - 0.46) / 0.055;
+      if (secondBand > 0.0 && secondBand < 1.0) {
+        vec3 rb2 = 0.55 + 0.45 * cos(6.28318 * ((1.0 - secondBand) * 0.78 + vec3(0.0, 0.33, 0.67)));
+        float edge2 = sin(secondBand * 3.14159);
+        col += rb2 * edge2 * horizonFade * uRainbowStrength * 0.14;
+      }
     }
 
     gl_FragColor = vec4(col, 1.0);
@@ -291,6 +404,7 @@ export function createAtmosphereSystem(scene, renderer) {
     uTime: { value: 0 },
     uCloudStrength: { value: WEATHER_PRESETS.sunny.cloudShadow },
     uNightAmount: { value: 0.0 },
+    uRainbowStrength: { value: 0.0 },
   };
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(480, 32, 20),
@@ -312,6 +426,8 @@ export function createAtmosphereSystem(scene, renderer) {
     uSunColor: { value: new THREE.Color(WEATHER_PRESETS.sunny.sunColor) },
     uSkyHorizon: skyUniforms.uSkyHorizon,
     uCloudShadow: { value: WEATHER_PRESETS.sunny.cloudShadow },
+    uRainIntensity: { value: 0.0 },
+    uWetness: { value: 0.0 },
   };
 
   function recomputeSunVector() {
@@ -352,6 +468,10 @@ export function createAtmosphereSystem(scene, renderer) {
     state.cloudShadow = p.cloudShadow;
     state.sparkleBoost = p.sparkleBoost;
     state.nightGlow = p.nightGlow;
+    state.rainIntensity = p.rainIntensity || 0.0;
+    state.snowIntensity = p.snowIntensity || 0.0;
+    state.wetness = p.wetness || 0.0;
+    state.rainbowStrength = p.rainbowStrength || 0.0;
 
     sunLight.intensity = p.sunIntensity;
     hemiLight.color.set(p.hemiSky);
@@ -365,7 +485,10 @@ export function createAtmosphereSystem(scene, renderer) {
     skyUniforms.uSunGlowColor.value.set(p.sunGlow);
     skyUniforms.uCloudStrength.value = p.cloudShadow;
     skyUniforms.uNightAmount.value = p.isNight ? 1.0 : 0.0;
+    skyUniforms.uRainbowStrength.value = state.rainbowStrength;
     sharedUniforms.uCloudShadow.value = p.cloudShadow;
+    sharedUniforms.uRainIntensity.value = state.rainIntensity;
+    sharedUniforms.uWetness.value = state.wetness;
 
     fog.color.set(p.fogColor);
     fog.near = p.fogNear;

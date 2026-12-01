@@ -15,6 +15,10 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
   const postcardRumorEl = document.getElementById('postcard-run-rumor');
   const postcardFarmRowEl = document.getElementById('postcard-farm-row');
   const postcardFarmTextEl = document.getElementById('postcard-farm-text');
+  const postcardSeasonTextEl = document.getElementById('postcard-season-text');
+  const postcardFestivalRowEl = document.getElementById('postcard-festival-row');
+  const postcardFestivalTextEl = document.getElementById('postcard-festival-text');
+  const btnClaimFestival = document.getElementById('btn-claim-festival');
   const postcardPortraitEl = document.getElementById('postcard-npc-portrait');
   const postcardSpeakerEl = document.getElementById('postcard-npc-name');
   const postcardQuoteEl = document.getElementById('postcard-npc-quote');
@@ -37,10 +41,35 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
     const f = forecast || gameClock.getTodayForecast();
     openKind = 'postcard';
 
-    if (postcardDayEl) postcardDayEl.textContent = `静水泻湖 · 第 ${f.day} 天`;
+    if (postcardDayEl) {
+      const s = f.season;
+      postcardDayEl.textContent = s
+        ? `${s.icon} ${s.dateBadgeZh} · ${s.nameZh.split('·')[1]?.trim() || s.nameZh}`
+        : `静水泻湖 · 第 ${f.day} 天`;
+    }
     if (postcardWeatherEl) {
-      const icon = f.dayWeather === 'overcast' ? '☁️' : '☀️';
-      postcardWeatherEl.textContent = `${icon} 今日预报：${f.dayWeatherLabel}`;
+      const icon = f.weatherIcon || (f.dayWeather === 'overcast' ? '☁️' : '☀️');
+      postcardWeatherEl.textContent = `${icon} ${f.dayWeatherLabel}`;
+    }
+    if (postcardSeasonTextEl && f.weatherMeta) {
+      postcardSeasonTextEl.textContent = `🌾 ${f.weatherMeta.farmHintZh} · ⛵ ${f.weatherMeta.tradeHintZh}`;
+    }
+    if (postcardFestivalRowEl && postcardFestivalTextEl) {
+      if (f.isFestivalDay && f.festival) {
+        const claimed = Boolean(gameState.data.festivals?.participatedDays?.[`d${f.day}_${f.festival.id}`]);
+        postcardFestivalTextEl.textContent = `「${f.festival.nameZh}」— ${f.festival.descZh}`;
+        if (btnClaimFestival) {
+          btnClaimFestival.dataset.festivalId = f.festival.id;
+          btnClaimFestival.dataset.festivalDay = String(f.day);
+          btnClaimFestival.disabled = claimed;
+          btnClaimFestival.textContent = claimed
+            ? '✅ 已领取今日庆典徽章与装饰章'
+            : `🎁 领取「${f.festival.nameZh}」徽章 + 1 装饰章`;
+        }
+        postcardFestivalRowEl.classList.remove('hidden');
+      } else {
+        postcardFestivalRowEl.classList.add('hidden');
+      }
     }
     if (postcardHotEl) {
       postcardHotEl.textContent = f.hotNames.length ? f.hotNames.join(' · ') : '静水锦鲤';
@@ -126,6 +155,21 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
   }
 
   btnClosePostcard?.addEventListener('click', close);
+  btnClaimFestival?.addEventListener('click', () => {
+    const fId = btnClaimFestival.dataset.festivalId;
+    const fDay = Number(btnClaimFestival.dataset.festivalDay) || gameState.data.day;
+    if (!fId) return;
+    const res = gameState.claimFestivalBadge(fId, fDay);
+    if (res.ok) {
+      btnClaimFestival.disabled = true;
+      btnClaimFestival.textContent = '✅ 已领取今日庆典徽章与装饰章';
+      eventBus.emit('ui:toast', {
+        text: `🎉 庆典纪念章已收入手账，并获赠 +1 街区装饰章！`,
+        portrait: 'npc_mayor',
+        mood: 'happy',
+      });
+    }
+  });
   btnBedStay?.addEventListener('click', close);
   btnBedSleep?.addEventListener('click', () => {
     close();

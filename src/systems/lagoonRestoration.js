@@ -45,7 +45,7 @@ export function createLagoonRestorationSystem({ gameState, eventBus, adapters })
 
     adapters.setRestorationStage?.(next.level);
     eventBus.emit('lagoon:stageUp', { level: next.level, stage: next });
-    eventBus.emit('day:started', { day: gameState.data.day, fromSleep: true }); // plays gentle celebratory sunrise harp!
+    eventBus.emit('sfx:sunriseChord'); // pure audio channel — never fakes day:started!
     eventBus.emit('state:changed', gameState.data);
     eventBus.emit('ui:toast', {
       text: `${next.icon} 静水泻湖晋升 Lv.${next.level}「${next.title}」！${next.worldEffectZh}`,
