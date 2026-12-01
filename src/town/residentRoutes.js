@@ -4,7 +4,8 @@ import { getIslandLots } from '../world/islandData.js';
 const RESIDENTS = [
   ['npc_exchange', '交易所掌柜 · 沈伯', '沈伯', '四港行情', 'market', 'grand_market_hall', -1.25, 4.65, 0],
   ['npc_mayor', '自治议事长 · 梅姨', '梅姨', '自治与民生', 'civic', 'town_hall', 1.8, 4.35, 0],
-  ['npc_harbormaster', '东港港务长 · 雷船长', '雷船长', '商船与海路', 'trade', 'customs_wharf', -4.6, -1.65, 1.55],
+  // Stand proudly on the open cobblestone East Harbor avenue west of Customs Wharf (100% clear of bench, bush & signpost!)
+  ['npc_harbormaster', '东港港务长 · 雷船长', '雷船长', '商船与海路', 'trade', 'customs_wharf', 0.45, -3.95, -Math.PI],
   ['npc_chef', '海滨主厨 · 小满', '小满', '海滨小灶', 'industry', 'seaside_tavern', -1.65, 4.15, 0],
 ];
 

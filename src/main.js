@@ -978,7 +978,7 @@ for (const npc of townNpcs.npcs) {
 
 if (town.playerHome?.worldAnchors?.kitchen) {
   interactionSystem.register({
-    id: 'home_kitchen', modes: ['walking'], radius: 1.4, priority: 5,
+    id: 'home_kitchen', modes: ['walking'], radius: 1.65, priority: 5,
     promptYOffset: 0.58, getPosition: () => town.playerHome.worldAnchors.kitchen,
     canInteract: () => gameState.data.insideBuildingId === 'player_home' && !isBusyModalOrSeq(),
     getLabel: () => '打开家中食谱', onInteract: () => kitchen.open(),

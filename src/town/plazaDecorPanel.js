@@ -15,6 +15,7 @@ export function createDecorPanel() {
   close.textContent = '先逛逛';
   close.addEventListener('click', () => dialog.close());
   dialog.append(title, status, confirm, close);
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   document.body.append(dialog);
   return {
     open(label, badges, place) {

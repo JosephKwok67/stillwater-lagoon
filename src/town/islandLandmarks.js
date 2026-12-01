@@ -391,7 +391,7 @@ export function buildIslandLandmarksSystem({
   shoreWaterGroup.add(schoonerGroup);
 
   const landmarkAnchors = [];
-  const fleet = createHarborFleet(schoonerGroup, islandLots?.merchantBerths);
+  const fleet = createHarborFleet(schoonerGroup, islandLots?.merchantBerths, warmLights);
   const schoonerWaterColliders = fleet.colliders;
   const animatedWindmills = [];
   let landmarkSmokeSystem = null;

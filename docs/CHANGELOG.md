@@ -4,6 +4,14 @@
 
 ---
 
+## [v2.3.1] - 2026-12-01（v2.3.0 实机 QA 全面精修：6 处穿模/布局/视觉回退清零）
+- **自家红顶小屋灶台零穿模重排（`src/town.js`、`src/main.js`）**：将原本误置在门洞后方并挡门穿模的 `Home_CookingStation` 移至屋内右前窗下空位（`x = 0.78, z = 1.24`，同步避让大门与墙角扫帚水桶），补齐室内碰撞体并升级红陶炖锅与切菜板外观，进门动线 100% 畅通、`[E] 打开家中食谱` 稳定触发。
+- **东港彩旗灯串与雷船长防穿模重排（`src/town/plazaDecor.js`、`src/town/residentRoutes.js`）**：将原本压在海关货栈门廊与木牌上的 `harbor_bunting` 迁至东港滨海开阔石板区（`[49.8, -51.4]`），将 `harbor_arch` 移至东港石板主路入口（`[42.2, -56.4]`），并把原本挤在海关西侧高草与长椅夹缝中的 **雷船长** 移至东港开阔石板大道正面，彻底消除穿模与卡人。
+- **原生 `<dialog>` 食谱与街区装扮弹窗居中 + 暖木绘本视觉统一（`src/ui/cookingModal.css`、`src/ui/cookingModal.js`、`src/town/plazaDecorPanel.css`、`src/town/plazaDecorPanel.js`、`src/style.css`）**：补齐 `margin: auto` 消除全局 `* { margin: 0 }` 导致的左上角吸附 Bug，统一升级 `#7E4E25` 暖木边框与奶油纸渐变并支持点击遮罩关闭；移除菜品图标 `loading="lazy"` 消除首开白框；同步修正公告板 `.hub-body` 弹性滚动确保 7 位岛民全员清晰可见。
+- **东港双桅商船视觉恢复（`src/town/harborFleet.js`、`src/town/islandLandmarks.js`）**：恢复每艘商船的船桅暖金提灯 `PointLight`（星夜海湾倒影重现）；第 1–4 天玩家尚未解锁自有商船时，自动在 1 号泊位航道安排一艘来访商船巡游靠泊，保证前期探索与 4K 拍照模式「东商港与商船」永不空港。
+- **广场 6 款摆件精准阴影与环境清理（`src/town/plazaDecorMeshes.js`、`src/town/plazaDecor.js`）**：为双变体合并 `InstancedMesh` 编写匹配顶点变体裁剪的 `customDepthMaterial`，使花藤拱门、海豚喷泉、时钟花箱、花树与凉亭投射干净精准的单体日照阴影（零重影）；将未建基座升级为带阴影的八角暖石徽记座；清理本地 `art_pipeline/staging/v23_browser/chrome-*` 共 8 组残留无头浏览器缓存目录。
+- **验证与构建**：`npm test`（8/8）+ `npm run test:economy`（8/8）全部通过；`npm run build` 零警告（主入口 `index-*.js` **`117.82 kB gzip`**，稳守 `< 120 kB` 红线）；`1440×900` 浏览器全流程实机复验 6 项修复全部 **0 控制台/WebGL 报错、0 失败请求**。
+
 ## [v2.3.0] - 2026-11-30
 
 - **鲜活镇区**。沈伯、梅姨、雷船长、小满接入 3D 绑骨模型、晨午晚驻点和短距巡游。对话关联实时买卖价、个人送餐委托、赠礼及商贸职能页。

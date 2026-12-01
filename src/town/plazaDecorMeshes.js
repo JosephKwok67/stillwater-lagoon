@@ -71,10 +71,23 @@ export async function createDecorBatch(ids, capacity, night) {
       totalEmissiveRadiance += vec3(1.0, 0.44, 0.12) * decorEmissive * decorNight;
     `);
   };
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depthMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+      attribute float decorLane;
+      attribute float decorVariant;
+    `).replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed *= 1.0 - step(0.5, abs(decorLane - decorVariant));
+    `);
+  };
+  depthMat.customProgramCacheKey = () => 'v23_decor_depth_v1';
+
   const mesh = new THREE.InstancedMesh(geometry, material, capacity);
   mesh.name = `V23_Decor_${ids.join('_')}`;
   mesh.count = 0;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.customDepthMaterial = depthMat;
   mesh.frustumCulled = false;
-  // No individual lights or shadow-casting pass. Lamps brighten in the same instanced draw.
   return { ids, mesh, variants };
 }

@@ -32,6 +32,7 @@ export function createCookingModal({ gameState, cookingSystem, speciesCatalog, s
 
   header.append(heading, button('关闭', () => dialog.close()));
   dialog.append(header, status, body);
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   document.body.append(dialog);
 
   function run(action) {
@@ -45,8 +46,7 @@ export function createCookingModal({ gameState, cookingSystem, speciesCatalog, s
     const article = node('article', '', 'kitchen-meal');
     const icon = node('img');
     icon.src = recipe.icon;
-    icon.alt = '';
-    icon.loading = 'lazy';
+    icon.alt = recipe.name;
     icon.width = icon.height = 80;
     article.append(icon, node('h3', recipe.name), node('p', recipe.note));
     article.append(node('p', MEAL_BUFFS[recipe.buff].label, 'kitchen-buff'));

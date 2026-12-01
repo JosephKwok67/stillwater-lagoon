@@ -9,8 +9,9 @@ const SITES = [
   ['market_bunting', 'bunting', '市集彩旗灯串', 5.5, -53.5, 0],
   ['bay_tree', 'blossom_tree', '南湾花树石坛', -4.7, -27.8, 0.14],
   ['bay_gazebo', 'gazebo', '南湾休憩凉亭', 5.5, -29, -0.12],
-  ['harbor_arch', 'archway', '东港迎客拱门', 46.3, -52.5, 0],
-  ['harbor_bunting', 'bunting', '东港彩旗灯串', 54.7, -49.15, 0],
+  // Straddling East Harbor cobblestone entrance & open seaside plaza (zero clipping with Customs Wharf, signpost, bench or Captain Lei!)
+  ['harbor_arch', 'archway', '东港迎客拱门', 42.2, -56.4, 1.38],
+  ['harbor_bunting', 'bunting', '东港彩旗灯串', 49.8, -51.4, 0.08],
 ];
 
 const COLLISION = {
@@ -35,9 +36,11 @@ export function createPlazaDecor({ town, gameState, interactionSystem, eventBus,
   const night = { value: 0 };
   const batches = [];
   const requests = [];
-  const shape = new THREE.CylinderGeometry(.38, .44, .11, 12);
-  const base = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ color: 0xc5ad7c, roughness: .9 }), sites.length);
+  const shape = new THREE.CylinderGeometry(.44, .52, .075, 8);
+  const base = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ color: 0xc9b182, roughness: .88 }), sites.length);
   base.name = 'V23_Decor_Foundations';
+  base.castShadow = true;
+  base.receiveShadow = true;
   base.frustumCulled = false;
   town.inlandVisualGroup.add(base);
   const transform = new THREE.Object3D();

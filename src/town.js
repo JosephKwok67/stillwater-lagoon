@@ -315,6 +315,8 @@ export function buildLakesideTown(scene) {
           pushBox(-0.22, 2.04, -halfD + 0.14, -halfD + 0.94);
           pushBox(-2.2, -0.84, -halfD + 0.18, -halfD + 1.88);
           pushBox(1.8, 2.46, 0.04, 0.68);
+          // Front-right sunlit window kitchen counter (completely clear of front door x=[-1.15,-0.21] and broom prop x≈1.35!)
+          pushBox(0.34, 1.22, 1.02, 1.48);
         } else if (record.id === 'artisan_workshop') {
           pushBox(halfW - 0.05, halfW + 1.38, -1.56, 0.66);
           pushBox(-1.9, -0.4, halfD + 0.22, halfD + 0.84);
@@ -367,18 +369,30 @@ export function buildLakesideTown(scene) {
     true
   );
 
+  // Cozy sunlit front-right home kitchen counter (100% clear of front doorway, door swing & corner broom!)
   const kitchen = new THREE.Group();
   kitchen.name = 'Home_CookingStation';
-  kitchen.position.set(-1.25, playerHome.dims.floorY + 0.07, playerHome.dims.depth * 0.5 - 0.6);
-  const kitchenCounter = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.49), timberMat);
+  kitchen.position.set(0.78, playerHome.dims.floorY + 0.05, 1.24);
+  const kitchenCounter = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.62, 0.44), timberMat);
   kitchenCounter.position.y = 0.31;
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 0.55), stoneMat);
-  slab.position.y = 0.66;
-  const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.11, 12), ironMat);
-  stove.position.set(-0.21, 0.74, 0.01);
-  kitchen.add(kitchenCounter, slab, stove);
+  kitchenCounter.castShadow = true;
+  kitchenCounter.receiveShadow = true;
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.48), stoneMat);
+  slab.position.y = 0.65;
+  slab.castShadow = true;
+  const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.08, 12), ironMat);
+  stove.position.set(-0.2, 0.72, 0.0);
+  const stewPot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.11, 0.14, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc85236, roughness: 0.72 })
+  );
+  stewPot.position.set(-0.2, 0.81, 0.0);
+  stewPot.castShadow = true;
+  const cutBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.22), darkTimberMat);
+  cutBoard.position.set(0.2, 0.7, 0.02);
+  kitchen.add(kitchenCounter, slab, stove, stewPot, cutBoard);
   playerHome.group.add(kitchen);
-  playerHome.worldAnchors.kitchen = playerHome.toWorld(kitchen.position.x, kitchen.position.y + 0.55, kitchen.position.z);
+  playerHome.worldAnchors.kitchen = playerHome.toWorld(kitchen.position.x, kitchen.position.y + 0.65, kitchen.position.z - 0.18);
 
   const homeLight = new THREE.PointLight(0xffcb6e, 1.15, 9.2, 1.7);
   homeLight.position.set(HOME_SPEC.x - 0.1, homeY + 1.95, HOME_SPEC.z + 3.6);
