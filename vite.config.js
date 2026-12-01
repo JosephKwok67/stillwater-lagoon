@@ -21,7 +21,13 @@ export default defineConfig({
           if (id.endsWith('/src/ui/islandMinimap.js')) return 'app-island-map';
           if (id.endsWith('/src/core/photoMode.js')) return 'app-photo';
           if (id.endsWith('/src/town/plazaDecorPanel.js')) return 'app-decor-panel';
-          if (id.endsWith('/src/ui/economyModal.js') || id.endsWith('/src/ui/economyModal.css')) return 'app-economy-panel';
+          if (
+            id.endsWith('/src/ui/economyModal.js') ||
+            id.endsWith('/src/ui/economyModal.css') ||
+            id.includes('/src/economy/ui/')
+          ) {
+            return 'app-economy-panel';
+          }
           if (id.endsWith('/src/ui/homeDecorModal.js') || id.endsWith('/src/ui/homeDecorModal.css')) return 'app-home-decor';
           if (id.endsWith('/src/ui/farmModal.js')) return 'app-farm-panel';
           if (

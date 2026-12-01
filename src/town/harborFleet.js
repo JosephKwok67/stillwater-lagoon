@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHIP_CRESTS_BY_ID } from '../economy/config/expansionConfig.js';
 
 const SLOT_COLORS = [0xd77c52, 0xf2cc73, 0x57aa9b, 0xb895ca];
 const CHARTER_COLORS = { neutral: 0xf3dfb1, open_trade: 0x66bfdb, guild_industry: 0xc65c49, civic_livelihood: 0x82bb73 };
@@ -6,6 +7,122 @@ const OFFSHORE_BERTHS = [
   [[142, 0, 66], [112, 0, 32], [91, 0, 1], [76, 0, -25], [70.5, 0, -40]],
   [[148, 0, 68], [123, 0, 33], [97, 0, 6], [80, 0, -19], [76, 0, -34]],
 ];
+
+const crestTextureCache = new Map();
+
+function getSailCrestTexture(crestId) {
+  if (typeof document === 'undefined') return null;
+  const key = crestId && SHIP_CRESTS_BY_ID[crestId] ? crestId : 'crest_stillwater_wave';
+  if (crestTextureCache.has(key)) return crestTextureCache.get(key);
+
+  const spec = SHIP_CRESTS_BY_ID[key] || { id: key, primary: '#2e8b80', accent: '#f6d888' };
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // Warm parchment pennant backdrop + painted gouache medallion
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.beginPath();
+  ctx.arc(128, 128, 114, 0, Math.PI * 2);
+  ctx.fillStyle = '#fdf4df';
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#6c411d';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(128, 128, 96, 0, Math.PI * 2);
+  ctx.fillStyle = spec.primary;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(128, 128, 82, 0, Math.PI * 2);
+  ctx.setLineDash([10, 8]);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255, 250, 236, 0.55)';
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = spec.accent;
+  ctx.fillStyle = spec.accent;
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (key === 'crest_sakura_petal') {
+    for (const [cx, cy] of [[128, 94], [96, 128], [160, 128], [128, 158]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f7c85c';
+    ctx.beginPath();
+    ctx.arc(128, 128, 16, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === 'crest_coral_sun') {
+    ctx.beginPath();
+    ctx.arc(128, 128, 36, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128 + Math.cos(a) * 48, 128 + Math.sin(a) * 48);
+      ctx.lineTo(128 + Math.cos(a) * 68, 128 + Math.sin(a) * 68);
+      ctx.stroke();
+    }
+  } else if (key === 'crest_whitecliff_anchor') {
+    ctx.beginPath();
+    ctx.moveTo(128, 76);
+    ctx.lineTo(128, 178);
+    ctx.moveTo(92, 106);
+    ctx.lineTo(164, 106);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 146, 40, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (key === 'crest_royal_star') {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 64 : 28;
+      const a = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      const x = 128 + Math.cos(a) * r;
+      const y = 128 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (key === 'crest_aurora_whale') {
+    ctx.beginPath();
+    ctx.ellipse(116, 134, 48, 28, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(160, 126);
+    ctx.lineTo(192, 102);
+    ctx.moveTo(160, 126);
+    ctx.lineTo(192, 148);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(64, 124);
+    ctx.bezierCurveTo(90, 90, 120, 90, 144, 124);
+    ctx.bezierCurveTo(164, 150, 180, 146, 196, 118);
+    ctx.stroke();
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(78, 156);
+    ctx.bezierCurveTo(106, 130, 138, 130, 168, 156);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  crestTextureCache.set(key, tex);
+  return tex;
+}
 
 export function getFleetPlacement(ship, day, minute) {
   if (!ship?.unlocked) return null;
@@ -24,13 +141,15 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
   const colliders = Array.from({ length: 8 }, () => ({ x: 1000, z: 1000, radius: 0 }));
   const point = new THREE.Vector3();
   const tangent = new THREE.Vector3();
-  let clock = { ships: [], charter: 'neutral', day: 1, minute: 420 };
+  let clock = { ships: [], charter: 'neutral', day: 1, minute: 420, merchantFleetExt: null };
 
   function attach(model) {
     if (!berths.length) return false;
     for (const entry of entries) {
       entry.flag.geometry.dispose();
       for (const material of entry.flagMaterial) material.dispose();
+      entry.crestBanner?.geometry?.dispose();
+      entry.crestBanner?.material?.dispose();
     }
     entries.length = 0;
     group.clear();
@@ -66,16 +185,30 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
         new THREE.MeshBasicMaterial({ color: SLOT_COLORS[slot], side: THREE.DoubleSide })];
       const flag = new THREE.Mesh(pennant, flagMaterial);
       flag.position.set(0.96, 4, 0);
-      root.add(hull, flag);
+
+      // Double-sided painted watercolor sail crest medallion suspended cleanly on main mast below charter pennant!
+      const crestGeo = new THREE.CircleGeometry(0.54, 24);
+      const crestMat = new THREE.MeshBasicMaterial({
+        map: getSailCrestTexture('crest_stillwater_wave'),
+        transparent: true,
+        alphaTest: 0.12,
+        side: THREE.DoubleSide,
+      });
+      const crestBanner = new THREE.Mesh(crestGeo, crestMat);
+      crestBanner.position.set(0.96, 3.22, 0);
+      crestBanner.rotation.y = Math.PI * 0.32;
+      crestBanner.name = `Schooner_Crest_${slot + 1}`;
+
+      root.add(hull, flag, crestBanner);
       group.add(root);
-      entries.push({ root, sails, flag, lantern, curve, slot, mode: null, flagMaterial });
+      entries.push({ root, sails, flag, crestBanner, crestId: 'crest_stillwater_wave', lantern, curve, slot, mode: null, flagMaterial });
     }
-    sync(clock.ships, clock.charter, clock.day, clock.minute);
+    sync(clock.ships, clock.charter, clock.day, clock.minute, clock.merchantFleetExt);
     return true;
   }
 
-  function sync(ships = [], charter = 'neutral', day = 1, minute = 420) {
-    clock = { ships, charter, day, minute };
+  function sync(ships = [], charter = 'neutral', day = 1, minute = 420, merchantFleetExt = null) {
+    clock = { ships, charter, day, minute, merchantFleetExt };
     const anyUnlocked = ships.some((s) => s?.unlocked);
     for (const entry of entries) {
       let mode = getFleetPlacement(ships.find((s) => s.slot === entry.slot + 1), day, minute);
@@ -86,6 +219,16 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
       }
       entry.mode = mode;
       entry.flagMaterial[0].color.setHex(CHARTER_COLORS[charter] ?? CHARTER_COLORS.neutral);
+
+      const nextCrestId = merchantFleetExt?.[String(entry.slot + 1)]?.mods?.crestId || 'crest_stillwater_wave';
+      if (entry.crestBanner && entry.crestId !== nextCrestId) {
+        entry.crestId = nextCrestId;
+        const tex = getSailCrestTexture(nextCrestId);
+        if (tex) {
+          entry.crestBanner.material.map = tex;
+          entry.crestBanner.material.needsUpdate = true;
+        }
+      }
       if (!entry.mode) {
         entry.root.visible = false;
         if (entry.lantern) entry.lantern.visible = false;
@@ -138,6 +281,9 @@ export function createHarborFleet(group, berths = [], warmLights = null) {
       root.rotation.z = Math.cos(elapsed * 0.95 + slot) * 0.022;
       if (entry.sails) entry.sails.scale.y = THREE.MathUtils.lerp(entry.sails.scale.y, sailOpen, f);
       entry.flag.rotation.y = Math.sin(elapsed * 2.4 + slot) * 0.3;
+      if (entry.crestBanner) {
+        entry.crestBanner.rotation.y = Math.PI * 0.32 + Math.sin(elapsed * 1.9 + slot * 1.3) * 0.16;
+      }
       root.visible = true;
       if (entry.lantern) entry.lantern.visible = true;
       for (let hull = 0; hull < 2; hull++) {

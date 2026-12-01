@@ -22,6 +22,10 @@ import {
 } from '../data/economyCatalog.js';
 import { PORTRAITS } from '../core/assetRegistry.js';
 import { FARM_CROPS } from '../data/farmCatalog.js';
+import { renderPriceSparklineSvg, renderCrossPortSpreadChip } from '../economy/ui/PriceSparklineSvg.js';
+import { renderTradeMapPanel } from '../economy/ui/TradeMapPanel.js';
+import { renderAutoRoutePanel, renderShipyardModsPanel } from '../economy/ui/FleetShipyardModal.js';
+import { PORTS_EXT_CONFIG } from '../economy/config/expansionConfig.js';
 
 /**
  * Cozy Storybook Economic & Archipelago Maritime Trade Hub (`src/ui/economyModal.js`)
@@ -57,6 +61,7 @@ export function createEconomyModal({
   let focusedVacantLotId = null;
 
   // Trade manifest builder state
+  let tradeSubView = 'dispatch'; // 'dispatch' | 'autoroute' | 'shipyard'
   let selectedShipSlot = 1;
   let selectedDestPort = 'whitecliff';
   let tradeGoodId = 'ship_rigging';
@@ -203,9 +208,13 @@ export function createEconomyModal({
               <div class="eco-price-main">${q.bid} ${bidDeltaHtml}</div>
               <div class="eco-price-sub">昨 ${q.prevBid} · 需 ${q.npcDemandLeft}</div>
             </td>
-            <td class="eco-center-cell">
-              ${pressureHtml}
-              <div class="eco-price-sub">倍率 ${Math.round(q.m * 100)}%</div>
+            <td class="eco-center-cell eco-trend-cell">
+              ${renderPriceSparklineSvg(economyEngine.getPriceHistory?.(selectedPortId, g.id) || [q.m])}
+              <div class="eco-trend-meta">
+                ${pressureHtml}
+                <span class="eco-price-sub">${Math.round(q.m * 100)}%</span>
+                ${renderCrossPortSpreadChip(e, g.id, selectedPortId)}
+              </div>
             </td>
             <td class="eco-center-cell">
               <b>${whQty}</b>${whQty > whAvail ? `<div class="eco-price-sub">预留 ${whQty - whAvail}</div>` : ''}
@@ -313,7 +322,7 @@ export function createEconomyModal({
               <th>标准商品</th>
               <th>买入价 (Ask)</th>
               <th>卖出价 (Bid)</th>
-              <th>次晨趋势</th>
+              <th>14日走势 &amp; 价差</th>
               <th>港仓库存</th>
               <th>日间下单（18:00 结算）</th>
             </tr>
@@ -522,47 +531,39 @@ export function createEconomyModal({
       selectedDestPort = PORTS_CATALOG.find((p) => p.id !== fromPortId)?.id || 'whitecliff';
     }
 
-    // SVG trade route overlay lines
-    const routeLinesSvg = ROUTES_CATALOG.map((r) => {
-      const a = PORTS_BY_ID[r.from];
-      const b = PORTS_BY_ID[r.to];
-      const isSelected =
-        (r.from === fromPortId && r.to === selectedDestPort) ||
-        (r.to === fromPortId && r.from === selectedDestPort);
-      return `<line x1="${a.mapX * 100}%" y1="${a.mapY * 100}%" x2="${b.mapX * 100}%" y2="${b.mapY * 100}%" class="eco-route-line ${isSelected ? 'active' : ''}" />`;
-    }).join('');
+    const autoEnabledCount = ships.filter((s) => s.unlocked && e.merchantFleetExt?.[String(s.slot)]?.autoRoute?.enabled).length;
+    const subTabsHtml = `
+      <div class="eco-trade-subtabs">
+        <button class="eco-subtab-btn ${tradeSubView === 'dispatch' ? 'active' : ''}" data-act="trade-subview" data-sub="dispatch" type="button">⛵ 五外港海图与派船</button>
+        <button class="eco-subtab-btn ${tradeSubView === 'autoroute' ? 'active' : ''}" data-act="trade-subview" data-sub="autoroute" type="button">🧭 4船往返托管${autoEnabledCount > 0 ? ` (${autoEnabledCount})` : ''}</button>
+        <button class="eco-subtab-btn ${tradeSubView === 'shipyard' ? 'active' : ''}" data-act="trade-subview" data-sub="shipyard" type="button">⚓ 三槽改装与主帆纹章</button>
+      </div>
+    `;
 
-    const portPinsHtml = PORTS_CATALOG.map((p) => {
-      const dockedHere = ships.filter((s) => s.unlocked && s.status !== 'sailing' && s.portId === p.id).length;
-      const whUsed = economyEngine.getPortUsedUnits(p.id);
-      const isOrigin = p.id === fromPortId;
-      const isDest = p.id === selectedDestPort;
-      return `
-        <button class="eco-map-pin ${isOrigin ? 'is-origin' : ''} ${isDest ? 'is-dest' : ''}"
-          style="left:${p.mapX * 100}%;top:${p.mapY * 100}%;"
-          data-act="map-pick-dest" data-port="${p.id}" type="button">
-          <img class="eco-pin-emblem" src="${p.emblem}" alt="${p.shortZh}" />
-          <span class="eco-pin-label">${p.shortZh}${dockedHere > 0 ? ` ⛵×${dockedHere}` : ''}${whUsed > 0 ? ` · ${whUsed}件` : ''}</span>
-        </button>
+    if (tradeSubView === 'autoroute') {
+      bodyEl.innerHTML = `
+        ${renderAdvisorBanner('trade', 'happy')}
+        ${subTabsHtml}
+        ${renderAutoRoutePanel({ econ: e, economyEngine, selectedShipSlot })}
       `;
-    }).join('');
+      return;
+    }
 
-    // Live sailing ship markers on the archipelago chart!
-    const sailingPinsHtml = ships
-      .filter((s) => s.status === 'sailing' && s.voyage)
-      .map((s) => {
-        const a = PORTS_BY_ID[s.voyage.fromPort];
-        const b = PORTS_BY_ID[s.voyage.toPort];
-        const mx = (a.mapX + b.mapX) * 50;
-        const my = (a.mapY + b.mapY) * 50;
-        return `<span class="eco-sailing-marker" style="left:${mx}%;top:${my}%;" title="${s.nameZh} 预计第 ${s.voyage.arrivalDay} 天抵港">⛵</span>`;
-      })
-      .join('');
+    if (tradeSubView === 'shipyard') {
+      bodyEl.innerHTML = `
+        ${renderAdvisorBanner('trade', 'happy')}
+        ${subTabsHtml}
+        ${renderShipyardModsPanel({ econ: e, economyEngine, selectedShipSlot })}
+      `;
+      return;
+    }
 
     // Fleet list cards
     const fleetCardsHtml = ships
       .map((s, idx) => {
         const spec = SHIP_UNLOCK_SPECS[idx];
+        const sExt = e.merchantFleetExt?.[String(s.slot)];
+        const autoTag = s.unlocked && sExt?.autoRoute?.enabled ? ' <span class="eco-perk-pill">🧭托管</span>' : '';
         const statusZh = !s.unlocked
           ? `🔒 ${spec.descZh}`
           : s.status === 'sailing'
@@ -575,7 +576,7 @@ export function createEconomyModal({
         return `
           <div class="eco-ship-card ${s.slot === selectedShipSlot ? 'selected' : ''} ${!s.unlocked ? 'locked' : ''}" data-act="select-ship" data-slot="${s.slot}">
             <div class="eco-ship-top">
-              <b>⛵ ${s.nameZh}</b>
+              <b>⛵ ${s.nameZh}${autoTag}</b>
               <span class="eco-ship-status">${statusZh}</span>
             </div>
             <div class="eco-ship-actions">
@@ -597,11 +598,12 @@ export function createEconomyModal({
       })
       .join('');
 
-    // Live manifest estimate
+    // Live manifest estimate (includes ship hull traits + equipped mods + hard 0.55 freight floor!)
     const est = economyEngine.estimateVoyage({
       fromPort: fromPortId,
       toPort: selectedDestPort,
       items: tradeManifest,
+      shipSlot: selectedShipSlot,
     });
     const route = getRouteSpec(fromPortId, selectedDestPort);
     const slotsUsed = est.ok ? est.totalSlots : 0;
@@ -616,6 +618,7 @@ export function createEconomyModal({
           fromPort: fromPortId,
           toPort: dest.id,
           items: [{ goodId: g.id, qty: maxQty, source: 'buy' }],
+          shipSlot: selectedShipSlot,
         });
         if (test.ok && test.estimatedNetProfit >= 8) {
           topTips.push({ dest, good: g, qty: maxQty, net: test.estimatedNetProfit, days: test.travelDays });
@@ -626,14 +629,10 @@ export function createEconomyModal({
 
     bodyEl.innerHTML = `
       ${renderAdvisorBanner('trade', 'happy')}
+      ${subTabsHtml}
       <div class="eco-trade-layout">
         <div class="eco-trade-left">
-          <div class="eco-trade-map-wrap">
-            <img class="eco-trade-map-img" src="./assets/ui/archipelago_trade_map.png" alt="静水群岛贸易海图" />
-            <svg class="eco-route-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${routeLinesSvg}</svg>
-            ${portPinsHtml}
-            ${sailingPinsHtml}
-          </div>
+          ${renderTradeMapPanel({ econ: e, economyEngine, fromPortId, selectedDestPort })}
           <div class="eco-box">
             <div class="eco-box-title">🧭 今日自「${PORTS_BY_ID[fromPortId]?.shortZh}」出发的优选航线参考（累计盈利航次：<b>${e.fleet.profitableVoyages || 0}</b>）</div>
             <div class="eco-tips-list">
@@ -993,6 +992,29 @@ export function createEconomyModal({
       if (!res.ok) toast(res.reason, 'player', 'neutral');
       else toast(`🌱 向阳合作社已批量种下并浇透 ${res.planted} 格作物${res.fertilized ? `（并施天然鱼肥 ${res.fertilized} 格）` : ''}！`, 'player', 'happy');
       render();
+    } else if (act === 'trade-subview') {
+      tradeSubView = btn.dataset.sub || 'dispatch';
+      render();
+    } else if (act === 'far-port-hint') {
+      const fp = PORTS_EXT_CONFIG[btn.dataset.port];
+      toast(
+        `🧭 「${fp?.nameZh || '远洋外海'}」将在集齐 4 枚确定性远洋海图碎片（手钓大物 / 近海商馆Lv.2 / 酒馆请茶 / 海运契约）后永久通航！`,
+        'npc_harbormaster',
+        'thinking'
+      );
+    } else if (act === 'craft-mod') {
+      const res = economyEngine.craftShipMod(btn.dataset.mod);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(`⚓ 已在造船厂打造「${res.spec.nameZh}」，点击即可装配上船！`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (act === 'equip-mod') {
+      const slot = Number(btn.dataset.slot || selectedShipSlot);
+      const kind = btn.dataset.kind;
+      const modId = btn.dataset.mod || null;
+      const res = economyEngine.equipShipMod(slot, kind, modId);
+      if (!res.ok) toast(res.reason, 'npc_harbormaster', 'thinking');
+      else toast(modId ? `✨ 已为 ${slot} 号商船装配完毕！` : `已卸下 ${slot} 号商船该槽位改装件。`, 'npc_harbormaster', 'happy');
+      render();
     } else if (act === 'select-ship') {
       selectedShipSlot = Number(btn.dataset.slot || 1);
       tradeManifest = [];
@@ -1087,6 +1109,36 @@ export function createEconomyModal({
       tradeQty = Math.max(1, Math.min(8, Math.floor(Number(t.value) || 1)));
     } else if (t.id === 'eco-trade-autosell') {
       tradeAutoSell = Boolean(t.checked);
+    } else if (t.dataset?.act === 'auto-toggle') {
+      economyEngine.configureShipAutoRoute(Number(t.dataset.slot), { enabled: Boolean(t.checked) });
+      toast(t.checked ? `🧭 已开启 ${t.dataset.slot} 号商船每日昏市自动往返托管！` : `⏸️ 已切换 ${t.dataset.slot} 号商船回手动排航。`, 'npc_harbormaster', 'happy');
+      render();
+    } else if (t.dataset?.act === 'auto-field') {
+      const slot = Number(t.dataset.slot);
+      const field = t.dataset.field;
+      const val = field === 'portA' || field === 'portB' ? t.value : Number(t.value);
+      const patch = { [field]: val };
+      const cur = economyEngine.getEcon().merchantFleetExt?.[String(slot)]?.autoRoute;
+      if (field === 'portA' && cur?.portB === val) {
+        patch.portB = PORTS_CATALOG.find((p) => p.id !== val)?.id || 'whitecliff';
+      }
+      economyEngine.configureShipAutoRoute(slot, patch);
+      render();
+    } else if (t.dataset?.act === 'auto-leg-mode') {
+      const slot = Number(t.dataset.slot);
+      const legKey = t.dataset.leg;
+      economyEngine.configureShipAutoRoute(slot, { [legKey]: { mode: t.value } });
+      render();
+    } else if (t.dataset?.act === 'auto-leg-wl') {
+      const slot = Number(t.dataset.slot);
+      const legKey = t.dataset.leg;
+      economyEngine.configureShipAutoRoute(slot, { [legKey]: { whitelist: t.value ? [t.value] : [] } });
+      render();
+    } else if (t.dataset?.act === 'auto-leg-keep') {
+      const slot = Number(t.dataset.slot);
+      const legKey = t.dataset.leg;
+      economyEngine.configureShipAutoRoute(slot, { [legKey]: { keepInWarehouse: Boolean(t.checked) } });
+      render();
     }
   });
 

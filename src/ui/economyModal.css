@@ -1212,3 +1212,407 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- v2.6 Phase 2: 14-Day Native SVG Sparklines, 5-Port Chart, Auto-Route & Shipyard Mods ---- */
+.eco-trend-cell {
+  min-width: 122px;
+}
+
+.eco-sparkline-svg {
+  display: block;
+  margin: 0 auto 2px;
+  overflow: visible;
+}
+
+.eco-trend-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.eco-spread-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.eco-spread-chip.pos {
+  background: #DCF5E9;
+  color: #196B4F;
+  border: 1px solid #63B595;
+}
+
+.eco-spread-chip.flat {
+  background: #F4EAD3;
+  color: #6E5233;
+  border: 1px solid #D4BC93;
+}
+
+.eco-trade-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.eco-subtab-btn {
+  appearance: none;
+  border: 2px solid #9B6C3E;
+  background: #FFFBF0;
+  color: #4F3118;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.eco-subtab-btn:hover {
+  transform: translateY(-1px);
+  background: #FFF4DC;
+}
+
+.eco-subtab-btn.active {
+  background: linear-gradient(180deg, #379D92 0%, #24786F 100%);
+  border-color: #1B5D56;
+  color: #FFFDF7;
+}
+
+.eco-route-line.is-far {
+  stroke: rgba(74, 118, 148, 0.55);
+  stroke-dasharray: 2.5 2.5;
+}
+
+.eco-route-line.is-far.is-locked {
+  stroke: rgba(120, 96, 68, 0.35);
+}
+
+.eco-map-pin.is-far-pin {
+  background: rgba(255, 250, 238, 0.94);
+  border-color: var(--port-accent, #4e80a8);
+  white-space: nowrap;
+}
+
+.eco-map-pin.is-far-pin.is-locked {
+  opacity: 0.84;
+  border-style: dashed;
+}
+
+.eco-far-pin-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--port-accent, #4e80a8);
+  color: #FFFDF7;
+  font-size: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.eco-map-legend {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 250, 236, 0.9);
+  border: 1.5px solid #B58B58;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #53361B;
+}
+
+.eco-sailing-marker em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 900;
+  margin-left: 1px;
+  color: #5C2C14;
+}
+
+.eco-auto-ship-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.eco-auto-ship-tab {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid #CCA470;
+  background: #FFFBF1;
+  color: #472D17;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eco-auto-ship-tab.active {
+  border-color: #2A857A;
+  background: #E7F7F4;
+  box-shadow: 0 0 0 2px rgba(42, 133, 122, 0.18);
+}
+
+.eco-auto-ship-tab.locked {
+  opacity: 0.68;
+}
+
+.eco-auto-ship-name {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.eco-auto-ship-state {
+  font-size: 10.5px;
+  color: #6B4D30;
+}
+
+.eco-auto-card {
+  background: #FFFBF1;
+  border: 2px solid #C8A06B;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eco-auto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eco-auto-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eco-auto-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #462A14;
+}
+
+.eco-auto-title span {
+  color: #257D73;
+  font-size: 12px;
+}
+
+.eco-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 2px solid #B58750;
+  background: #F7ECDA;
+  color: #4F3219;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.eco-switch-pill.is-on {
+  background: #DCF5EC;
+  border-color: #2A857A;
+  color: #165B52;
+}
+
+.eco-pause-banner {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #FFF1D6;
+  border: 1.5px solid #D99F38;
+  color: #7D4B0C;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.eco-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.eco-auto-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eco-auto-field label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #6B4A2A;
+}
+
+.eco-num-input.wide {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.eco-legs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.eco-leg-box {
+  background: #F9F0DD;
+  border: 1.5px solid #D5B789;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.eco-leg-head {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #462B16;
+}
+
+.eco-leg-preview {
+  font-size: 11.5px;
+  color: #4E341C;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(138, 92, 46, 0.35);
+}
+
+.eco-shipyard-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: #FBF2DE;
+  border: 1.5px solid #D5B380;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.eco-mod-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.eco-mod-card {
+  background: #FFFBF1;
+  border: 2px solid #CEAA76;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.eco-mod-card.is-equipped {
+  border-color: #2A857A;
+  background: #E8F8F4;
+}
+
+.eco-mod-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #442913;
+}
+
+.eco-mod-slot-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #F3E2BF;
+  color: #6B441D;
+}
+
+.eco-mod-desc {
+  font-size: 11px;
+  color: #62462B;
+  line-height: 1.45;
+}
+
+.eco-mod-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(145, 102, 54, 0.32);
+}
+
+.eco-mod-cost {
+  font-size: 11px;
+  font-weight: 700;
+  color: #54371E;
+}
+
+.eco-crest-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eco-crest-chip {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 2px solid #D3AF7B;
+  background: #FFFDF7;
+  color: #472D17;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.eco-crest-chip.active {
+  border-color: #2A857A;
+  background: #E6F7F3;
+}
+
+.eco-crest-chip.locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.eco-crest-chip small {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #77593A;
+}
+
+.eco-crest-svg {
+  flex-shrink: 0;
+}

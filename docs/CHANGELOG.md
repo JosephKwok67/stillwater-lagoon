@@ -4,6 +4,17 @@
 
 ---
 
+## [v2.6.0-phase2] - 2026-12-02（14 日纯原生 SVG 行情走势图 · 五外港羊皮纸海图 · 4 船往返托管与三槽改装工坊 · 3D 东港主帆水彩纹章）
+- **14 日纯原生 SVG 行情走势图与跨港价差速览（`src/economy/ui/PriceSparklineSvg.js`、`src/ui/economyModal.js`、`src/ui/economyModal.css`）**：
+  - 零第三方图表库依赖，在商贸总署「晨昏市集行情」表内直接绘制 18 种商品近 14 日倍率迷你折线（含 `1.00` 虚线基准带、涨绿/跌红/稳金走势着色与末端光点）及跨港最优毛价差标签（如 `→白崖岛 +18`）。
+- **五外港交互式羊皮纸海图与 4 船托管/三槽船坞改装工坊（`src/economy/ui/TradeMapPanel.js`、`src/economy/ui/FleetShipyardModal.js`、`vite.config.js`）**：
+  - 群岛海运贸易页新增三子视角切换（**`五外港海图与派船` / `4 船往返托管` / `三槽改装与主帆纹章`**），全量归入按需懒加载分块 `app-economy-panel`（零阻塞首屏）；
+  - 羊皮纸海图升级展示静水母港 + 近海 3 港（含商馆等级标记）+ 远洋 2 港（`南洋琉璃群岛`、`霜雾极光峡湾` 虚线航道与 4 碎片海图解锁进度）及实时在途商船编号徽标；
+  - 4 船托管面板支持自由开关每日昏市自动往返、配置母港/外港与去回程策略（`优先清仓 / 高利套利 / 原料补货留仓`）、设置最低净利门槛与零花钱安全垫并实时预览双程装运效益；船坞工坊支持一键打造与装卸 6 件主帆/货舱改装件与 6 枚水彩船帆纹章。
+- **3D 东港双桅商船主帆水彩纹章联动（`src/town/harborFleet.js`、`src/main.js`）**：
+  - 仅单向读取 `merchantFleetExt[slot].mods.crestId`，通过缓存的离屏 `256×256` `CanvasTexture` 为每艘东港商船主桅实时悬挂双面随风摆动的水彩纹章徽牌（`静水碧波 / 海樱落瓣 / 珊瑚暖阳 / 白崖铁锚 / 王都星盘 / 极光蓝鲸`），与顶部宪章三角旗及星夜桅灯共存零穿模。
+- **验证与构建**：`npm run test:economy`（10/10）+ `npm test`（23/23，含新增 `tests/v26_phase2.test.mjs`）共计 **33/33 全绿**；`npm run build` 零警告通过（PC 主入口 **`126.50 kB gzip`** `< 250 kB`）；`scripts/verify-v26-p2-browser.mjs` `1440×900` 实机截图巡检 18 条 SVG 走势图、五外港海图、自动托管面板、三槽改装打造装配与 3D 东港商船主帆纹章全部 **0 报错**。
+
 ## [v2.6.0-phase1] - 2026-12-02（v2.6 终极海运渔业架构归档 · Schema v9 无损迁移 · 14 日行情快照 · 4 船往返托管与三槽改装核心）
 - **架构蓝图正式落盘（[`docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md`](./ECONOMY_EXPANSION_V26_ARCHITECTURE.md)）**：完整定稿「5 外港 × 6 艘船 × 2 位工钱罐总管 × 三轨货币 × 确定性四源海图」架构规范并对齐既有 `v2.5.0` 端口/商品 ID 与 `Schema v9` 编号。
 - **只读扩展配置注册表与 Schema v8 → v9 幂等无损迁移（`src/economy/config/expansionConfig.js`、`src/economy/config/heraldEventsConfig.js`、`src/economy/core/migrationV9.js`、`src/core/gameState.js`）**：

@@ -16,11 +16,12 @@ export function recordMorningPriceHistory(econ, day, { isInitialBootstrap = fals
     if (!econ.priceHistory[portId]) econ.priceHistory[portId] = {};
     for (const [goodId, q] of Object.entries(portObj.quotes)) {
       const val = Number(Number(q.m ?? 1).toFixed(4));
+      const existing = Array.isArray(econ.priceHistory[portId][goodId]) ? econ.priceHistory[portId][goodId] : [];
       if (isInitialBootstrap) {
-        econ.priceHistory[portId][goodId] = [val];
+        if (existing.length <= 1) econ.priceHistory[portId][goodId] = [val];
         continue;
       }
-      const arr = Array.isArray(econ.priceHistory[portId][goodId]) ? econ.priceHistory[portId][goodId] : [];
+      const arr = existing;
       arr.push(val);
       if (arr.length > PRICE_HISTORY_MAX_DAYS) {
         arr.splice(0, arr.length - PRICE_HISTORY_MAX_DAYS);

@@ -812,8 +812,11 @@ const kitchen = createLazyPanel(async () => {
 
 let plazaDecor;
 const syncFleet = () => town.syncFleetVisuals?.(
-  gameState.data.economy.fleet.ships, gameState.data.economy.charter.activeId,
-  gameState.data.day, gameState.data.clock.minuteOfDay
+  gameState.data.economy.fleet.ships,
+  gameState.data.economy.charter.activeId,
+  gameState.data.day,
+  gameState.data.clock.minuteOfDay,
+  gameState.data.economy.merchantFleetExt
 );
 syncFleet();
 eventBus.on('economy:changed', syncFleet);
