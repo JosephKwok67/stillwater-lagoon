@@ -75,6 +75,7 @@
 
 ## 项目文档索引
 - 开发与更新日志：[docs/CHANGELOG.md](./docs/CHANGELOG.md)
+- v2.6 终极海运渔业扩展架构蓝图（5 外港 × 6 船 × 2 总管）：[docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md](./docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md)
 - 30 天四季联动系统流程图与规则一致性审计：[docs/SYSTEM_FLOW_ARCHITECTURE.md](./docs/SYSTEM_FLOW_ARCHITECTURE.md)
 - v2.3.1 → v3.0.0 终极研发策略与分步精修白皮书：[docs/STRATEGY_PLAYBOOK_TO_V3.md](./docs/STRATEGY_PLAYBOOK_TO_V3.md)
 - v2.2 → v3.0 正式版演进路线图：[docs/ROADMAP_TO_V3.md](./docs/ROADMAP_TO_V3.md)

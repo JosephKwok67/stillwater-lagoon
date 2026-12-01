@@ -13,6 +13,8 @@
 import assert from 'node:assert/strict';
 import { createDefaultEconomyState, GOODS_BY_ID } from '../src/data/economyCatalog.js';
 import { createEconomyEngine } from '../src/systems/economyEngine.js';
+import { migrateEconomyToV9 } from '../src/economy/core/migrationV9.js';
+import { ECONOMY_EXPANSION_SCHEMA_VERSION } from '../src/economy/config/expansionConfig.js';
 
 function makeHarness({ day = 1, coins = 120 } = {}) {
   const data = {
@@ -271,4 +273,103 @@ function makeHarness({ day = 1, coins = 120 } = {}) {
   console.log('[PASS] Test 8: v2.2 Vacant-lot workshop construction (+24 capacity, -15 fee, +1 sea_salt, +1 glass_tools gift)');
 }
 
-console.log('\nALL 8 DETERMINISTIC v2.2 ECONOMY & WORKSHOP VERIFICATION SUITES PASSED 100%!');
+// ---------------------------------------------------------------------------
+// Test 9: Schema v7/v8 -> v9 Lossless Idempotent Migration (v2.6 Phase 1)
+// ---------------------------------------------------------------------------
+{
+  const legacyEcon = createDefaultEconomyState(14);
+  legacyEcon.decorationBadges = 5;
+  legacyEcon.ports.stillwater.warehouse.timber = { qty: 12, reserved: 2, avgCost: 22, bondedQty: 0 };
+  legacyEcon.fleet.ships[0].unlocked = true;
+  legacyEcon.fleet.ships[0].status = 'sailing';
+  legacyEcon.fleet.ships[0].voyage = { id: 'voy_legacy_1', fromPort: 'stillwater', toPort: 'whitecliff', arrivalDay: 15, items: [] };
+  legacyEcon.processedPhases = { D14_morning: true };
+
+  migrateEconomyToV9(legacyEcon, 14);
+  const snap1 = JSON.stringify(legacyEcon);
+  migrateEconomyToV9(legacyEcon, 14);
+  const snap2 = JSON.stringify(legacyEcon);
+
+  assert.equal(snap1, snap2, 'Repeated Schema v9 migration must be strictly idempotent');
+  assert.equal(legacyEcon.schemaVersion, ECONOMY_EXPANSION_SCHEMA_VERSION);
+  assert.equal(legacyEcon.decorationBadges, 5);
+  assert.equal(legacyEcon.longTermProgression.totalBadgesEarned, 5);
+  assert.equal(legacyEcon.ports.stillwater.warehouse.timber.qty, 12);
+  assert.equal(legacyEcon.fleet.ships[0].voyage.id, 'voy_legacy_1');
+  assert.equal(legacyEcon.settlementMarks.lastMorningDay, 14);
+  assert.equal(legacyEcon.settlementMarks.lastEveningDay, 0);
+  assert.equal(legacyEcon.priceHistory.stillwater.ship_rigging.length, 1);
+  assert.equal(legacyEcon.merchantFleetExt['1'].autoRoute.enabled, false);
+  assert.equal(legacyEcon.stewards.farmCraft.enabled, false);
+  assert.equal(legacyEcon.stewards.maritime.wageJarCoins, 0);
+  console.log('[PASS] Test 9: Schema v8 -> v9 deep-merge migration is 100% lossless & idempotent');
+}
+
+// ---------------------------------------------------------------------------
+// Test 10: 4-Ship AutoRoute, CashReserve Guard, Shared 8-Slot Cap & Evening Idempotency (v2.6 Phase 1)
+// ---------------------------------------------------------------------------
+{
+  const { gameState, engine } = makeHarness({ day: 5, coins: 900 });
+  const e = engine.getEcon();
+  // Unlock all 4 merchant ships & enable autoRoute with cashReserve = 250!
+  const routes = [
+    { portA: 'stillwater', portB: 'whitecliff', a2b: { mode: 'arbitrage' }, b2a: { mode: 'arbitrage' } },
+    { portA: 'stillwater', portB: 'whitecliff', a2b: { mode: 'arbitrage' }, b2a: { mode: 'arbitrage' } },
+    { portA: 'stillwater', portB: 'coral_port', a2b: { mode: 'warehouse_first' }, b2a: { mode: 'arbitrage' } },
+    { portA: 'stillwater', portB: 'royal_port', a2b: { mode: 'arbitrage' }, b2a: { mode: 'arbitrage' } },
+  ];
+  for (let i = 0; i < 4; i++) {
+    e.fleet.ships[i].unlocked = true;
+    e.fleet.ships[i].portId = 'stillwater';
+    e.fleet.ships[i].status = 'docked';
+    engine.configureShipAutoRoute(i + 1, {
+      enabled: true,
+      portA: routes[i].portA,
+      portB: routes[i].portB,
+      legA2B: routes[i].a2b,
+      legB2A: routes[i].b2a,
+      minNetProfit: 8,
+      cashReserve: 250,
+    });
+  }
+
+  let totalAutoLaunches = 0;
+  let minCoinsObserved = gameState.data.coins;
+
+  for (let d = 5; d <= 34; d++) {
+    gameState.data.day = d;
+    if (d > 5) engine.runMorningSettlement(d, { skipFarmGrowth: true });
+
+    // 14-day priceHistory ring buffer bound check
+    const hist = engine.getPriceHistory('stillwater', 'ship_rigging');
+    assert.ok(hist.length >= 1 && hist.length <= 14, `priceHistory length out of [1,14]: ${hist.length}`);
+
+    engine.runEveningSettlement(d);
+    const coinsAfterFirst = gameState.data.coins;
+    minCoinsObserved = Math.min(minCoinsObserved, coinsAfterFirst);
+    assert.ok(coinsAfterFirst >= 250, `Day ${d} breached cashReserve 250: coins=${coinsAfterFirst}`);
+
+    // Shared fleet-wide per-direction per-good 8-slot daily cap strictly enforced!
+    for (const [dirKey, used] of Object.entries(e.dailyCounters.directionGoodSlots || {})) {
+      assert.ok(used <= 8, `Day ${d} ${dirKey} exceeded 8-slot daily cap: ${used}`);
+    }
+    for (const s of e.fleet.ships) {
+      if (s.status === 'sailing' && s.voyage?.departureDay === d && s.voyage?.isAutoDispatched) {
+        totalAutoLaunches++;
+      }
+    }
+
+    // Duplicate evening settlement on same day must be strict no-op!
+    const dupEve = engine.runEveningSettlement(d);
+    assert.equal(dupEve.skipped, true, `Day ${d} duplicate evening must skip`);
+    assert.equal(gameState.data.coins, coinsAfterFirst, `Day ${d} duplicate evening must not mutate coins`);
+  }
+
+  assert.ok(totalAutoLaunches >= 8, `Expected multiple profitable auto-route launches across 30 days, got ${totalAutoLaunches}`);
+  assert.equal(engine.getPriceHistory('stillwater', 'ship_rigging').length, 14, 'After 30 days priceHistory must cap cleanly at 14');
+  console.log(
+    `[PASS] Test 10: 4-ship 30-day autoRoute (${totalAutoLaunches} launches, minCoins=${minCoinsObserved} >= 250, <=8 slots/dir/good, 14d history)`
+  );
+}
+
+console.log('\nALL 10 DETERMINISTIC v2.6 PHASE-1 ECONOMY VERIFICATION SUITES PASSED 100%!');

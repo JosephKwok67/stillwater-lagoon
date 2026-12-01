@@ -27,6 +27,20 @@ import {
   getWeatherVoyageModifiers,
   getSeasonalWorkshopBonus,
 } from './seasonSystem.js';
+import {
+  ECONOMY_EXPANSION_SCHEMA_VERSION,
+  SHIP_MODS_BY_ID,
+  SHIP_CRESTS_BY_ID,
+} from '../economy/config/expansionConfig.js';
+import { migrateEconomyToV9 } from '../economy/core/migrationV9.js';
+import { computeEffectiveFreight, estimateRoundTrip as calcRoundTrip } from '../economy/core/voyageEstimator.js';
+import { planAutoRouteLeg } from '../economy/core/autoDispatchPlanner.js';
+import {
+  recordMorningPriceHistory,
+  applyArrivalHoldPerks,
+  applyRealizedSaleBonuses,
+  runEveningAutoFleetDispatch,
+} from '../economy/core/settlementPipeline.js';
 
 /**
  * Stillwater Archipelago v2.1 Deterministic Cozy Economy & Maritime Trade Engine.
@@ -59,6 +73,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     }
     if (!gameState.data.economy.builtWorkshops) {
       gameState.data.economy.builtWorkshops = {};
+    }
+    if ((gameState.data.economy.schemaVersion || 0) < ECONOMY_EXPANSION_SCHEMA_VERSION) {
+      migrateEconomyToV9(gameState.data.economy, gameState.data.day || 1);
     }
     return gameState.data.economy;
   }
@@ -290,7 +307,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   function runMorningSettlement(day = gameState.data.day, { skipFarmGrowth = false, calendarContext = null } = {}) {
     const e = getEcon();
     const phaseKey = `D${day}_morning`;
-    if (e.processedPhases[phaseKey]) {
+    if (e.processedPhases[phaseKey] || (e.settlementMarks?.lastMorningDay || 0) >= day) {
       return { ok: true, skipped: true };
     }
     const calCtx = calendarContext || getCalendarDayContext(gameState.data.worldSeed, day);
@@ -350,6 +367,15 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
             totalQty: totalUnits,
           };
           arrivedShipsCount++;
+          applyArrivalHoldPerks({
+            econ: e,
+            ship,
+            voyage: v,
+            addWarehouseStock,
+            getPortFreeSpace,
+            goodsById: GOODS_BY_ID,
+            pushGazette,
+          });
           pushGazette(
             `⛵ 「${ship.nameZh}」已抵达${PORTS_BY_ID[v.toPort]?.nameZh}，${totalUnits} 件货已入港仓！`,
             'trade'
@@ -509,6 +535,9 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       }
     }
 
+    // Record 14-day ring-buffer price history snapshots & morning idempotency lock
+    recordMorningPriceHistory(e, day, { isInitialBootstrap });
+
     // Auto-sell arrived voyage cargo ONLY if full sale at destination yields net >= 0 (Section 6)
     for (const ship of e.fleet.ships) {
       const av = ship.lastArrivedVoyage;
@@ -542,7 +571,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
   function runEveningSettlement(day = gameState.data.day) {
     const e = getEcon();
     const phaseKey = `D${day}_evening`;
-    if (e.processedPhases[phaseKey]) {
+    if (e.processedPhases[phaseKey] || (e.settlementMarks?.lastEveningDay || 0) >= day) {
       return { ok: true, skipped: true };
     }
     // Ensure morning ran first if somehow skipped
@@ -700,6 +729,12 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
 
     if (highSolGroupsCount >= 2) {
       e.decorationBadges = (e.decorationBadges || 0) + 1;
+      if (e.longTermProgression) {
+        e.longTermProgression.totalBadgesEarned = Math.max(
+          e.decorationBadges,
+          (e.longTermProgression.totalBadgesEarned || 0) + 1
+        );
+      }
       for (const pg of POP_GROUPS_CATALOG) {
         const pop = e.pops[pg.id];
         if (pop.highSolStreak >= 3) {
@@ -872,6 +907,20 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
         'trade'
       );
     }
+
+    // Step F2 (v2.6 Phase 1): Deterministic 1->2->3->4 auto-route fleet dispatch (strict cashReserve & 8-slot cap)
+    runEveningAutoFleetDispatch({
+      econ: e,
+      day,
+      gameState,
+      getQuote,
+      getWarehouseAvailableQty,
+      getPortFreeSpace,
+      estimateVoyage,
+      removeWarehouseStock,
+      portsById: PORTS_BY_ID,
+      pushGazette,
+    });
 
     // Step G: Public reserve gentle refill from unsold NPC surplus (up to floor(0.125*Q), max cap 2Q)
     for (const p of PORTS_CATALOG) {
@@ -1360,7 +1409,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
    * Computes exact cargo slot usage, taxes, freight fee, and net profit preview for any voyage manifest.
    * items: [{ goodId, qty, source: 'buy' | 'warehouse' }]
    */
-  function estimateVoyage({ fromPort, toPort, items = [] }) {
+  function estimateVoyage({ fromPort, toPort, items = [], shipSlot = null }) {
     const e = getEcon();
     const route = getRouteSpec(fromPort, toPort);
     if (!route) return { ok: false, reason: '请选择不同的起止港口' };
@@ -1452,9 +1501,22 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     }
 
     const isEmptyReposition = totalUnits === 0;
+    const shipExt = shipSlot ? e.merchantFleetExt?.[String(shipSlot)] : null;
+    const destGuildLv = e.portsExt?.[toPort]?.guildLevel || 0;
+    const heavyUnits = detailItems.reduce(
+      (s, it) => s + ((GOODS_BY_ID[it.goodId]?.cargoSlots || 1) >= 4 ? it.qty : 0),
+      0
+    );
     const fixedFee = isEmptyReposition
       ? 0
-      : Math.max(0, Math.round(route.fixedFee * (weatherMods.freightMultiplier || 1)));
+      : computeEffectiveFreight({
+          baseFreight: route.fixedFee,
+          shipSlot,
+          mods: shipExt?.mods,
+          weatherMultiplier: weatherMods.freightMultiplier || 1,
+          guildLevel: destGuildLv,
+          heavyItemUnits: heavyUnits,
+        });
     const cashRequired = isEmptyReposition
       ? 0
       : detailItems.reduce((s, i) => s + i.cashOut, 0) + fixedFee;
@@ -1491,7 +1553,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     if (!ship || !ship.unlocked) return { ok: false, reason: '该商船尚未解锁' };
     if (ship.status !== 'docked') return { ok: false, reason: '该商船已在航行或已排航' };
 
-    const est = estimateVoyage({ fromPort: ship.portId, toPort, items });
+    const est = estimateVoyage({ fromPort: ship.portId, toPort, items, shipSlot });
     if (!est.ok) return est;
 
     if (est.isEmptyReposition) {
@@ -1589,6 +1651,7 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     let grossNetAfterImport = 0;
     let totalCostBasis = av.fixedFee || 0;
     let importTaxPaid = 0;
+    const destGrossByItem = {};
 
     for (const it of av.items || []) {
       const avail = getWarehouseAvailableQty(av.toPort, it.goodId);
@@ -1599,12 +1662,23 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       const { importTax } = getPortTaxRates(av.toPort, e.charter.activeId, GOODS_BY_ID[it.goodId].category);
       const gross = dq.bid * it.qty;
       const afterTax = roundMoneyFloor(gross * (1 - importTax));
+      destGrossByItem[it.goodId] = (destGrossByItem[it.goodId] || 0) + gross;
       importTaxPaid += gross - afterTax;
       grossNetAfterImport += afterTax;
       totalCostBasis += (it.totalCostBasis || 0) + (it.exportTaxPaid || 0);
     }
 
-    const netProfit = grossNetAfterImport - totalCostBasis;
+    const baseNetProfit = grossNetAfterImport - totalCostBasis;
+    const saleBonuses = applyRealizedSaleBonuses({
+      econ: e,
+      ship,
+      arrivedVoyage: av,
+      destGrossByItem,
+      netProfit: baseNetProfit,
+      goodsById: GOODS_BY_ID,
+    });
+    const finalGrossNet = grossNetAfterImport + saleBonuses.freshnessBonusCoins;
+    const netProfit = finalGrossNet - totalCostBasis;
     if (enforceProfitGuard && netProfit < 0) {
       return { ok: false, netProfit, reason: `当前目的港买价折合净亏 ${netProfit} 贝币，已自动暂停出售` };
     }
@@ -1618,11 +1692,12 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       }
     }
 
-    gameState.data.coins += grossNetAfterImport;
-    e.ledger.today.operatingNet += grossNetAfterImport;
+    gameState.data.coins += finalGrossNet;
+    e.ledger.today.operatingNet += finalGrossNet;
     e.ledger.today.taxPaid += importTaxPaid;
     av.settled = true;
     av.realizedNetProfit = netProfit;
+    av.freshnessBonusCoins = saleBonuses.freshnessBonusCoins;
 
     if (netProfit > 0 && !e.fleet.completedVoyageIds.includes(av.id)) {
       e.fleet.completedVoyageIds.push(av.id);
@@ -1636,7 +1711,125 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
       'trade'
     );
     notify(true);
-    return { ok: true, grossNetAfterImport, importTaxPaid, netProfit };
+    return {
+      ok: true,
+      grossNetAfterImport: finalGrossNet,
+      freshnessBonusCoins: saleBonuses.freshnessBonusCoins,
+      importTaxPaid,
+      netProfit,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5b. Phase 1 Auto-Route Config, 3-Slot Ship Mods & 14-Day History APIs
+  // ---------------------------------------------------------------------------
+  function configureShipAutoRoute(shipSlot, patch = {}) {
+    const e = getEcon();
+    const ext = e.merchantFleetExt?.[String(shipSlot)];
+    if (!ext) return { ok: false, reason: '无效商船槽位' };
+    const ar = ext.autoRoute;
+    if (patch.enabled !== undefined) ar.enabled = Boolean(patch.enabled);
+    if (patch.portA && e.ports[patch.portA]) ar.portA = patch.portA;
+    if (patch.portB && e.ports[patch.portB]) ar.portB = patch.portB;
+    if (patch.legA2B) ar.legA2B = { ...ar.legA2B, ...patch.legA2B };
+    if (patch.legB2A) ar.legB2A = { ...ar.legB2A, ...patch.legB2A };
+    if (patch.minNetProfit !== undefined && Number.isFinite(Number(patch.minNetProfit))) {
+      ar.minNetProfit = Math.max(0, Math.round(Number(patch.minNetProfit)));
+    }
+    if (patch.cashReserve !== undefined && Number.isFinite(Number(patch.cashReserve))) {
+      ar.cashReserve = Math.max(0, Math.round(Number(patch.cashReserve)));
+    }
+    if (!ar.enabled) ar.pauseReason = null;
+    notify(true);
+    return { ok: true, autoRoute: ar };
+  }
+
+  function craftShipMod(modId) {
+    const e = getEcon();
+    const spec = SHIP_MODS_BY_ID[modId];
+    if (!spec) return { ok: false, reason: '无效改装件编号' };
+    if (e.unlockedMods.includes(modId)) return { ok: false, reason: `「${spec.nameZh}」已打造完成` };
+    if (getAvailableCash() < spec.coins) {
+      return { ok: false, reason: `可用贝币不足（需 ${spec.coins} 贝币）` };
+    }
+    for (const [gid, qty] of Object.entries(spec.goods || {})) {
+      if (getWarehouseAvailableQty('stillwater', gid) < qty) {
+        return { ok: false, reason: `静水港仓缺少「${GOODS_BY_ID[gid]?.nameZh} ×${qty}」` };
+      }
+    }
+    gameState.data.coins -= spec.coins;
+    e.ledger.today.upgradeSpent = (e.ledger.today.upgradeSpent || 0) + spec.coins;
+    for (const [gid, qty] of Object.entries(spec.goods || {})) {
+      removeWarehouseStock('stillwater', gid, qty, false);
+    }
+    e.unlockedMods.push(modId);
+    pushGazette(`⚓ 造船厂已打造改装件「${spec.nameZh}」，可为任意商船装配！`, 'unlock');
+    notify(true);
+    return { ok: true, modId, spec };
+  }
+
+  function equipShipMod(shipSlot, slotKind, itemId) {
+    const e = getEcon();
+    const ext = e.merchantFleetExt?.[String(shipSlot)];
+    if (!ext) return { ok: false, reason: '无效商船槽位' };
+    if (slotKind === 'crest') {
+      if (itemId !== null && (!SHIP_CRESTS_BY_ID[itemId] || !e.unlockedCrests.includes(itemId))) {
+        return { ok: false, reason: '尚未收集该船帆纹章' };
+      }
+      ext.mods.crestId = itemId;
+    } else if (slotKind === 'sail' || slotKind === 'hold') {
+      if (itemId !== null) {
+        const spec = SHIP_MODS_BY_ID[itemId];
+        if (!spec || spec.slot !== slotKind) return { ok: false, reason: '改装件类型与槽位不匹配' };
+        if (!e.unlockedMods.includes(itemId)) return { ok: false, reason: '请先在造船厂打造该改装件' };
+      }
+      if (slotKind === 'sail') ext.mods.sailModId = itemId;
+      else ext.mods.holdModId = itemId;
+    } else {
+      return { ok: false, reason: '无效改装槽位类型' };
+    }
+    notify(true);
+    return { ok: true, mods: ext.mods };
+  }
+
+  function getPriceHistory(portId, goodId) {
+    const arr = getEcon().priceHistory?.[portId]?.[goodId];
+    return Array.isArray(arr) ? [...arr] : [];
+  }
+
+  function estimateRoundTrip(shipSlot) {
+    const e = getEcon();
+    const ship = e.fleet.ships.find((s) => s.slot === shipSlot);
+    const ext = e.merchantFleetExt?.[String(shipSlot)];
+    if (!ship || !ext) return { ok: false, reason: '无效商船槽位' };
+    const ar = ext.autoRoute;
+    const simShipA = { ...ship, unlocked: true, status: 'docked', portId: ar.portA };
+    const simShipB = { ...ship, unlocked: true, status: 'docked', portId: ar.portB };
+    const simExt = { ...ext, autoRoute: { ...ar, enabled: true } };
+    const cash = getAvailableCash();
+    const legA2BPlan = planAutoRouteLeg({
+      econ: e,
+      ship: simShipA,
+      shipExt: simExt,
+      availableCash: cash,
+      getQuote,
+      getWarehouseAvailableQty,
+      getPortFreeSpace,
+      estimateVoyage,
+      directionSlotsUsed: {},
+    });
+    const legB2APlan = planAutoRouteLeg({
+      econ: e,
+      ship: simShipB,
+      shipExt: simExt,
+      availableCash: cash,
+      getQuote,
+      getWarehouseAvailableQty,
+      getPortFreeSpace,
+      estimateVoyage,
+      directionSlotsUsed: {},
+    });
+    return calcRoundTrip({ econ: e, shipSlot, legA2BPlan, legB2APlan });
   }
 
   // ---------------------------------------------------------------------------
@@ -1825,6 +2018,11 @@ export function createEconomyEngine({ gameState, eventBus, farmSystem = null, ev
     scheduleVoyage,
     cancelScheduledVoyage,
     trySellArrivedVoyage,
+    configureShipAutoRoute,
+    craftShipMod,
+    equipShipMod,
+    getPriceHistory,
+    estimateRoundTrip,
     scheduleCharterChange,
     canClaimEmergencyRelief,
     claimEmergencyRelief,

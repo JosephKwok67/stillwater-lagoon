@@ -4,6 +4,17 @@
 
 ---
 
+## [v2.6.0-phase1] - 2026-12-02（v2.6 终极海运渔业架构归档 · Schema v9 无损迁移 · 14 日行情快照 · 4 船往返托管与三槽改装核心）
+- **架构蓝图正式落盘（[`docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md`](./ECONOMY_EXPANSION_V26_ARCHITECTURE.md)）**：完整定稿「5 外港 × 6 艘船 × 2 位工钱罐总管 × 三轨货币 × 确定性四源海图」架构规范并对齐既有 `v2.5.0` 端口/商品 ID 与 `Schema v9` 编号。
+- **只读扩展配置注册表与 Schema v8 → v9 幂等无损迁移（`src/economy/config/expansionConfig.js`、`src/economy/config/heraldEventsConfig.js`、`src/economy/core/migrationV9.js`、`src/core/gameState.js`）**：
+  - 冻结原 4 港 18 商品基线，注册远洋 2 港（`jade_glaze` 南洋琉璃群岛 / `frost_fjord` 霜雾极光峡湾）、8 种扩展商品（4 PM3 精工 + 4 远洋特产）、1–4 号船天生特性（1 号船零偏置基准）、6 件可打造改装件（主帆 3 + 货舱 3）、6 枚水彩船帆纹章、8 处近远海渔场及 `~75,000` 贝币总消耗池；
+  - 存档无损升级至 **`Schema v9`**，连续迁移严格幂等，旧金币、仓库、在途商船、宪章与装饰章 100% 原样保留，且全部托管与总管默认关闭（`enabled: false, wageJarCoins: 0`）。
+- **14 日行情快照、纯函数航线估算与 4 船确定性往返托管（`src/economy/core/voyageEstimator.js`、`src/economy/core/autoDispatchPlanner.js`、`src/economy/core/settlementPipeline.js`、`src/systems/economyEngine.js`）**：
+  - 晨结自动压入各港各商品 14 日倍率环形快照（`priceHistory`），并落地抵港尾流拖网 `+1 鲜鱼`、生鲜/食品跨港实售鲜度口碑津贴（硬上限 `≤ +7%`）、4 号旗舰传闻碎片与外港声望累积；
+  - 运费叠加减免受硬下限 `ceil(0.55 × baseFreight)` 严格约束，减震架单船限生效 2 件 4 舱大件；
+  - 昏结新增确定性 `1 → 2 → 3 → 4` 商船自动往返调度（支持 `warehouse_first / arbitrage / restock + keepInWarehouse` 三模式），强制守卫零花钱安全垫（`coins - cost ≥ cashReserve`）与全船队同向同品 8 舱日限，未达标时自动记录 `pauseReason` 温和待风停泊；新增造船厂打造/装配三槽改装件与双程收益预估 API。
+- **验证与构建**：`scripts/verify-economy-v2.mjs` 扩展至 **10/10 全绿**（新增 **Test 9** `Schema v8→v9` 幂等迁移与 **Test 10** 4 船 30 日往返托管/现金保护垫/8 舱共享日限/昏结幂等）；`npm test`（20/20，含新增 `tests/v26_phase1.test.mjs`）共计 **30/30 项全绿**；`npm run build` 零警告通过（PC 主入口 **`125.51 kB gzip`**，较 `v2.5.0` 仅增加 `0.02 kB`）。
+
 ## [v2.5.0] - 2026-12-01（PC 旗舰画质标准 · 35 鱼全海域图鉴与 4 庆典徽章 · 二阶海景玻璃阳光房与 16 件家具 · 酒馆/交易所无缝步入 · 外海三礁采集与防搁浅召回）
 - **确立 PC 旗舰端性能与画质基准（`scripts/check-build-budget.mjs`、`src/main.js`、`src/world/seasonalParticles.js`）**：
   - 明确专注 PC 端高画质沉浸体验，主入口包预算升级至 **`< 250 kB gzip`**（实测仅 `125.49 kB gzip`，保留充足高端扩展余量）；

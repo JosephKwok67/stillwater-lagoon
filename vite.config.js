@@ -38,7 +38,12 @@ export default defineConfig({
           ) {
             return 'app-seasons';
           }
-          if (id.includes('/src/data/economyCatalog.js') || id.includes('/src/systems/economyEngine.js')) {
+          if (
+            id.includes('/src/data/economyCatalog.js') ||
+            id.includes('/src/systems/economyEngine.js') ||
+            id.includes('/src/economy/config/') ||
+            id.includes('/src/economy/core/')
+          ) {
             return 'app-economy';
           }
           if (id.includes('/src/audio/')) return 'app-audio';

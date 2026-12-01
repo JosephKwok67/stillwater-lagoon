@@ -8,9 +8,10 @@
 import { createDefaultEconomyState } from '../data/economyCatalog.js';
 import { createDefaultHomeState, SUNROOM_UPGRADE_SPEC } from '../data/homeDecorCatalog.js';
 import { DRIFTWOOD_BOTTLE_STORIES } from '../data/outerReefsCatalog.js';
+import { migrateEconomyToV9 } from '../economy/core/migrationV9.js';
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 8;
+export const CURRENT_SAVE_VERSION = 9;
 export const MAX_BASKET_FISH = 60;
 
 const NPC_IDS = [
@@ -190,7 +191,7 @@ function createDefaultState() {
     },
     dailyLog: createEmptyDailyLog(1),
     lastPostcardDay: 0,
-    economy: createDefaultEconomyState(1),
+    economy: migrateEconomyToV9(createDefaultEconomyState(1), 1),
     boatPose: {
       x: -1.15,
       z: 0.85,
@@ -371,6 +372,8 @@ function migrateSaveData(parsed) {
       ledger: { ...defEcon.ledger, ...(data.economy.ledger || {}) },
     };
   }
+  // v8 -> v9: idempotent deep-merge of v2.6 maritime/fishery/steward/guild expansion slice
+  migrateEconomyToV9(data.economy, data.day || 1);
 
   // v5 -> v6: initialize town life state while keeping game and market progress.
   const cooking = parsed.cooking;

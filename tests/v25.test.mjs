@@ -249,7 +249,7 @@ test('Schema v7 -> v8 lossless migration preserves coins, dex, economy & initial
   };
   const { gameState } = makeV25Env({ saved: v7Save });
   assert.equal(gameState.data.version, CURRENT_SAVE_VERSION);
-  assert.equal(CURRENT_SAVE_VERSION, 8);
+  assert.ok(CURRENT_SAVE_VERSION >= 8);
   assert.equal(gameState.data.coins, 912);
   assert.equal(gameState.data.fishDex.stillwater_koi.caughtCount, 4);
   assert.deepEqual(gameState.data.festivals.claimedBadges, ['festival_spring_sakura']);
