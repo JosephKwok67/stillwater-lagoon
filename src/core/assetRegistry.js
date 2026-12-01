@@ -30,7 +30,24 @@ export const DELIVERED_FISH_ICONS = new Set([
   'red_turquoise_discus',
   'pale_chub',
   'golden_cuttlefish',
+  'sakura_sea_bream',
+  'ocean_sunfish',
+  'giant_manta',
+  'golden_autumn_salmon',
+  'frost_sea_angel',
+  'driftwood_seahorse',
+  'quartz_nautilus',
+  'pearl_butterflyfish',
+  'starlight_jellyfish',
+  'imperial_king_crab',
 ]);
+
+export const FESTIVAL_BADGE_ICONS = {
+  festival_spring_sakura: './assets/icons/festivals/festival_spring_sakura.png',
+  festival_summer_fireworks: './assets/icons/festivals/festival_summer_fireworks.png',
+  festival_autumn_harvest: './assets/icons/festivals/festival_autumn_harvest.png',
+  festival_winter_lantern: './assets/icons/festivals/festival_winter_lantern.png',
+};
 
 export const ROD_CATALOG = [
   {

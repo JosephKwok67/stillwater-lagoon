@@ -4,6 +4,7 @@ import { isIslandDataReady, getIslandLots } from '../world/islandData.js';
 import { meadowUniforms } from '../grass.js';
 import { buildInstancedSmoke } from './foliageAndProps.js';
 import { createHarborFleet } from './harborFleet.js';
+import { isWalkInLandmarkId } from './walkInLandmarks.js';
 
 /**
  * v2.0 Stillwater Isle Landmarks, Rotating Windmill, Sailing Merchant Schooners,
@@ -377,6 +378,7 @@ export function buildIslandLandmarksSystem({
   warmLights,
   extraWindowMats,
   vacantLotPads = {},
+  walkInLandmarks = {},
   rng,
 }) {
   const useFullIsland = isIslandDataReady();
@@ -436,16 +438,19 @@ export function buildIslandLandmarksSystem({
     const meta = LANDMARK_META[lot.id];
 
     // Multi-circle solid building collider along rotated footprint so player & dog never clip walls!
+    // Skip solid circles for seamless walk-in landmarks (which use rotated OBB doorway walls!).
     const cosR = Math.cos(rot);
     const sinR = Math.sin(rot);
-    if (lw > ld * 1.25) {
-      const r = ld * 0.48;
-      const dx = Math.max(0.4, lw * 0.5 - r * 0.72);
-      for (const sx of [-dx, 0, dx]) {
-        addLandCollider({ x: lx + sx * cosR, z: lz - sx * sinR, radius: r });
+    if (!isWalkInLandmarkId(lot.id)) {
+      if (lw > ld * 1.25) {
+        const r = ld * 0.48;
+        const dx = Math.max(0.4, lw * 0.5 - r * 0.72);
+        for (const sx of [-dx, 0, dx]) {
+          addLandCollider({ x: lx + sx * cosR, z: lz - sx * sinR, radius: r });
+        }
+      } else {
+        addLandCollider({ x: lx, z: lz, radius: Math.max(lw, ld) * 0.46 });
       }
-    } else {
-      addLandCollider({ x: lx, z: lz, radius: Math.max(lw, ld) * 0.46 });
     }
 
     // Cozy [E] preview signpost offset neatly in front of each landmark entrance (local +Z, auto-kept on dry ground)
@@ -517,9 +522,15 @@ export function buildIslandLandmarksSystem({
 
       const inst = asset.model.clone();
       inst.name = `Landmark_${lot.id}`;
-      inst.position.set(lx, ly, lz);
-      inst.rotation.y = rot;
-      landmarkGroup.add(inst);
+      if (walkInLandmarks[lot.id]?.attachExteriorGlb) {
+        inst.position.set(0, 0, 0);
+        inst.rotation.set(0, 0, 0);
+        walkInLandmarks[lot.id].attachExteriorGlb(inst);
+      } else {
+        inst.position.set(lx, ly, lz);
+        inst.rotation.y = rot;
+        landmarkGroup.add(inst);
+      }
 
       if (asset.windowMat && !extraWindowMats.includes(asset.windowMat)) {
         extraWindowMats.push(asset.windowMat);

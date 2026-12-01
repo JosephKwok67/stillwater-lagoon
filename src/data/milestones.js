@@ -45,11 +45,29 @@ export const DEX_MILESTONES = [
   {
     id: 'dex_25',
     target: 25,
-    title: '静水全图鉴大师',
-    desc: '集齐全部 25 种静水泻湖生物！',
+    title: '静水泻湖全图鉴',
+    desc: '收录 25 种静水泻湖水域生物！',
     rewardCoins: 1200,
     rewardBait: { id: 'bait_lure', qty: 10, nameZh: '彩绘拟饵' },
     badge: '👑 泻湖博物守护者',
+  },
+  {
+    id: 'dex_30',
+    target: 30,
+    title: '外海三礁博物家',
+    desc: '收录 30 种含外海三礁珍稀生物！',
+    rewardCoins: 1650,
+    rewardBait: { id: 'bait_glow', qty: 12, nameZh: '夜光诱饵' },
+    badge: '🏝️ 三礁远航博物家',
+  },
+  {
+    id: 'dex_35',
+    target: 35,
+    title: '静水群岛全生态大师',
+    desc: '集齐全部 35 种四季与外海三礁海洋生物！',
+    rewardCoins: 2800,
+    rewardBait: { id: 'bait_glow', qty: 18, nameZh: '夜光诱饵' },
+    badge: '🌟 群岛海洋传奇',
   },
 ];
 

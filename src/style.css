@@ -1096,10 +1096,10 @@ body,
 .hud-top-right {
   position: fixed;
   top: 16px;
-  right: 18px;
+  right: 16px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   z-index: 20;
 }
 
@@ -1109,7 +1109,7 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   border: 2px solid #8A5934;
   background: linear-gradient(180deg, #FEF9EE 0%, #F3E5C8 100%);
   box-shadow:
@@ -1117,11 +1117,12 @@ body,
     0 3px 0 #6D4223,
     0 7px 16px rgba(10, 28, 36, 0.24);
   color: #3B2618;
-  padding: 6px 12px 6px 9px;
-  border-radius: 14px;
+  padding: 5px 9px 5px 7px;
+  border-radius: 13px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, background 0.16s ease;
 }
@@ -3911,4 +3912,60 @@ body.touch-ui-active .tutorial-guide {
   background: #E6F0FA;
   color: #355D8A;
   border: 1px solid #9DC0E4;
+}
+
+/* v2.5.0 Four-Season Enamel Festival Badge Showcase & Home Sunroom/Decor UI */
+.hub-festival-shelf {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F6EAD4 100%);
+  border: 1.5px solid #D3B282;
+}
+
+.hub-festival-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hub-festival-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: #FFFBF0;
+  border: 1.5px solid #DFC79F;
+}
+
+.hub-festival-card.unlocked {
+  border-color: #D29634;
+  background: linear-gradient(180deg, #FFFDF5 0%, #FCEFD0 100%);
+  box-shadow: 0 2px 6px rgba(178, 120, 32, 0.16);
+}
+
+.hub-festival-card.locked .hub-festival-img {
+  filter: grayscale(0.85) opacity(0.42);
+}
+
+.hub-festival-img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
+
+.hub-festival-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3B2412;
+}
+
+.hub-festival-sub {
+  font-size: 10px;
+  color: #7A5C3D;
+  margin-top: 2px;
 }

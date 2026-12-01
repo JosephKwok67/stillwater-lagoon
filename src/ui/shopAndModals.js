@@ -465,7 +465,12 @@ export function createShopAndModals({
 
     const tankFish = gameState.data.aquariumFish;
     const basketFish = gameState.data.inventory.filter((i) => i.kind === 'fish');
-    if (capBadge) capBadge.textContent = `${tankFish.length} / 10`;
+    const maxCap = gameState.getMaxAquariumFish
+      ? gameState.getMaxAquariumFish()
+      : gameState.data.home?.sunroomBuilt
+        ? 10
+        : 6;
+    if (capBadge) capBadge.textContent = `${tankFish.length} / ${maxCap}`;
 
     tankListEl.innerHTML = '';
     if (!tankFish.length) {
@@ -506,9 +511,12 @@ export function createShopAndModals({
         btnIn.className = 'aq-action-btn';
         btnIn.textContent = '放入鱼缸';
         btnIn.addEventListener('click', () => {
-          if (gameState.data.aquariumFish.length >= 10) {
+          if (gameState.data.aquariumFish.length >= maxCap) {
             showToast({
-              text: '当前小屋鱼缸已满 10 条啦！以后买大房子就能换更大的巨型鱼缸哦',
+              text:
+                maxCap < 10
+                  ? `当前小屋鱼缸已满 ${maxCap} 尾啦！按 H 扩建「二阶海景玻璃阳光房」即可升级珊瑚礁全景水族箱（10 尾上限）！`
+                  : `珊瑚礁全景水族箱已满 ${maxCap} 尾啦，先捞出一条再换新鱼进来吧！`,
               portrait: 'player',
               mood: 'surprised',
             });

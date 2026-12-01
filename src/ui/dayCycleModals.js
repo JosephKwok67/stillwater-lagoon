@@ -118,7 +118,7 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
         <div class="summary-stat"><span>温柔放生</span><b>${sum.releasedCount} 条</b></div>
         <div class="summary-stat"><span>今日贝币</span><b>+${sum.coinsEarned}</b></div>
         <div class="summary-stat"><span>放生回响</span><b>+${sum.echoEarned}</b></div>
-        <div class="summary-stat"><span>图鉴进度</span><b>${sum.dexCount} / 25</b></div>
+        <div class="summary-stat"><span>图鉴进度</span><b>${sum.dexCount} / ${specMap?.size || 35}</b></div>
         <div class="summary-stat"><span>新增鱼种</span><b>${sum.newSpecies.length} 种</b></div>
       `;
     }

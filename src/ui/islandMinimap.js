@@ -48,11 +48,45 @@ export const FAST_TRAVEL_SPOTS = [
     mapPos: { x: -60, z: -65 },
     badge: '🌾 风车谷',
   },
+  {
+    id: 'reef_driftwood',
+    reefId: 'driftwood_reef',
+    nameZh: '西外海 · 杉木礁',
+    subZh: '系船登礁拾浮木与漂流瓶 · 叶海马/秋鲑栖息',
+    walkPos: null,
+    sailPos: { x: -120.0, z: -38.0, yaw: -2.4 },
+    mapPos: { x: -135, z: -46 },
+    badge: '🏝️ 外海礁',
+    isOuterReef: true,
+  },
+  {
+    id: 'reef_quartz',
+    reefId: 'quartz_reef',
+    nameZh: '东北外海 · 白石礁',
+    subZh: '石英潮汐池海盐结晶 · 鹦鹉螺/翻车鱼/冰海天使',
+    walkPos: null,
+    sailPos: { x: 118.0, z: -98.0, yaw: 0.7 },
+    mapPos: { x: 132, z: -113 },
+    badge: '💎 外海礁',
+    isOuterReef: true,
+  },
+  {
+    id: 'reef_pearl',
+    reefId: 'pearl_reef',
+    nameZh: '东南外海 · 贝珠礁',
+    subZh: '发光珍珠母贝与花种 · 珍珠蝶鱼/鬼蝠鲼栖息',
+    walkPos: null,
+    sailPos: { x: 56.0, z: 48.0, yaw: 0.1 },
+    mapPos: { x: 58, z: 65 },
+    badge: '🦪 外海礁',
+    isOuterReef: true,
+  },
 ];
 
 export function createIslandMinimap({
   gameState,
   boat,
+  town,
   playerController,
   cameraDirector,
   eventBus,
@@ -267,17 +301,51 @@ export function createIslandMinimap({
     if (!spot) return;
 
     const currentlySailing = gameState.data.playerMode !== 'walking';
-    if (currentlySailing && spot.sailPos && playerController.teleportBoatTo) {
+    let recalledBoat = false;
+
+    if (spot.isOuterReef && spot.sailPos) {
+      // Sailing out to an Outer Reef: board boat cleanly if currently on foot, then arrive right by the reef jetty!
+      if (!currentlySailing && playerController.boardBoat) {
+        playerController.boardBoat();
+      }
+      if (playerController.teleportBoatTo) {
+        const reefDock = town?.docks?.find((d) => d.reefId === spot.reefId);
+        if (reefDock?.boatMoorPos) {
+          playerController.teleportBoatTo(
+            reefDock.boatMoorPos.x,
+            reefDock.boatMoorPos.z,
+            reefDock.boatMoorYaw ?? spot.sailPos.yaw
+          );
+        } else {
+          playerController.teleportBoatTo(spot.sailPos.x, spot.sailPos.z, spot.sailPos.yaw);
+        }
+        cameraDirector.setMode('boat');
+      }
+    } else if (currentlySailing && spot.sailPos && playerController.teleportBoatTo) {
       playerController.teleportBoatTo(spot.sailPos.x, spot.sailPos.z, spot.sailPos.yaw);
       cameraDirector.setMode('boat');
-    } else if (playerController.teleportWalkerTo) {
+    } else if (spot.walkPos && playerController.teleportWalkerTo) {
+      // ANTI-STRANDING RULE: if boat was moored at an Outer Reef, instantly recall boat to South Bay home pier!
+      if (String(gameState.data.mooredDockId || '').startsWith('dock_reef_') && boat?.moorAt) {
+        const homeDock = town?.docks?.[0];
+        if (homeDock?.boatMoorPos) {
+          boat.moorAt(homeDock.boatMoorPos, homeDock.boatMoorYaw ?? 0.06, true);
+        } else {
+          boat.moorAt({ x: 1.65, y: 0, z: -12.5 }, 0.06, true);
+        }
+        gameState.data.mooredDockId = 'dock_home';
+        gameState.scheduleSave?.();
+        recalledBoat = true;
+      }
       playerController.teleportWalkerTo(spot.walkPos.x, spot.walkPos.z, spot.walkPos.yaw);
       cameraDirector.setMode('walking');
     }
     close();
     if (showToast) {
       showToast({
-        text: `已沿静水路牌抵达「${spot.nameZh}」！`,
+        text: recalledBoat
+          ? `已抵达「${spot.nameZh}」，并贴心将小红船同步召回南湾自家码头！`
+          : `已沿静水路牌抵达「${spot.nameZh}」！`,
         portrait: 'player',
         mood: 'happy',
       });

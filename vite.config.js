@@ -22,11 +22,15 @@ export default defineConfig({
           if (id.endsWith('/src/core/photoMode.js')) return 'app-photo';
           if (id.endsWith('/src/town/plazaDecorPanel.js')) return 'app-decor-panel';
           if (id.endsWith('/src/ui/economyModal.js') || id.endsWith('/src/ui/economyModal.css')) return 'app-economy-panel';
+          if (id.endsWith('/src/ui/homeDecorModal.js') || id.endsWith('/src/ui/homeDecorModal.css')) return 'app-home-decor';
           if (id.endsWith('/src/ui/farmModal.js')) return 'app-farm-panel';
           if (
             id.includes('/src/noise.js') ||
             id.includes('/src/data/farmCatalog.js') ||
+            id.includes('/src/data/homeDecorCatalog.js') ||
+            id.includes('/src/data/outerReefsCatalog.js') ||
             id.includes('/src/systems/farmSystem.js') ||
+            id.includes('/src/systems/homeDecorSystem.js') ||
             id.includes('/src/systems/seasonSystem.js') ||
             id.includes('/src/data/seasonPalettes.js') ||
             id.includes('/src/world/seasonalParticles.js') ||

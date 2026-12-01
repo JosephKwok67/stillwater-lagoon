@@ -480,7 +480,7 @@ export function buildInstancedTreesAndBushes({
   // Curated hero hydrangea spots framing cottages, garden corners & harbor promenade!
   const curatedHydrangeas = [
     [-0.1, -24.8, 0.88, 0.35],
-    [6.35, -24.2, 0.94, -0.45],
+    [6.85, -27.3, 0.88, -0.45],
     [-4.35, -23.9, 0.84, 0.8],
     [-11.2, -22.2, 0.96, 0.25],
     [13.4, -22.4, 0.92, -0.6],

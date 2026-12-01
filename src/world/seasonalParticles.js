@@ -136,8 +136,8 @@ export function createSeasonalAtmosphereEffects(parentGroup) {
   root.name = 'Seasonal_Atmosphere_FX';
   parentGroup.add(root);
 
-  const MAX_FLAKES = 128;
-  const MAX_RAIN = 64;
+  const MAX_FLAKES = 192;
+  const MAX_RAIN = 96;
   const rng = mulberry32(20261201);
 
   // 1. GPU Toroidal Seasonal Flakes (petals / summer motes / autumn leaves / winter snow)

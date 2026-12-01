@@ -1,5 +1,6 @@
-import { PORTRAITS, getFishIconUrl } from '../core/assetRegistry.js';
+import { PORTRAITS, FESTIVAL_BADGE_ICONS, getFishIconUrl } from '../core/assetRegistry.js';
 import { getSpeciesEcology } from '../data/speciesEcology.js';
+import { SEASON_SPECS, SEASON_ORDER } from '../systems/seasonSystem.js';
 
 /**
  * v1.0 Village Hub (Noticeboard Daily Requests / Lagoon Restoration / NPC Friendship)
@@ -55,13 +56,14 @@ export function createV1HubModals({
     const unlocked = systems.dexRewards.getUnlockedCount();
     const nextClaim = list.find((m) => m.claimable);
     const nextGoal = nextClaim || list.find((m) => !m.claimed) || list[list.length - 1];
-    const pct = Math.min(100, Math.round((unlocked / 25) * 100));
+    const totalSpecies = Math.max(25, specMap?.size || 35);
+    const pct = Math.min(100, Math.round((unlocked / totalSpecies) * 100));
 
     dexBarEl.innerHTML = '';
     const top = document.createElement('div');
     top.className = 'dex-ms-top';
     top.innerHTML = `
-      <span>图鉴收录 <b>${unlocked} / 25</b></span>
+      <span>图鉴收录 <b>${unlocked} / ${totalSpecies}</b></span>
       <span class="dex-ms-next">${nextGoal ? `${nextGoal.badge}（${Math.min(unlocked, nextGoal.target)}/${nextGoal.target}）` : ''}</span>
     `;
     const track = document.createElement('div');
@@ -282,6 +284,30 @@ export function createV1HubModals({
         card.appendChild(right);
         hubBodyEl.appendChild(card);
       }
+
+      // v2.5 Four-Season Festival Commemorative Badge Shelf (Codex Batch A enamel badges!)
+      const claimedFest = new Set(gameState.data.festivals?.claimedBadges || []);
+      const festBox = document.createElement('div');
+      festBox.className = 'hub-festival-shelf';
+      festBox.innerHTML = `
+        <div class="hub-req-title">🏅 静水四季庆典纪念徽章（${claimedFest.size} / 4）</div>
+        <div class="hub-run-sub">每季第 28 天为全岛盛大庆典日，参加庆典即可永久点亮对应金边釉面徽章！</div>
+        <div class="hub-festival-grid">
+          ${SEASON_ORDER.map((sid) => {
+            const sp = SEASON_SPECS[sid];
+            const unlocked = claimedFest.has(sp.festivalId);
+            const iconSrc = FESTIVAL_BADGE_ICONS[sp.festivalId];
+            return `
+              <div class="hub-festival-card ${unlocked ? 'unlocked' : 'locked'}">
+                <img src="${iconSrc}" alt="${sp.festivalNameZh}" class="hub-festival-img" />
+                <div class="hub-festival-name">${sp.festivalNameZh}</div>
+                <div class="hub-festival-sub">${sp.shortZh} 28 日 · ${unlocked ? '已点亮 ✓' : '待庆典解锁'}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      hubBodyEl.appendChild(festBox);
     } else if (activeTab === 'neighbors') {
       if (hubTitleEl) hubTitleEl.textContent = '渔村邻里羁绊与特权';
       const tip = document.createElement('div');

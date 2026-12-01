@@ -6,9 +6,11 @@
  */
 
 import { createDefaultEconomyState } from '../data/economyCatalog.js';
+import { createDefaultHomeState, SUNROOM_UPGRADE_SPEC } from '../data/homeDecorCatalog.js';
+import { DRIFTWOOD_BOTTLE_STORIES } from '../data/outerReefsCatalog.js';
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
-export const CURRENT_SAVE_VERSION = 7;
+export const CURRENT_SAVE_VERSION = 8;
 export const MAX_BASKET_FISH = 60;
 
 const NPC_IDS = [
@@ -156,10 +158,11 @@ function createDefaultState() {
       restorationLevel: 0,
       spentEcho: 0,
     },
-    home: {
-      tier: 1,
-      aquariumCapacity: 10,
-      furniture: [],
+    home: createDefaultHomeState(),
+    reefs: {
+      forageDay: 1,
+      collectedIds: [],
+      bottlesFound: [],
     },
     tutorial: {
       done: [],
@@ -244,10 +247,31 @@ function migrateSaveData(parsed) {
       ...base.lagoon,
       ...(parsed.lagoon || {}),
     },
-    home: {
-      ...base.home,
-      ...(parsed.home || {}),
-      furniture: Array.isArray(parsed.home?.furniture) ? parsed.home.furniture : [],
+    home: (() => {
+      const defHome = createDefaultHomeState();
+      const rawH = parsed.home && typeof parsed.home === 'object' ? parsed.home : {};
+      const hasV8Home = Boolean(rawH.ownedFurniture && typeof rawH.ownedFurniture === 'object');
+      return {
+        ...defHome,
+        ...rawH,
+        sunroomBuilt: Boolean(rawH.sunroomBuilt),
+        sunroomBuiltDay: Number(rawH.sunroomBuiltDay) || 0,
+        ownedFurniture: hasV8Home
+          ? { ...defHome.ownedFurniture, ...rawH.ownedFurniture }
+          : { ...defHome.ownedFurniture },
+        placedFurniture: Array.isArray(rawH.placedFurniture)
+          ? rawH.placedFurniture
+          : defHome.placedFurniture,
+        greenhousePots:
+          Array.isArray(rawH.greenhousePots) && rawH.greenhousePots.length === 2
+            ? rawH.greenhousePots.map((p, i) => ({ ...defHome.greenhousePots[i], ...p }))
+            : defHome.greenhousePots,
+      };
+    })(),
+    reefs: {
+      forageDay: Number(parsed.reefs?.forageDay) || Number(parsed.day) || 1,
+      collectedIds: Array.isArray(parsed.reefs?.collectedIds) ? [...parsed.reefs.collectedIds] : [],
+      bottlesFound: Array.isArray(parsed.reefs?.bottlesFound) ? [...parsed.reefs.bottlesFound] : [],
     },
     tutorial: {
       ...base.tutorial,
@@ -495,6 +519,9 @@ export function createGameState(eventBus) {
         state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);
         state.dailyLog = createEmptyDailyLog(state.day);
         state.requests = { day: state.day, completedIds: [] };
+        if (!state.reefs) state.reefs = { forageDay: state.day, collectedIds: [], bottlesFound: [] };
+        state.reefs.forageDay = state.day;
+        state.reefs.collectedIds = [];
       }
       eventBus.emit('world:weatherChanged', { weather: presetKey, day: state.day });
       eventBus.emit('state:changed', state);
@@ -519,6 +546,9 @@ export function createGameState(eventBus) {
       state.stats.daysPlayed = Math.max(state.stats.daysPlayed || 1, state.day);
       state.dailyLog = createEmptyDailyLog(state.day);
       state.requests = { day: state.day, completedIds: [] };
+      if (!state.reefs) state.reefs = { forageDay: state.day, collectedIds: [], bottlesFound: [] };
+      state.reefs.forageDay = state.day;
+      state.reefs.collectedIds = [];
       eventBus.emit('world:weatherChanged', { weather: morningWeather, day: state.day });
       eventBus.emit('state:changed', state);
       saveNow();
@@ -620,10 +650,18 @@ export function createGameState(eventBus) {
       scheduleSave();
     },
 
+    getMaxAquariumFish() {
+      return state.home?.sunroomBuilt
+        ? SUNROOM_UPGRADE_SPEC.aquariumCapSunroom
+        : SUNROOM_UPGRADE_SPEC.aquariumCapBase;
+    },
+
     moveFishToAquarium(fishUid) {
       const idx = state.inventory.findIndex((item) => item.uid === fishUid && item.kind === 'fish');
       if (idx === -1) return false;
-      const cap = state.home?.aquariumCapacity || 10;
+      const cap = state.home?.sunroomBuilt
+        ? SUNROOM_UPGRADE_SPEC.aquariumCapSunroom
+        : SUNROOM_UPGRADE_SPEC.aquariumCapBase;
       if (state.aquariumFish.length >= cap) return false;
       const [fish] = state.inventory.splice(idx, 1);
       state.aquariumFish.push(fish);
@@ -859,6 +897,95 @@ export function createGameState(eventBus) {
       eventBus.emit('state:changed', state);
       saveNow();
       return { ok: true, isNewBadge, badgeCount: state.festivals.claimedBadges.length };
+    },
+
+    getReefCollectedMap() {
+      if (!state.reefs) state.reefs = { forageDay: state.day, collectedIds: [], bottlesFound: [] };
+      if (state.reefs.forageDay !== state.day) {
+        state.reefs.forageDay = state.day;
+        state.reefs.collectedIds = [];
+      }
+      const map = {};
+      for (const id of state.reefs.collectedIds) map[id] = true;
+      return map;
+    },
+
+    claimReefForage(reefSpec, economyEngine = null) {
+      if (!reefSpec?.forageId) return { ok: false, reason: '无效礁石采集点' };
+      if (!state.reefs) state.reefs = { forageDay: state.day, collectedIds: [], bottlesFound: [] };
+      if (state.reefs.forageDay !== state.day) {
+        state.reefs.forageDay = state.day;
+        state.reefs.collectedIds = [];
+      }
+      if (state.reefs.collectedIds.includes(reefSpec.forageId)) {
+        return { ok: false, alreadyCollected: true, reason: '今天的潮汐赠礼已经拾取过啦，明天涨潮再来吧！' };
+      }
+
+      state.reefs.collectedIds.push(reefSpec.forageId);
+      const depositToStillwater = (goodId, qty) => {
+        const econ = economyEngine?.getEcon?.();
+        const wh = econ?.ports?.stillwater?.warehouse;
+        if (!wh) return false;
+        if (!wh[goodId]) wh[goodId] = { qty: 0, avgCost: 0, bondedQty: 0 };
+        wh[goodId].qty = (wh[goodId].qty || 0) + qty;
+        return true;
+      };
+
+      let bottleStory = null;
+      let coinsAwarded = 0;
+      let echoAwarded = 0;
+      const goodsAwarded = {};
+
+      if (reefSpec.forageKind === 'driftwood') {
+        coinsAwarded = 28;
+        if (depositToStillwater('timber', 1)) goodsAwarded.timber = 1;
+        else coinsAwarded += 20;
+        if (!Array.isArray(state.reefs.bottlesFound)) state.reefs.bottlesFound = [];
+        const nextIdx = state.reefs.bottlesFound.length % DRIFTWOOD_BOTTLE_STORIES.length;
+        if (!state.reefs.bottlesFound.includes(nextIdx)) {
+          state.reefs.bottlesFound.push(nextIdx);
+        }
+        bottleStory = DRIFTWOOD_BOTTLE_STORIES[nextIdx];
+      } else if (reefSpec.forageKind === 'quartz') {
+        coinsAwarded = 32;
+        if (depositToStillwater('cliff_ore', 1)) goodsAwarded.cliff_ore = 1;
+        if (depositToStillwater('sea_salt', 1)) goodsAwarded.sea_salt = 1;
+        if (!Object.keys(goodsAwarded).length) coinsAwarded += 24;
+      } else if (reefSpec.forageKind === 'pearl') {
+        coinsAwarded = 42;
+        echoAwarded = 15;
+        if (!state.stacks) state.stacks = {};
+        state.stacks.seed_moonberry = (state.stacks.seed_moonberry || 0) + 1;
+      }
+
+      if (coinsAwarded > 0) {
+        state.coins += coinsAwarded;
+        if (state.dailyLog && state.dailyLog.day === state.day) {
+          state.dailyLog.coinsEarned += coinsAwarded;
+        }
+      }
+      if (echoAwarded > 0) {
+        state.echoPoints += echoAwarded;
+        if (state.dailyLog && state.dailyLog.day === state.day) {
+          state.dailyLog.echoEarned += echoAwarded;
+        }
+      }
+
+      if (economyEngine && Object.keys(goodsAwarded).length > 0) {
+        eventBus.emit('economy:changed', economyEngine.getEcon());
+      }
+      eventBus.emit('reefs:foraged', {
+        reefId: reefSpec.id,
+        forageId: reefSpec.forageId,
+        coinsAwarded,
+        echoAwarded,
+        goodsAwarded,
+        bottleStory,
+      });
+      eventBus.emit('sfx:coin');
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return { ok: true, coinsAwarded, echoAwarded, goodsAwarded, bottleStory };
     },
   };
 }

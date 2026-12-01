@@ -5,6 +5,7 @@ import { createDexRewardsSystem } from './dexRewards.js';
 import { createLagoonRestorationSystem } from './lagoonRestoration.js';
 import { createFarmSystem } from './farmSystem.js';
 import { createEconomyEngine } from './economyEngine.js';
+import { createHomeDecorSystem } from './homeDecorSystem.js';
 
 /**
  * Single clean installation entry for all zero-Three.js gameplay systems.
@@ -38,6 +39,12 @@ export function installGameplaySystems({
     },
   });
   economy.initializeOnBoot();
+  const homeDecor = createHomeDecorSystem({
+    gameState,
+    eventBus,
+    economyEngine: economy,
+    adapters,
+  });
 
   return {
     npcRelations,
@@ -47,5 +54,6 @@ export function installGameplaySystems({
     lagoonRestoration,
     farm,
     economy,
+    homeDecor,
   };
 }

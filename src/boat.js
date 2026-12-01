@@ -598,11 +598,21 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       if (restingRod) restingRod.visible = !active;
     },
 
-    moorAt(pos, yaw) {
-      state.moorTargetPos = pos.clone();
+    moorAt(pos, yaw, instant = false) {
+      const target =
+        typeof pos?.clone === 'function'
+          ? pos.clone()
+          : new THREE.Vector3(pos?.x || 0, pos?.y || 0, pos?.z || 0);
+      state.moorTargetPos = target;
       state.moorTargetYaw = yaw;
       state.speed = 0;
       state.angVel = 0;
+      if (instant) {
+        state.pos.copy(target);
+        state.yaw = yaw;
+        boatRoot.position.set(target.x, 0, target.z);
+        boatRoot.rotation.y = yaw;
+      }
     },
 
     clearKeys() {

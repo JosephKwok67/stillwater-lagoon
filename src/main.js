@@ -71,15 +71,14 @@ const voiceBlip = createVoiceBlip(audioEngine);
 const dialogueSystem = createDialogueSystem({ voiceBlip, eventBus });
 
 const QUALITY_PROFILES = {
-  high: { maxDpr: 2.0, shadowSize: 2048, refractionScale: 0.75, grassScale: 1.0, maxLights: 8, fxScale: 1.0 },
-  balanced: { maxDpr: 1.5, shadowSize: 1024, refractionScale: 0.55, grassScale: 0.75, maxLights: 5, fxScale: 0.65 },
-  low: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.45, grassScale: 0.48, maxLights: 0, fxScale: 0.38 },
+  high: { maxDpr: 2.0, shadowSize: 2048, refractionScale: 0.85, grassScale: 1.0, maxLights: 14, fxScale: 1.0 },
+  balanced: { maxDpr: 1.5, shadowSize: 1024, refractionScale: 0.65, grassScale: 0.78, maxLights: 8, fxScale: 0.65 },
+  low: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.50, grassScale: 0.52, maxLights: 4, fxScale: 0.40 },
 };
 
 function detectDefaultQuality() {
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 8 : 8;
-  return /Android|iPhone|iPad|Mobile/i.test(ua) || cores <= 4 ? 'balanced' : 'high';
+  return cores <= 2 ? 'balanced' : 'high';
 }
 
 let activeQualityKey =
@@ -163,6 +162,7 @@ const gameplaySystems = installGameplaySystems({
     setSpawnModifiers: (mods) => ecosystem.setSpawnModifiers?.(mods),
     setFishRunMarker: (runInfo) => environment.setFishRunMarker?.(runInfo),
     syncFarmVisuals: (plots) => town.syncFarmPlots?.(plots),
+    syncHomeVisuals: (home) => town.syncHomeVisuals?.(home),
     setRestorationStage: (level) => {
       environment.setRestorationStage?.(level);
       if (level >= 3) {
@@ -175,6 +175,7 @@ const gameplaySystems = installGameplaySystems({
   },
 });
 town.syncHomeAquarium(gameState.data.aquariumFish);
+town.syncReefForageVisuals?.(gameState.getReefCollectedMap());
 atmosphere.applyPreset(gameState.data.weather);
 
 // Objects strictly inland or atmospheric FX: skipped in water's off-screen refraction pass!
@@ -722,6 +723,7 @@ const tutorialGuide = createTutorialGuide({
 const islandMinimap = createLazyPanel(async () => (await import('./ui/islandMinimap.js')).createIslandMinimap({
   gameState,
   boat,
+  town,
   playerController,
   cameraDirector,
   eventBus,
@@ -733,6 +735,13 @@ const economyModal = createLazyPanel(async () => (await import('./ui/economyModa
   gameClock,
   economyEngine: gameplaySystems.economy,
   eventBus,
+  showToast,
+}), panelError);
+
+const homeDecorModal = createLazyPanel(async () => (await import('./ui/homeDecorModal.js')).createHomeDecorModal({
+  gameState,
+  homeDecorSystem: gameplaySystems.homeDecor,
+  economyEngine: gameplaySystems.economy,
   showToast,
 }), panelError);
 
@@ -848,6 +857,7 @@ const isBusyModalOrSeq = () =>
   dayCycleModals.isOpen() ||
   v1HubModals.isAnyOpen() ||
   farmModal.isOpen() ||
+  homeDecorModal.isOpen() ||
   islandMinimap.isOpen() ||
   economyModal.isOpen() ||
   photoMode.isOpen() ||
@@ -884,7 +894,24 @@ document.getElementById('btn-open-farm')?.addEventListener('click', () => {
     v1HubModals.closeEcologyCard();
     dayCycleModals.close();
     islandMinimap.close();
+    homeDecorModal.close();
     farmModal.open('plots');
+  }
+});
+
+document.getElementById('btn-open-home-decor')?.addEventListener('click', () => {
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen()) return;
+  if (homeDecorModal.isOpen()) {
+    homeDecorModal.close();
+  } else {
+    uiModals.closeSidePanels();
+    v1HubModals.closeHub();
+    v1HubModals.closeEcologyCard();
+    dayCycleModals.close();
+    farmModal.close();
+    islandMinimap.close();
+    economyModal.close();
+    homeDecorModal.open('layout');
   }
 });
 
@@ -898,6 +925,7 @@ document.getElementById('btn-open-island-map')?.addEventListener('click', () => 
     v1HubModals.closeEcologyCard();
     dayCycleModals.close();
     farmModal.close();
+    homeDecorModal.close();
     economyModal.close();
     islandMinimap.open();
   }
@@ -913,6 +941,7 @@ document.getElementById('btn-open-economy')?.addEventListener('click', () => {
     v1HubModals.closeEcologyCard();
     dayCycleModals.close();
     farmModal.close();
+    homeDecorModal.close();
     islandMinimap.close();
     economyModal.open('market');
   }
@@ -1074,11 +1103,81 @@ if (town.playerHome?.worldAnchors?.aquarium) {
     getPosition: () => town.playerHome.worldAnchors.aquarium,
     canInteract: () => gameState.data.insideBuildingId === 'player_home' && !isBusyModalOrSeq(),
     getLabel: () => {
-      const cap = gameState.data.home?.aquariumCapacity || 10;
+      const cap = gameState.getMaxAquariumFish();
       return `观赏 / 管理家里鱼缸（${gameState.data.aquariumFish.length}/${cap}）`;
     },
     onInteract: () => uiModals.openAquariumView(),
   });
+}
+
+if (town.playerHome?.worldAnchors?.decor) {
+  interactionSystem.register({
+    id: 'home_decor_workbench',
+    modes: ['walking'],
+    radius: 1.65,
+    priority: 4,
+    promptYOffset: 0.72,
+    getPosition: () => town.playerHome.worldAnchors.decor,
+    canInteract: () => gameState.data.insideBuildingId === 'player_home' && !isBusyModalOrSeq(),
+    getLabel: () => '布置室内家具 / 扩建海景玻璃阳光房（H）',
+    onInteract: () => homeDecorModal.open('layout'),
+  });
+}
+
+if (town.walkInLandmarks?.seaside_tavern?.worldAnchors?.counter) {
+  interactionSystem.register({
+    id: 'walkin_tavern_counter',
+    modes: ['walking'],
+    radius: 2.35,
+    priority: 5,
+    promptYOffset: 0.85,
+    getPosition: () => town.walkInLandmarks.seaside_tavern.worldAnchors.counter,
+    canInteract: () => gameState.data.insideBuildingId === 'seaside_tavern' && !isBusyModalOrSeq(),
+    getLabel: () => town.walkInLandmarks.seaside_tavern.counterActionLabel,
+    onInteract: () => kitchen.open('npc_chef'),
+  });
+}
+
+if (town.walkInLandmarks?.grand_market_hall?.worldAnchors?.counter) {
+  interactionSystem.register({
+    id: 'walkin_market_counter',
+    modes: ['walking'],
+    radius: 2.55,
+    priority: 5,
+    promptYOffset: 0.85,
+    getPosition: () => town.walkInLandmarks.grand_market_hall.worldAnchors.counter,
+    canInteract: () => gameState.data.insideBuildingId === 'grand_market_hall' && !isBusyModalOrSeq(),
+    getLabel: () => town.walkInLandmarks.grand_market_hall.counterActionLabel,
+    onInteract: () => economyModal.open('market', { portId: 'stillwater' }),
+  });
+}
+
+if (town.outerReefs?.forageNodes?.length) {
+  for (const node of town.outerReefs.forageNodes) {
+    interactionSystem.register({
+      id: node.forageId,
+      modes: ['walking'],
+      radius: 2.45,
+      priority: 6,
+      promptYOffset: 0.72,
+      getPosition: () => node.pos,
+      canInteract: () => !node.collected && !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
+      getLabel: () => `${node.forageLabelZh}（${node.nameZh}）`,
+      onInteract: () => {
+        const res = gameState.claimReefForage(node, gameplaySystems.economy);
+        town.syncReefForageVisuals?.(gameState.getReefCollectedMap());
+        if (!res.ok) {
+          showToast({ text: res.reason, portrait: 'player', mood: 'neutral' });
+          return;
+        }
+        playerAvatar.triggerInteractPulse();
+        const msg = res.bottleStory
+          ? `🐚 ${node.nameZh}潮汐收获：${node.rewardNoteZh} — ${res.bottleStory}`
+          : `🐚 ${node.nameZh}潮汐收获：${node.rewardNoteZh}`;
+        showToast({ text: msg, portrait: 'player', mood: 'happy' });
+      },
+    });
+  }
 }
 
 if (town.playerHome?.worldAnchors?.bed) {
@@ -1425,6 +1524,7 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
   v1HubModals.closeHub();
   v1HubModals.closeEcologyCard();
   farmModal.close();
+  homeDecorModal.close();
   uiModals.closeShop();
   uiModals.closeAquariumView();
   kitchen.close();
@@ -1473,6 +1573,13 @@ window.addEventListener('keydown', (e) => {
   if (farmModal.isOpen()) {
     if (e.code === 'Escape' || e.code === 'KeyG') {
       farmModal.close();
+    }
+    return;
+  }
+
+  if (homeDecorModal.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyH') {
+      homeDecorModal.close();
     }
     return;
   }
@@ -1553,6 +1660,13 @@ window.addEventListener('keydown', (e) => {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     uiModals.closeSidePanels();
     farmModal.open('plots');
+    return;
+  }
+
+  if (e.code === 'KeyH') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    uiModals.closeSidePanels();
+    homeDecorModal.open('layout');
     return;
   }
 
@@ -1674,7 +1788,10 @@ seasonPreviewButtons.forEach((btn) => {
   });
 });
 
-eventBus.on('day:started', () => syncSeasonVisuals(false));
+eventBus.on('day:started', () => {
+  syncSeasonVisuals(false);
+  town.syncReefForageVisuals?.(gameState.getReefCollectedMap());
+});
 eventBus.on('world:seasonPreviewChanged', () => syncSeasonVisuals(false));
 
 qualityButtons.forEach((btn) => {
@@ -1764,6 +1881,7 @@ function animate() {
     dayCycleModals.isOpen() ||
     v1HubModals.isAnyOpen() ||
     farmModal.isOpen() ||
+    homeDecorModal.isOpen() ||
     islandMinimap.isOpen() ||
     economyModal.isOpen() ||
     photoMode.isOpen() ||

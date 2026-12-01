@@ -4,6 +4,26 @@
 
 ---
 
+## [v2.5.0] - 2026-12-01（PC 旗舰画质标准 · 35 鱼全海域图鉴与 4 庆典徽章 · 二阶海景玻璃阳光房与 16 件家具 · 酒馆/交易所无缝步入 · 外海三礁采集与防搁浅召回）
+- **确立 PC 旗舰端性能与画质基准（`scripts/check-build-budget.mjs`、`src/main.js`、`src/world/seasonalParticles.js`）**：
+  - 明确专注 PC 端高画质沉浸体验，主入口包预算升级至 **`< 250 kB gzip`**（实测仅 `125.49 kB gzip`，保留充足高端扩展余量）；
+  - PC 高画质档位默认开启更高水面折射分辨率（`refractionScale: 0.85`）、更充裕动态暖光池（`maxLights: 14`）及更丰盈的 GPU 四季落英/雨雪/庆典花火粒子密度（`MAX_FLAKES: 192` / `MAX_RAIN: 96`）。
+- **Codex Batch A 14 张 2D 资产零误差接入 · 35 鱼全生态图鉴与 4 枚庆典釉面徽章（`src/fishCatalog.js`、`src/data/speciesEcology.js`、`src/core/assetRegistry.js`、`src/data/milestones.js`、`src/ui/v1HubModals.js`、`src/ui/dayCycleModals.js`、`public/assets/models/manifest.json`）**：
+  - 全量实装 10 种四季限定与外海礁区珍稀鱼类（`春樱鲷 / 海洋翻车鱼 / 鬼蝠鲼 / 黄金秋鲑 / 冰海天使 / 杉木礁叶海马 / 白石礁鹦鹉螺 / 贝珠礁珍珠蝶鱼 / 星光灯笼水母 / 帝王雪蟹`），总物种扩容至 **35/35 种**，配套 3D 游动原型、深度分布、科普生态卡及 `dex_30`（外海三礁博物家）/ `dex_35`（静水群岛全生态大师）里程碑；
+  - 村务公告板「泻湖修复」页新增 **静水四季庆典纪念徽章展示架**，完整展示 4 枚金边水彩釉面徽章（`海樱开港祭 / 星夜流萤花火会 / 金麦丰收烘焙节 / 暖灯归航夜`）。
+- **家园二阶「海景玻璃阳光房」、16 件手作水粉家具与室内恒温花钵（`src/data/homeDecorCatalog.js`、`src/systems/homeDecorSystem.js`、`src/town/homeSunroomAndDecor.js`、`src/ui/homeDecorModal.js`、`src/ui/homeDecorModal.css`、`src/town.js`、`src/core/gameState.js`）**：
+  - 按顶栏 `阳光房（快捷键 H）` 或在自家小屋室内按 `[E]` 打开按需懒加载的绘本装扮工坊（`app-home-decor` 独立分块，零预加载）；
+  - 支持 `0.25m` 蓝图网格精准吸附、90° 旋转、收回与 **5 处防卡死红区保护**（正门开合净空/红格小床/生态鱼缸/窗边灶台/杂物柜），允许地毯铺设于实体家具下方，且实体家具实时同步小屋室内碰撞体；
+  - 消耗 `480 贝币 + 4 杉木 + 2 玻璃与工具` 即可原地扩建东翼 **海景玻璃阳光房**（零玄关漂移、隐藏 `house_player.glb` 东墙自动开启实木拱门、玻璃斜顶与红瓦屋顶同步柔隐切开、移栽原东侧绣球花至北窗外赏花零穿模），同步解锁 **珊瑚礁全景水族箱（鱼缸上限 `6 → 10` 尾）** 与 **2 只无视冬雪减速的四季恒温花钵**；
+  - 存档无损升级至 **`Schema v7 → v8`**。
+- **双地标无缝推门步入（`src/town/walkInLandmarks.js`、`src/town/islandLandmarks.js`、`src/town.js`）**：
+  - **海滨小酒馆与料理屋（`seaside_tavern`）** 与 **静水中央市集交易所（`grand_market_hall`）** 全面升级为可推门步入建筑：室外完整保留 Blender 5.3 Cycles 2048px 烘焙外观，推门跨入后外观柔隐退场，展现带旋转 OBB 门洞碰撞、暖光大厅、织花过道毯、酒馆红砖吧台熬汤锅、交易所四港粉笔行情板与 `[E]` 室内快捷柜台。
+- **外海三礁系船登岛采集、漂流瓶故事、三座远海贸易港剪影与防搁浅召回（`src/data/outerReefsCatalog.js`、`src/town/outerReefsAndPorts.js`、`src/ui/islandMinimap.js`、`src/boat.js`）**：
+  - 为 `杉木礁 / 白石礁 / 贝珠礁` 修建带港口暖灯的木栈桥系船泊位与每日幂等发光采集点（杉木礁拾浮木+杉木入仓+8 篇《漂流瓶故事》、白石礁采矿贝料+海盐入仓、贝珠礁拾发光珍珠母贝+星露月光莓种子+15 放生回响）；
+  - 四向远海地平线新增 **珊瑚香料港 / 白崖矿石岛 / 王都学士港** 剪影与夜间灯塔信标；
+  - 全岛地图（`M`）新增外海三礁一键直达（直泊栈桥旁即刻触发 `[E] 停船上岸`）及 **外海防搁浅自动召船机制**（在外海礁徒步传送回主岛时瞬间安全召回红木小船至南湾自家码头）；同步精简优化 PC 顶栏 HUD 间距（`1440×900` 保持 `99px` 宽裕留白）。
+- **验证与构建**：`npm run test:economy`（8/8）+ `npm test`（18/18 含新增 `tests/v25.test.mjs` 全面覆盖 35 鱼/4 徽章/0.25m 红区与地毯叠放/阳光房原子扩建与冬季恒温花钵/外海三礁幂等采集/Schema v8 迁移）**26/26 全绿**；`npm run build` 零警告通过（PC 主入口 **`125.49 kB gzip`** `< 250 kB`，`app-home-decor` `4.38 kB gzip` 零预加载）；双轮实机浏览器（实时交互 QA + `scripts/verify-v25-browser.mjs` `1440×900` 自动化截图回归）全面核查阳光房室内漫步、交易所步入、35 鱼图鉴、4 徽章与外海自动召船全部 **0 控制台/WebGL/HTTP 报错、0 穿模**。
+
 ## [v2.4.0] - 2026-12-01（30 天四季因果闭环 · 6 天气农商联动 · 吉卜力四季水粉换装 · 4 大庆典与 WebAudio v2）
 - **清零 5 处现存跨系统事件暗坑（严格落实 [`docs/SYSTEM_FLOW_ARCHITECTURE.md`](./SYSTEM_FLOW_ARCHITECTURE.md)）**：
   - 净化音效事件总线（`src/audio/sfxMap.js`、`src/systems/lagoonRestoration.js`、`src/systems/dailyRequests.js`、`src/systems/dexRewards.js`）：新增 `sfx:coin`、`sfx:sunriseChord`、`crop:sold`，彻底移除借发 `day:started` 与 `fish:sold` 播音效的隐患；

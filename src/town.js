@@ -24,6 +24,9 @@ import { createCottage } from './town/cottage.js';
 import { buildWoodenPier } from './town/pier.js';
 import { buildFarmGarden3d } from './town/farmGarden3d.js';
 import { buildIslandLandmarksSystem } from './town/islandLandmarks.js';
+import { attachHomeSunroomAndDecor } from './town/homeSunroomAndDecor.js';
+import { buildOuterReefsAndHorizonPorts } from './town/outerReefsAndPorts.js';
+import { registerWalkInLandmarks } from './town/walkInLandmarks.js';
 import {
   buildInstancedQuayAndBoulders,
   buildInstancedFlagstones,
@@ -196,6 +199,16 @@ export function buildLakesideTown(scene) {
     walkableDecks.push({
       contains: (px, pz) => {
         const { lx, lz } = toLocal(px, pz);
+        if (
+          record.id === 'player_home' &&
+          record.sunroomBuilt &&
+          lx >= width * 0.5 - 0.15 &&
+          lx <= 4.84 &&
+          lz >= -1.72 &&
+          lz <= 1.56
+        ) {
+          return true;
+        }
         return (
           Math.abs(lx) <= width * 0.5 + 0.22 &&
           lz >= -depth * 0.5 + 0.05 &&
@@ -203,7 +216,10 @@ export function buildLakesideTown(scene) {
         );
       },
       getY: (px, pz) => {
-        const { lz } = toLocal(px, pz);
+        const { lx, lz } = toLocal(px, pz);
+        if (record.id === 'player_home' && record.sunroomBuilt && lx >= width * 0.5 - 0.15) {
+          return wy + floorY + 0.05;
+        }
         if (lz <= depth * 0.5 + (hasPorch ? porchD : 0.15)) {
           return wy + floorY + 0.05;
         }
@@ -236,6 +252,8 @@ export function buildLakesideTown(scene) {
       doorOpenAmount: 0,
       roofFade: 0,
       playerInside: false,
+      sunroomBuilt: false,
+      customDecorBoxes: [],
       toLocal,
       toWorld,
       toggleDoor() {
@@ -247,6 +265,16 @@ export function buildLakesideTown(scene) {
       },
       isPointInside(px, pz, margin = 0.08) {
         const { lx, lz } = toLocal(px, pz);
+        if (
+          record.id === 'player_home' &&
+          record.sunroomBuilt &&
+          lx >= width * 0.5 - 0.28 &&
+          lx < 4.78 - margin &&
+          lz > -1.62 + margin &&
+          lz < 1.48 - margin
+        ) {
+          return true;
+        }
         return Math.abs(lx) < width * 0.5 - margin && Math.abs(lz) < depth * 0.5 - margin;
       },
       resolveCollision(pos, actorRadius = 0.28) {
@@ -255,7 +283,8 @@ export function buildLakesideTown(scene) {
         const halfD = depth * 0.5;
         const pad = actorRadius + wallT * 0.5;
 
-        if (Math.abs(lx) > halfW + pad + 1.55 || lz < -halfD - pad - 0.35 || lz > halfD + porchD + 0.55) return;
+        const maxExtentX = record.id === 'player_home' && record.sunroomBuilt ? halfW + pad + 2.65 : halfW + pad + 1.55;
+        if (Math.abs(lx) > maxExtentX || lz < -halfD - pad - 0.35 || lz > halfD + porchD + 0.55) return;
 
         let nlx = lx;
         let nlz = lz;
@@ -290,7 +319,18 @@ export function buildLakesideTown(scene) {
 
         pushBox(-halfW, halfW, -halfD, -halfD + wallT);
         pushBox(-halfW, -halfW + wallT, -halfD, halfD);
-        pushBox(halfW - wallT, halfW, -halfD, halfD);
+        if (record.id === 'player_home' && record.sunroomBuilt) {
+          pushBox(halfW - wallT, halfW, -halfD, -1.32);
+          pushBox(halfW - wallT, halfW, 1.18, halfD);
+          // Tier-2 Sea-View Glass Sunroom Conservatory perimeter walls & 2 built-in greenhouse planters
+          pushBox(4.68, 4.86, -1.72, 1.56);
+          pushBox(halfW - 0.04, 4.86, -1.72, -1.56);
+          pushBox(halfW - 0.04, 4.86, 1.40, 1.56);
+          pushBox(4.06, 4.68, -1.14, -0.42);
+          pushBox(4.06, 4.68, 0.26, 0.98);
+        } else {
+          pushBox(halfW - wallT, halfW, -halfD, halfD);
+        }
 
         const fMinZ = halfD - wallT;
         const fMaxZ = halfD;
@@ -317,6 +357,9 @@ export function buildLakesideTown(scene) {
           pushBox(1.8, 2.46, 0.04, 0.68);
           // Front-right sunlit window kitchen counter (completely clear of front door x=[-1.15,-0.21] and broom prop x≈1.35!)
           pushBox(0.34, 1.22, 1.02, 1.48);
+          for (const fb of record.customDecorBoxes || []) {
+            pushBox(fb.minX, fb.maxX, fb.minZ, fb.maxZ);
+          }
         } else if (record.id === 'artisan_workshop') {
           pushBox(halfW - 0.05, halfW + 1.38, -1.56, 0.66);
           pushBox(-1.9, -0.4, halfD + 0.22, halfD + 0.84);
@@ -393,6 +436,14 @@ export function buildLakesideTown(scene) {
   kitchen.add(kitchenCounter, slab, stove, stewPot, cutBoard);
   playerHome.group.add(kitchen);
   playerHome.worldAnchors.kitchen = playerHome.toWorld(kitchen.position.x, kitchen.position.y + 0.65, kitchen.position.z - 0.18);
+  playerHome.worldAnchors.decor = playerHome.toWorld(-1.95, playerHome.dims.floorY + 0.72, 0.95);
+
+  const homeSunroomDecor = attachHomeSunroomAndDecor({
+    playerHome,
+    timberMat,
+    darkTimberMat,
+    stoneMat,
+  });
 
   const homeLight = new THREE.PointLight(0xffcb6e, 1.15, 9.2, 1.7);
   homeLight.position.set(HOME_SPEC.x - 0.1, homeY + 1.95, HOME_SPEC.z + 3.6);
@@ -806,6 +857,7 @@ export function buildLakesideTown(scene) {
   // =========================================================================
   const houseExclusion = [
     { x: HOME_SPEC.x, z: HOME_SPEC.z, r: 5.2 },
+    { x: HOME_SPEC.x + 3.8, z: HOME_SPEC.z, r: 2.4 },
     { x: 4.2, z: -17.5, r: 2.8 },
     { x: farmX, z: farmZ, r: 3.1 },
     { x: -6.8, z: -17.0, r: 2.7 },
@@ -839,7 +891,9 @@ export function buildLakesideTown(scene) {
   function isWalkablePier(x, z) {
     for (const deck of walkableDecks) {
       if (!deck.isPier) continue;
-      if (x >= deck.minX && x <= deck.maxX && z >= deck.minZ && z <= deck.maxZ) {
+      if (deck.contains) {
+        if (deck.contains(x, z)) return true;
+      } else if (x >= deck.minX && x <= deck.maxX && z >= deck.minZ && z <= deck.maxZ) {
         return true;
       }
     }
@@ -948,6 +1002,18 @@ export function buildLakesideTown(scene) {
 
   let qualityLevel = 'high';
 
+  const walkInLandmarks = useFullIsland
+    ? registerWalkInLandmarks({
+        lots: islandLots?.buildingLots,
+        inlandVisualGroup,
+        enterableBuildings,
+        walkableDecks,
+        timberMat,
+        darkTimberMat,
+        stoneMat,
+      })
+    : {};
+
   const islandLandmarks = buildIslandLandmarksSystem({
     inlandVisualGroup,
     shoreWaterGroup,
@@ -957,8 +1023,21 @@ export function buildLakesideTown(scene) {
     warmLights,
     extraWindowMats,
     vacantLotPads,
+    walkInLandmarks,
     rng,
   });
+
+  const outerReefs = useFullIsland
+    ? buildOuterReefsAndHorizonPorts({
+        parent: shoreWaterGroup,
+        inlandVisualGroup,
+        docks,
+        walkableDecks,
+        waterColliders: townColliders,
+        timberMat,
+        darkTimberMat,
+      })
+    : null;
 
   return {
     townGroup,
@@ -968,6 +1047,9 @@ export function buildLakesideTown(scene) {
     docks,
     enterableBuildings,
     playerHome,
+    homeSunroomDecor,
+    walkInLandmarks,
+    outerReefs,
     farmPlotAnchor,
     noticeboardAnchor,
     vacantLotAnchors,
@@ -980,6 +1062,14 @@ export function buildLakesideTown(scene) {
     getWalkableElevation,
     resolveLandCollisions,
     addLandCollider,
+
+    syncHomeVisuals(homeState) {
+      homeSunroomDecor.syncHomeVisuals(homeState);
+    },
+
+    syncReefForageVisuals(collectedMap) {
+      outerReefs?.syncForageVisuals(collectedMap);
+    },
 
     attachIslandLandmarkGlbs(landmarkMap) {
       return islandLandmarks.attachIslandLandmarkGlbs(landmarkMap);
@@ -1242,7 +1332,15 @@ export function buildLakesideTown(scene) {
       if (!b || !glbData || !glbData.model) return false;
 
       for (const child of b.group.children) {
-        if (child === b.aquarium?.group || child.isLight || child.name === 'Home_CookingStation') continue;
+        if (
+          child === b.aquarium?.group ||
+          child.isLight ||
+          child.name === 'Home_CookingStation' ||
+          child.name === 'Home_Tier2_Sunroom' ||
+          child.name === 'Home_PlacedFurniture'
+        ) {
+          continue;
+        }
         child.visible = false;
       }
 
@@ -1250,6 +1348,9 @@ export function buildLakesideTown(scene) {
       if (glbData.roofNode) {
         b.roofCutawayGroup = glbData.roofNode;
         b.cutawayMaterials = glbData.cutawayMaterials || [];
+      }
+      if (buildingId === 'player_home') {
+        homeSunroomDecor.onPlayerHomeGlbAttached(glbData.model, b.roofCutawayGroup, b.cutawayMaterials);
       }
       if (glbData.doorHinge) {
         b.doorPivot = glbData.doorHinge;
@@ -1314,10 +1415,14 @@ export function buildLakesideTown(scene) {
 
         const targetFade = isInside ? 1.0 : 0.0;
         b.roofFade = THREE.MathUtils.lerp(b.roofFade, targetFade, clamp(dt * 6.5, 0, 1));
+        if (b.isWalkInLandmark && b.interiorGroup) {
+          b.interiorGroup.visible = b.roofFade > 0.02 || b.doorOpenAmount > 0.05;
+        }
 
+        const baseRoofY = b.roofBaseY ?? 0;
         if (b.roofFade < 0.015) {
           b.roofCutawayGroup.visible = true;
-          b.roofCutawayGroup.position.y = 0;
+          b.roofCutawayGroup.position.y = baseRoofY;
           for (const m of b.cutawayMaterials) {
             if (m.transparent) {
               m.transparent = false;
@@ -1330,7 +1435,7 @@ export function buildLakesideTown(scene) {
           b.roofCutawayGroup.visible = false;
         } else {
           b.roofCutawayGroup.visible = true;
-          b.roofCutawayGroup.position.y = b.roofFade * 0.48;
+          b.roofCutawayGroup.position.y = baseRoofY + b.roofFade * 0.48;
           const op = clamp(1.0 - b.roofFade, 0, 1);
           for (const m of b.cutawayMaterials) {
             if (!m.transparent) {
@@ -1349,6 +1454,7 @@ export function buildLakesideTown(scene) {
 
       smokeSystem.update(elapsedTime);
       islandLandmarks.update(dt, elapsedTime);
+      outerReefs?.update(elapsedTime, nightGlow);
       if (farmGarden && farmGarden.update) {
         farmGarden.update(elapsedTime, nightGlow);
       }
