@@ -4,7 +4,8 @@
 
 ---
 
-## [v2.3.1] - 2026-12-01（v2.3.0 实机 QA 全面精修：6 处穿模/布局/视觉回退清零）
+## [v2.3.1] - 2026-12-01（v2.3.0 实机 QA 全面精修：6 处穿模/布局/视觉回退清零 + v3.0 终极研发策略白皮书）
+- **v2.3.1 → v3.0.0 终极研发策略与分步精修白皮书落盘（[`docs/STRATEGY_PLAYBOOK_TO_V3.md`](./STRATEGY_PLAYBOOK_TO_V3.md)）**：确立四大工程质量红线（首刀异步面板瘦身守住 `< 120 kB gzip`、同屏 Draw Calls `≤ 95` 与点光源距离池锁死 `60 FPS`、吉卜力四季水粉统一规范、十条实战防 Bug 零回归铁律、Antigravity 全代码统管 + 全周期仅 2 批 Codex 纯 2D 生图分工），并逐一定稿 `v2.4.0` → `v2.5.0` → `v2.6.0` → `v3.0.0` 共 20 个原子执行步骤的玩法数值、视听细节与验收门禁。
 - **自家红顶小屋灶台零穿模重排（`src/town.js`、`src/main.js`）**：将原本误置在门洞后方并挡门穿模的 `Home_CookingStation` 移至屋内右前窗下空位（`x = 0.78, z = 1.24`，同步避让大门与墙角扫帚水桶），补齐室内碰撞体并升级红陶炖锅与切菜板外观，进门动线 100% 畅通、`[E] 打开家中食谱` 稳定触发。
 - **东港彩旗灯串与雷船长防穿模重排（`src/town/plazaDecor.js`、`src/town/residentRoutes.js`）**：将原本压在海关货栈门廊与木牌上的 `harbor_bunting` 迁至东港滨海开阔石板区（`[49.8, -51.4]`），将 `harbor_arch` 移至东港石板主路入口（`[42.2, -56.4]`），并把原本挤在海关西侧高草与长椅夹缝中的 **雷船长** 移至东港开阔石板大道正面，彻底消除穿模与卡人。
 - **原生 `<dialog>` 食谱与街区装扮弹窗居中 + 暖木绘本视觉统一（`src/ui/cookingModal.css`、`src/ui/cookingModal.js`、`src/town/plazaDecorPanel.css`、`src/town/plazaDecorPanel.js`、`src/style.css`）**：补齐 `margin: auto` 消除全局 `* { margin: 0 }` 导致的左上角吸附 Bug，统一升级 `#7E4E25` 暖木边框与奶油纸渐变并支持点击遮罩关闭；移除菜品图标 `loading="lazy"` 消除首开白框；同步修正公告板 `.hub-body` 弹性滚动确保 7 位岛民全员清晰可见。

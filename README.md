@@ -66,6 +66,7 @@
 
 ## 项目文档索引
 - 开发与更新日志：[docs/CHANGELOG.md](./docs/CHANGELOG.md)
+- v2.3.1 → v3.0.0 终极研发策略与分步精修白皮书：[docs/STRATEGY_PLAYBOOK_TO_V3.md](./docs/STRATEGY_PLAYBOOK_TO_V3.md)
 - v2.2 → v3.0 正式版演进路线图：[docs/ROADMAP_TO_V3.md](./docs/ROADMAP_TO_V3.md)
 - Codex 独立接管交接手册（v2.2 → v3.0）：[docs/CODEX_HANDOFF_TO_V3.md](./docs/CODEX_HANDOFF_TO_V3.md)
 - 工作室永久协作规则：[GEMINI.md](./GEMINI.md)
