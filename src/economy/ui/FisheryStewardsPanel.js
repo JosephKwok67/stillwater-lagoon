@@ -288,7 +288,7 @@ export function renderFarSeaChartsPanel({ econ, economyEngine }) {
         <div class="eco-b-card ${unlocked ? 'focused' : ''}">
           <div class="eco-b-head">
             <div>
-              <div class="eco-b-title">${farId === 'jade_glaze' ? '🏺' : '🌌'} ${spec.nameZh}</div>
+              <div class="eco-b-title">${spec.emblem ? `<img class="eco-port-emblem-sm" src="${spec.emblem}" alt="${spec.shortZh}" />` : (farId === 'jade_glaze' ? '🏺' : '🌌')} ${spec.nameZh}</div>
               <div class="eco-b-sub">${unlocked ? '已永久通航 · 现可在晨昏市集、五外港海图与 4 船自动航线自由贸易！' : `确定性四源海图拼图进度：${prog.done} / 4`}</div>
             </div>
             <span class="eco-tier-badge ${unlocked ? 'pm2' : ''}">${unlocked ? '✅ 已正式通航' : `拼图 ${prog.done}/4`}</span>
@@ -306,7 +306,7 @@ export function renderFarSeaChartsPanel({ econ, economyEngine }) {
             ${specialties
               .map(
                 (g) =>
-                  `<span class="eco-herald-good-chip">${g.fallbackEmoji} ${g.nameZh}（基价 ${g.basePrice} · ${g.cargoSlots}舱）</span>`
+                  `<span class="eco-herald-good-chip">${g.icon ? `<img class="eco-mini-good-icon" src="${g.icon}" alt="${g.nameZh}" />` : g.fallbackEmoji} ${g.nameZh}（基价 ${g.basePrice} · ${g.cargoSlots}舱）</span>`
               )
               .join('')}
           </div>

@@ -711,7 +711,18 @@ export const DELIVERED_GOODS_ICONS = new Set([
   'glass_tools',
   'ship_rigging',
   'pearl_craft',
+  'far_jade_porcelain',
+  'far_orchid_tea',
+  'far_aurora_amber',
+  'far_glacier_kelp',
 ]);
+
+const FAR_GOODS_ICON_MAP = {
+  far_jade_porcelain: { icon: './assets/icons/goods/jade_porcelain.png', nameZh: '南洋海青琉璃瓷' },
+  far_orchid_tea: { icon: './assets/icons/goods/oolong_tea.png', nameZh: '海雾兰香乌龙茶' },
+  far_aurora_amber: { icon: './assets/icons/goods/aurora_amber.png', nameZh: '极光冰海蜜蜡' },
+  far_glacier_kelp: { icon: './assets/icons/goods/kelp_gold.png', nameZh: '寒潮金边海带干' },
+};
 
 /**
  * 4 New Town Civic & Harbor NPC Advisors for the v2.2 Economy Hub Tabs & Toasts.
@@ -842,9 +853,9 @@ export function syncDeliveredGoodsIcons(list) {
 }
 
 export function getGoodIconMarkup(goodId, sizeClass = 'eco-good-icon', fallbackSpec = null) {
-  const g = GOODS_BY_ID[goodId] || fallbackSpec;
+  const g = GOODS_BY_ID[goodId] || fallbackSpec || FAR_GOODS_ICON_MAP[goodId];
   if (!g) return '';
-  if (DELIVERED_GOODS_ICONS.has(goodId)) {
+  if (DELIVERED_GOODS_ICONS.has(goodId) && g.icon) {
     return `<img class="${sizeClass}" src="${g.icon}" alt="${g.nameZh}" loading="lazy" />`;
   }
   return `<span class="${sizeClass}-fallback" title="${g.nameZh}">${g.fallbackEmoji || '📦'}</span>`;

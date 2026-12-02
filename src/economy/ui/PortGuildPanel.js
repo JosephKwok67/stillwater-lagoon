@@ -31,7 +31,7 @@ export function renderPortGuildPanel({ econ, economyEngine, selectedGuildPortId 
     const pExt = portsExt[pid] || {};
     const unlocked = Boolean(pExt.unlocked);
     const lv = pExt.guildLevel || 0;
-    const emblem = PORTS_BY_ID[pid]?.emblem;
+    const emblem = PORTS_BY_ID[pid]?.emblem || pSpec?.emblem;
     return `
       <button class="eco-pill-tab ${pid === portId ? 'active' : ''} ${!unlocked ? 'is-far-locked' : ''}"
         data-act="pick-guild-port" data-port="${pid}" type="button">
@@ -149,7 +149,7 @@ export function renderPortGuildPanel({ econ, economyEngine, selectedGuildPortId 
       return `
         <div class="eco-chart-card">
           <div class="eco-chart-head">
-            <b>🧭 ${fp.nameZh} · 远洋海图拼图</b>
+            <b>${fp.emblem ? `<img class="eco-port-emblem-sm" src="${fp.emblem}" alt="${fp.shortZh}" />` : '🧭 '}${fp.nameZh} · 远洋海图拼图</b>
             <span class="eco-tier-badge ${doneCount >= 4 ? 'pm2' : ''}">${doneCount} / 4 碎片</span>
           </div>
           <div class="eco-chart-frags">

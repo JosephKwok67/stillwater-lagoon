@@ -27,14 +27,14 @@ const FAR_PORT_SPECS = {
   jade_glaze: {
     ...PORTS_EXT_CONFIG.jade_glaze,
     roleZh: '远洋琉璃古港：盛产海青琉璃瓷与海雾兰香茶，高价收购静水烟熏鱼与手作面包',
-    emblem: './assets/icons/ports/coral_port.png',
+    emblem: PORTS_EXT_CONFIG.jade_glaze.emblem || './assets/icons/ports/port_jade_glaze.png',
     isHome: false,
     isFarSea: true,
   },
   frost_fjord: {
     ...PORTS_EXT_CONFIG.frost_fjord,
     roleZh: '极北暖灯峡湾：盛产极光冰海蜜蜡与寒潮海带干，极度渴求海鲜浓汤与星露果酱',
-    emblem: './assets/icons/ports/royal_port.png',
+    emblem: PORTS_EXT_CONFIG.frost_fjord.emblem || './assets/icons/ports/port_frost_fjord.png',
     isHome: false,
     isFarSea: true,
   },

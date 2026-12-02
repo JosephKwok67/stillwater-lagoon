@@ -327,7 +327,7 @@ export function createEconomyModal({
         <div class="eco-port-pills">
           ${activePorts.map(
             (p) =>
-              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}">${p.isFarSea ? (p.id === 'jade_glaze' ? '🏺 ' : '🌌 ') : `<img class="eco-port-emblem-sm" src="${p.emblem}" alt="${p.nameZh}" />`}${p.nameZh}</button>`
+              `<button class="eco-pill-tab ${p.id === selectedPortId ? 'active' : ''}" data-act="pick-port" data-port="${p.id}">${p.emblem ? `<img class="eco-port-emblem-sm" src="${p.emblem}" alt="${p.nameZh}" />` : ''}${p.nameZh}</button>`
           ).join('')}
         </div>
         <div class="eco-wh-meter">

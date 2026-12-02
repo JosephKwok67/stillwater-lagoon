@@ -89,13 +89,15 @@ export function renderTradeMapPanel({
       const unlocked = Boolean(ext.unlocked);
       const fragCount = countChartFragments(charts[fp.id]);
       const isDest = unlocked && fp.id === selectedDestPort;
-      const badgeIcon = fp.id === 'jade_glaze' ? '🏺' : '🌌';
+      const pinArt = fp.emblem
+        ? `<img class="eco-pin-emblem" src="${fp.emblem}" alt="${fp.shortZh}" style="${unlocked ? '' : 'opacity:0.72;filter:saturate(0.65);'}" />`
+        : `<span class="eco-far-pin-orb">${unlocked ? (fp.id === 'jade_glaze' ? '🏺' : '🌌') : '🧭'}</span>`;
       return `
         <button class="eco-map-pin is-far-pin ${unlocked ? '' : 'is-locked'} ${isDest ? 'is-dest' : ''}"
           style="left:${fp.mapX * 100}%;top:${fp.mapY * 100}%;--port-accent:${fp.color};"
           data-act="${unlocked ? 'map-pick-dest' : 'far-port-hint'}" data-port="${fp.id}" type="button"
           title="${unlocked ? `${fp.nameZh}（已通航）` : `${fp.nameZh} · 集齐 4 枚确定性远洋海图碎片即可解锁（当前 ${fragCount}/4）`}">
-          <span class="eco-far-pin-orb">${unlocked ? badgeIcon : '🧭'}</span>
+          ${pinArt}
           <span class="eco-pin-label">
             ${fp.shortZh} ${unlocked ? `🏛️Lv.${ext.guildLevel || 0}` : `🔒 海图 ${fragCount}/4`}
           </span>

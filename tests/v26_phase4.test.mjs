@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createDefaultEconomyState } from '../src/data/economyCatalog.js';
+import { createDefaultEconomyState, getGoodIconMarkup } from '../src/data/economyCatalog.js';
+import { getAnyPortSpec } from '../src/economy/core/farSeaVoyageEngine.js';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createEconomyEngine } from '../src/systems/economyEngine.js';
 import { createHarborFleet } from '../src/town/harborFleet.js';
 import {
@@ -57,6 +60,30 @@ test('v2.6 Phase 4: FisheryStewardsPanel renders drydock, 2 fishing vessels, 8 z
   assert.ok(chartHtml.includes('霜雾极光峡湾'));
   assert.ok(chartHtml.includes('南洋海青琉璃瓷'));
   assert.ok(chartHtml.includes('极光冰海蜜蜡'));
+  // P0 Far-Sea watercolor icons & emblems wired cleanly
+  assert.ok(chartHtml.includes('./assets/icons/ports/port_jade_glaze.png'));
+  assert.ok(chartHtml.includes('./assets/icons/ports/port_frost_fjord.png'));
+  assert.ok(chartHtml.includes('./assets/icons/goods/jade_porcelain.png'));
+  assert.ok(chartHtml.includes('./assets/icons/goods/oolong_tea.png'));
+  assert.ok(chartHtml.includes('./assets/icons/goods/aurora_amber.png'));
+  assert.ok(chartHtml.includes('./assets/icons/goods/kelp_gold.png'));
+
+  for (const [gid, fname] of [
+    ['far_jade_porcelain', 'jade_porcelain.png'],
+    ['far_orchid_tea', 'oolong_tea.png'],
+    ['far_aurora_amber', 'aurora_amber.png'],
+    ['far_glacier_kelp', 'kelp_gold.png'],
+  ]) {
+    assert.ok(existsSync(resolve('public/assets/icons/goods', fname)), `Missing P0 good icon: ${fname}`);
+    assert.ok(getGoodIconMarkup(gid).includes(fname), `getGoodIconMarkup(${gid}) must resolve ${fname}`);
+  }
+  for (const [pid, fname] of [
+    ['jade_glaze', 'port_jade_glaze.png'],
+    ['frost_fjord', 'port_frost_fjord.png'],
+  ]) {
+    assert.ok(existsSync(resolve('public/assets/icons/ports', fname)), `Missing P0 port emblem: ${fname}`);
+    assert.ok(getAnyPortSpec(pid)?.emblem?.includes(fname), `getAnyPortSpec(${pid}) must resolve ${fname}`);
+  }
 });
 
 test('v2.6 Phase 4: HarborFleet 3D East Harbor Drydock & 2 Fishing Vessels sync cleanly one-way from fishery state', () => {

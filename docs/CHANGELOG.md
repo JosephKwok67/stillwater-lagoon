@@ -4,6 +4,14 @@
 
 ---
 
+## [v3.1.0-slice2b] - 2026-12-02（P0 远洋 6 枚水彩特产与港徽全量实机上线 · `v3.2 → v4.0前` 剩余全量美术总工单归档）
+- **P0 远洋二港 6 枚手绘水彩图标全面接入商贸总署 UI（`public/assets/icons/{goods,ports}/`、`src/data/economyCatalog.js`、`src/economy/config/expansionConfig.js`、`src/economy/core/farSeaVoyageEngine.js`、`src/ui/economyModal.js`、`src/economy/ui/{TradeMapPanel,PortGuildPanel,FisheryStewardsPanel}.js`）**：
+  - 全量上线 Codex 手绘透明水彩 **4 枚远洋特产**（`jade_porcelain.png` 南洋海青琉璃瓷、`oolong_tea.png` 海雾兰香乌龙茶、`aurora_amber.png` 极光冰海蜜蜡、`kelp_gold.png` 寒潮金边海带干）与 **2 枚远洋圆盾港徽**（`port_jade_glaze.png` 南洋琉璃群岛、`port_frost_fjord.png` 霜雾极光峡湾），补齐 `22/22` 商品图标与 `6/6` 港口徽章全图鉴；
+  - 全面替换晨昏市集港签、五外港羊皮纸海图、五港商馆页、远洋二港海图启航卡与海外中转仓中的所有远洋 emoji 占位，零白边、零回退。
+- **`v3.2 → v4.0前` 剩余全量美术生图总工单（`art_pipeline/brief/CODEX_ART_PACK_PRE_V4_COMPLETE.md`）**：
+  - 逐项核对 `STILLWATER_V31_TO_PRE_V4_MASTER_EXECUTION_PLAN.md` 与本机已有资产，剔除已完成的 `P0/P1-A/P1-B/P2`，系统整理 Batch A（13 套 `v3.2` 剩余生态六视图）、Batch B（老三居民道具 + 主角 3 套换装六视图 + 划艇 3 款船漆）、Batch C（`v3.4` 叙事 6 张绘本插画 + 12 枚手账信物）、Batch D（`v4.0` 4 位远洋未来居民六视图与半身立绘）共 44 套母图工单。
+- **验证与构建**：`tests/v26_phase4.test.mjs` 新增 P0 6 图标磁盘存在与渲染解析断言；`npm run test:economy`（14/14）+ `npm test`（41/41）共计 **55/55 全绿**；`npm run build` 零警告通过（PC 主入口 **`132.70 kB gzip`** `< 250 kB`）；`scripts/verify-v26-p4-browser.mjs` `1440×900` 实机浏览器 QA 逐帧核验远洋海图卡与琉璃岛市集全部 **0 报错**。
+
 ## [v3.1.0-slice2] - 2026-12-02（v3.1 镇区四位居民全员收官：梅姨 / 雷船长 / 小满 Blender 5.3 净权精修、手建专属道具与 4/4 严格模式通告放行）
 - **梅姨 / 雷船长 / 小满 Blender 5.3 全员升级与零穿模验收（`art_pipeline/blender_ag/upgrade_v31_three_residents.py`、`public/assets/models/characters/{npc_mayor,npc_harbormaster,npc_chef}.glb`）**：
   - 全员实施 UV 缝焊连通域修手 + UV 缝锁焊拉普拉斯腋下柔滑净权（零 UV 缝裂、零围裙/披肩/大衣拉丝）与双段前臂骨 `Forearm.L / Forearm.R`，并按 `dev/anim-studio/profiles.js` 补齐全部标准挂点与双足接触锚点（`Foot_L / Foot_R`），保留全部 v3.0 原始 GLB 至 `art_pipeline/staging/v31_baseline/rollback/` 以供一键回滚；
