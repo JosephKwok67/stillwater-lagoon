@@ -66,7 +66,20 @@
     "obs_gull": true,
     "obs_island_cat": true,
     "obs_fiddler_crab": true,
-    "obs_horizon_whale": true
+    "obs_horizon_whale": true,
+    "obs_dolphin": true,
+    "obs_whale_shark": true,
+    "obs_reef_octopus": true,
+    "obs_tide_star": true,
+    "obs_anemone": true,
+    "obs_egret": true,
+    "obs_duck": true,
+    "obs_butterfly": true,
+    "obs_hen": true,
+    "obs_sheep": true,
+    "obs_rabbit": true,
+    "obs_fox": true,
+    "obs_frog": true
   },
   "fishIconsDelivered": [
     "stillwater_koi",

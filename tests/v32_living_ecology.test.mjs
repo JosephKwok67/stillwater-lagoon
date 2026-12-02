@@ -9,7 +9,7 @@ import { createLivingEcologyDirector } from '../src/world/livingEcologyDirector.
 import { isNavigableWater } from '../src/terrain.js';
 import { ANIM_QA_PROFILES } from '../dev/anim-studio/profiles.js';
 
-test('v3.2 Wave 1: all 6 promoted GLBs exist on disk and are registered in manifest.json & assetRegistry', async () => {
+test('v3.2 Complete: all 18 wildlife GLBs + market props exist on disk and are registered in manifest, registry & QA studio', async () => {
   const manifest = JSON.parse(await readFile(resolve('public/assets/models/manifest.json'), 'utf8'));
   assert.equal(manifest.props.prop_market_front_props, true);
   assert.equal(MODEL_PATHS.props.prop_market_front_props, './assets/models/props/prop_market_front_props.glb');
@@ -21,7 +21,21 @@ test('v3.2 Wave 1: all 6 promoted GLBs exist on disk and are registered in manif
     'obs_island_cat',
     'obs_fiddler_crab',
     'obs_horizon_whale',
+    'obs_dolphin',
+    'obs_whale_shark',
+    'obs_reef_octopus',
+    'obs_tide_star',
+    'obs_anemone',
+    'obs_egret',
+    'obs_duck',
+    'obs_butterfly',
+    'obs_hen',
+    'obs_sheep',
+    'obs_rabbit',
+    'obs_fox',
+    'obs_frog',
   ];
+  assert.equal(wildlifeIds.length, 18);
   for (const id of wildlifeIds) {
     assert.equal(manifest.wildlife?.[id], true, `manifest.wildlife.${id} must be true`);
     assert.equal(MODEL_PATHS.wildlife?.[id], `./assets/models/wildlife/${id}.glb`);

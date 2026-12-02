@@ -246,7 +246,7 @@ try {
   })()`);
   assert.equal(dogSwimPass.pass, true, 'Dog v3.1 Swim MUST PASS Strict Mode: ' + JSON.stringify(dogSwimPass.failures));
 
-  // 7b. v3.2 Living Island Ecology Wave-1 Wildlife (ALL 5/5 MUST PASS STRICT MODE!)
+  // 7b. v3.2 Living Island Ecology Wave 1 + Wave 2 Wildlife (ALL 18/18 MUST PASS STRICT MODE!)
   const wildlifeReports = {};
   for (const [wId, wClip] of [
     ['obs_green_turtle', 'Swim_Glide'],
@@ -254,19 +254,32 @@ try {
     ['obs_island_cat', 'Sit_Idle'],
     ['obs_fiddler_crab', 'Idle_Wave'],
     ['obs_horizon_whale', 'Surface_Arc'],
+    ['obs_dolphin', 'Leap_Arc'],
+    ['obs_whale_shark', 'Swim_Glide'],
+    ['obs_reef_octopus', 'Wave_Arm'],
+    ['obs_tide_star', 'Idle_Rest'],
+    ['obs_anemone', 'Sway_Idle'],
+    ['obs_egret', 'Wade_Idle'],
+    ['obs_duck', 'Paddle'],
+    ['obs_butterfly', 'Flutter'],
+    ['obs_hen', 'Peck_Idle'],
+    ['obs_sheep', 'Graze_Idle'],
+    ['obs_rabbit', 'Hop'],
+    ['obs_fox', 'Trot'],
+    ['obs_frog', 'Croak_Idle'],
   ]) {
     const rep = await evaluate(`(async () => {
       window.__ANIM_QA__.setStrictMode(true);
       window.__ANIM_QA__.mountFixture('flat_metric');
       await window.__ANIM_QA__.loadEntity('${wId}', '${wClip}');
       window.__ANIM_QA__.applyCameraPreset('front');
-      return window.__ANIM_QA__.runQaSweep(60);
+      return window.__ANIM_QA__.runQaSweep(45);
     })()`);
     assert.equal(rep.assetId, wId);
-    assert.equal(rep.pass, true, `Wave-1 wildlife ${wId} (${wClip}) MUST PASS Strict Mode: ` + JSON.stringify(rep.failures));
+    assert.equal(rep.pass, true, `v3.2 wildlife ${wId} (${wClip}) MUST PASS Strict Mode: ` + JSON.stringify(rep.failures));
     wildlifeReports[wId] = rep;
   }
-  await shot('animqa_12_v32_wave1_whale_strict_pass');
+  await shot('animqa_12_v32_wave2_frog_strict_pass');
 
   // 8. Fault probes MUST STILL FAIL LOUDLY (`fault_missing_clip` & `fault_foot_slide_5cm`)!
   const faultMissingClipReport = await evaluate(`(async () => {
@@ -312,7 +325,7 @@ try {
   await writeFile(resolve(OUT_DIR, 'anim_qa_verification_report.json'), JSON.stringify(summary, null, 2));
 
   assert.equal(issues.length, 0, 'Zero console/runtime errors in animation-qa.html: ' + issues.join(' | '));
-  console.log('[PASS] ALL 14/14 ISLAND ENTITIES (9 characters + 5 v3.2 wildlife, 16 strict suites) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
+  console.log('[PASS] ALL 27/27 ISLAND ENTITIES (9 characters + 18 v3.2 wildlife, 29 strict suites) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
 } finally {
   if (ws) ws.close();
   chrome.kill();

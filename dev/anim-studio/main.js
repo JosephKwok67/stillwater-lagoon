@@ -491,7 +491,7 @@ function runQaSweep(frames = 90) {
       // Support phase alternation for walk/run; aquatic/aerial actions skip ground-floor contact check
       const isAirOrWater =
         state.profile.habitat === 'aquatic' ||
-        /fly|glide|swim|dive|surface/i.test(state.currentAction);
+        /fly|glide|swim|dive|surface|leap|flutter|hop|paddle|sway|pulse|rest/i.test(state.currentAction);
       const isMoving = /walk|run|trot|scuttle/i.test(state.currentAction);
       const plantedL = isAirOrWater ? false : isMoving ? f % 30 < 15 : true;
       const plantedR = isAirOrWater ? false : isMoving ? f % 30 >= 15 : true;

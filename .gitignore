@@ -7,6 +7,7 @@ tools/
 *.blend1
 *.blend2
 art_pipeline/staging/
+art_pipeline/promo_video/
 art_pipeline/blender/
 art_pipeline/blender_ag/exports/
 art_pipeline/blender_ag/textures/

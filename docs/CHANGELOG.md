@@ -4,6 +4,15 @@
 
 ---
 
+## [v3.2.0] - 2026-12-02（`v3.2` 活态海岛生态完整收官：全岛 18/18 生态动物 + 57 实景实例 + 56 尾 GPU 鱼群 · 27/27 全岛实体严格模式全绿 · 26 秒四季 360° 无 UI 1080p 宣传片）
+- **`v3.2` Wave 2 剩余 13 种海陆空生态动物全员建模、绑骨与实装（`art_pipeline/blender_ag/build_v32_wave2_wildlife.py`、`public/assets/models/wildlife/obs_*.glb`、`src/world/livingEcologyDirector.js`、`public/assets/models/manifest.json`、`src/core/assetRegistry.js`）**：
+  - 全量补齐 **海洋 5 种**（外海跃水微笑海豚 `obs_dolphin` ×2、深蓝慢游斑点鲸鲨 `obs_whale_shark` ×1、南湾礁石 8 腕连续放样章鱼 `obs_reef_octopus` ×2、潮间棘点海星 `obs_tide_star` ×5、外展花冠彩葵岩簇 `obs_anemone` ×5）与 **陆空牧场 8 种**（浅湾涉水惊飞白鹭 `obs_egret` ×2、睡莲绿头鸭 `obs_duck` ×3、花谷翩飞菜粉蝶 `obs_butterfly` ×8、风车村鸡 `obs_hen` ×3、西谷梯田金铃绵羊 `obs_sheep` ×3、山坡蜂蜜兔 `obs_rabbit` ×3、双峰松林赤狐 `obs_fox` ×2、南湾睡莲鼓囊青蛙 `obs_frog` ×4）；
+  - 全岛 **18/18 生态动物 GLB 合计仅 `1.11 MB`**（全部 `nonManifold = 0` 全水密且经两张 Cycles 多角度总检板复审），共布设 **57 个实景动物实例 + 56 尾 GPU 实例化浅湾鱼群**，沿用 `SkeletonUtils.clone` 单次缓存加载、`obs_*` 严格观测隔离（零侵入垂钓/渔业定标/经济）与画质档位密度联动（低画质自动减半鱼群与蝶群）。
+- **26 秒四季 360° 环岛无 UI 实机宣传片（`scripts/capture-promo-footage.mjs`、`scripts/generate-promo-soundtrack.mjs`、`art_pipeline/promo_video/stillwater_lagoon_promo_v32.mp4`）**：
+  - 在 `src/main.js` 新增仅开发服生效的 `import.meta.env.DEV` `window.__CINEMA__` 电影运镜与定步长接口（生产 `dist/` 零字节残留），全屏隐去所有游戏 UI，以锁定 30fps `1920×1080` 实拍 **春·南湾海樱与鱼市 → 夏·灯塔与东港商船干船坞 → 秋·夕阳双峰与旋转风车麦田 → 冬·初雪暖灯全岛全景** 360° 环岛运镜；
+  - 配套原创 26.5s 48kHz 立体声吉卜力海岸配乐，经 HyperFrames `check` 与硬件 GPU `delivery` 渲染导出 `stillwater_lagoon_promo_v32.mp4` 及轻量共享版，并通过 `ffprobe` 与 5 处解码关键帧复核。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（43/43，已升级校验 18/18 全物种）共计 **57/57 全绿**；`scripts/anim-qa-capture.mjs` 全岛 **27/27 实体（9 角色 + 18 生态动物，29 项严格测试）全部 PASS**；`npm run build` 零警告通过（PC 主入口 **`139.38 kB gzip`** `< 250 kB`，`dist/` **`91.214 MB`** `< 120 MB`）；`verify-v32-ecology-browser.mjs`（确认 `speciesLoadedCount = 18 / totalWildlifeActors = 57`）与 `verify-v30-browser.mjs` 实机 `1440×900` 全部 **0 报错**。
+
 ## [v3.2.0-wave1] - 2026-12-02（`v3.2` 活态海岛生态 Wave 1 正式上线：南湾鱼市前景五件套 · 5 种 Blender 5.3 绑骨生态动物 + 56 尾 GPU 浅湾鱼群 · 全岛 14/14 实体严格模式全绿）
 - **南湾鱼市 5 件前景道具与 5 种活态海岛动物 Blender 5.3 水粉精模（`art_pipeline/blender_ag/build_v32_wave1_wildlife_and_market.py`、`public/assets/models/props/prop_market_front_props.glb`、`public/assets/models/wildlife/obs_*.glb`）**：
   - 6 套 GLB 全部通过 `nonManifold = 0` 水密检验与 6 格 Cycles 线性水粉棚拍板逐帧复检，总磁盘体量仅 **`455 KB`（`0.44 MB`）**（`dist/` 实测 **`90.487 MB`**，距 `120 MB` 红线余 **`29.51 MB`**）；

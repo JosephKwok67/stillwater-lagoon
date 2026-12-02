@@ -269,13 +269,27 @@ export function createLivingEcologyDirector(
   }
 
   // =========================================================================
-  // 2. RIGGED WAVE-1 WILDLIFE ACTORS (Async Non-Blocking GLB Spawner!)
+  // 2. RIGGED WAVE 1 + WAVE 2 WILDLIFE ACTORS (18/18 Species, Cached Clones!)
   // =========================================================================
   const turtles = [];
   const gulls = [];
   const cats = [];
   const crabs = [];
   let whaleActor = null;
+  // Wave 2 arrays (13 remaining species completing full 18/18 roster!)
+  const dolphins = [];
+  let whaleShark = null;
+  const octopuses = [];
+  const tideStars = [];
+  const anemones = [];
+  const egrets = [];
+  const ducks = [];
+  const butterflies = [];
+  const hens = [];
+  const sheepList = [];
+  const rabbits = [];
+  const foxes = [];
+  const frogs = [];
 
   // Water spout mist puffs for Horizon Whale spectacle
   const spoutGeo = new THREE.SphereGeometry(0.45, 7, 5);
@@ -425,6 +439,194 @@ export function createLivingEcologyDirector(
         sectorAngle: 0.42,
       };
     } catch { /* graceful no-op */ }
+
+    // ---- Wave 2 Marine Habitats (Dolphins, Whale Shark, Reef Octopus, Tide Stars, Anemones) ----
+    for (const ds of [
+      { cx: 12.0, cz: 18.0, rx: 16.0, rz: 9.0, speed: 0.24, phase: 0.0, scale: 1.0 },
+      { cx: 12.0, cz: 18.0, rx: 14.2, rz: 8.2, speed: 0.24, phase: -0.22, scale: 0.92 },
+    ]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_dolphin.glb');
+        if (disposed) return;
+        inst.model.scale.setScalar(ds.scale);
+        inst.play('Swim_Glide', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        dolphins.push({ ...ds, inst, angle: ds.phase, leapTimer: 7.0 + Math.abs(ds.phase) * 4 });
+      } catch { /* graceful no-op */ }
+    }
+
+    try {
+      const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_whale_shark.glb');
+      if (disposed) return;
+      inst.model.scale.setScalar(1.0);
+      inst.play('Swim_Glide', 0);
+      root.add(inst.model);
+      activeMixers.push(inst.mixer);
+      whaleShark = { inst, cx: -6.0, cz: 28.0, rx: 19.0, rz: 8.5, speed: 0.09, angle: 1.1 };
+    } catch { /* graceful no-op */ }
+
+    for (const [ox, oz, yaw, ph] of [[-5.6, -4.5, 0.4, 0.2], [8.2, -5.0, -0.5, 2.4]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_reef_octopus.glb');
+        if (disposed) return;
+        inst.model.scale.setScalar(1.05);
+        const oy = Math.min(-0.48, getWorldElevation(ox, oz) + 0.02);
+        inst.model.position.set(ox, oy, oz);
+        inst.model.rotation.y = yaw;
+        inst.play('Idle_Pulse', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        octopuses.push({ inst, x: ox, z: oz, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [sx, offZ, yaw] of [
+      [-14.2, 0.45, 0.2], [-9.2, 1.15, 1.1], [1.6, 1.05, 2.3], [12.4, 0.55, 0.8], [16.8, 0.72, 1.9],
+    ]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_tide_star.glb');
+        if (disposed) return;
+        const sz = getShoreZ(sx) + offZ;
+        const sy = getWorldElevation(sx, sz) + 0.015;
+        inst.model.position.set(sx, sy, sz);
+        inst.model.rotation.y = yaw;
+        inst.play('Idle_Rest', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        tideStars.push({ inst });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [ax, az, sc, yaw] of [
+      [-4.2, -5.2, 1.0, 0.3], [2.6, -4.8, 0.92, 1.4], [7.4, -6.2, 1.08, 2.6], [-8.8, -3.5, 0.95, 0.9], [11.0, -3.2, 1.0, 2.1],
+    ]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_anemone.glb');
+        if (disposed) return;
+        inst.model.scale.setScalar(sc);
+        inst.model.position.set(ax, Math.min(-0.45, getWorldElevation(ax, az) - 0.02), az);
+        inst.model.rotation.y = yaw;
+        inst.play('Sway_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        anemones.push({ inst });
+      } catch { /* graceful no-op */ }
+    }
+
+    // ---- Wave 2 Land / Sky / Meadow / Hillside Habitats (Egret, Duck, Butterfly, Hen, Sheep, Rabbit, Fox, Frog) ----
+    for (const [ex, offZ, yaw, ph] of [[-16.4, 0.72, 0.5, 0.4], [17.2, 0.70, -0.6, 2.7]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_egret.glb');
+        if (disposed) return;
+        const ez = getShoreZ(ex) + offZ;
+        const ey = Math.max(-0.08, getWorldElevation(ex, ez));
+        inst.model.position.set(ex, ey, ez);
+        inst.model.rotation.y = yaw;
+        inst.play('Wade_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        egrets.push({ inst, bx: ex, by: ey, bz: ez, yaw, phase: ph, flushed: 0 });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const ds of [
+      { cx: -4.2, cz: -2.4, rx: 1.6, rz: 1.1, speed: 0.42, phase: 0.3 },
+      { cx: 3.1, cz: -3.6, rx: 1.8, rz: 1.2, speed: -0.38, phase: 2.1 },
+      { cx: 6.8, cz: -1.9, rx: 1.5, rz: 1.0, speed: 0.36, phase: 4.0 },
+    ]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_duck.glb');
+        if (disposed) return;
+        inst.play('Swim_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        ducks.push({ ...ds, inst, angle: ds.phase });
+      } catch { /* graceful no-op */ }
+    }
+
+    const bfSpots = [
+      [-11.8, -16.5], [-1.2, -20.5], [0.8, -21.2], [2.0, -48.0],
+      [-54.0, -56.0], [-58.0, -64.0], [-48.0, -48.0], [-64.0, -52.0],
+    ];
+    for (let i = 0; i < bfSpots.length; i++) {
+      const [bx, bz] = bfSpots[i];
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_butterfly.glb');
+        if (disposed) return;
+        inst.model.scale.setScalar(1.15);
+        inst.play('Flutter', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        butterflies.push({ inst, cx: bx, cz: bz, baseY: getWorldElevation(bx, bz) + 0.85, phase: i * 1.15, idx: i });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [hx, hz, ph] of [[-1.9, -18.8, 0.2], [-52.5, -56.5, 1.8], [-55.2, -58.8, 3.6]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_hen.glb');
+        if (disposed) return;
+        inst.model.position.set(hx, getWorldElevation(hx, hz), hz);
+        inst.play('Peck_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        hens.push({ inst, cx: hx, cz: hz, angle: ph, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [sx, sz, ph] of [[-46.0, -54.0, 0.4], [-49.5, -58.5, 2.3], [-43.0, -61.0, 4.1]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_sheep.glb');
+        if (disposed) return;
+        inst.model.position.set(sx, getWorldElevation(sx, sz), sz);
+        inst.play('Graze_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        sheepList.push({ inst, cx: sx, cz: sz, angle: ph, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [rx, rz, ph] of [[-18.5, -34.0, 0.5], [-28.0, -42.0, 2.1], [18.0, -38.0, 3.8]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_rabbit.glb');
+        if (disposed) return;
+        inst.model.position.set(rx, getWorldElevation(rx, rz), rz);
+        inst.play('Sit_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        rabbits.push({ inst, cx: rx, cz: rz, angle: ph, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [fx, fz, ph] of [[-12.0, -76.0, 0.7], [14.0, -78.0, 3.1]]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_fox.glb');
+        if (disposed) return;
+        inst.model.position.set(fx, getWorldElevation(fx, fz), fz);
+        inst.play('Sit_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        foxes.push({ inst, cx: fx, cz: fz, angle: ph, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
+
+    for (const [fgx, offZ, yaw, ph] of [
+      [-10.5, 0.25, 0.3, 0.2], [-2.2, 0.22, -0.4, 1.6], [8.2, 0.25, 0.5, 3.0], [13.5, 0.25, -0.5, 4.4],
+    ]) {
+      try {
+        const inst = await loadWildlifeInstance('./assets/models/wildlife/obs_frog.glb');
+        if (disposed) return;
+        const fgz = getShoreZ(fgx) + offZ;
+        const fgy = Math.max(0.05, getWorldElevation(fgx, fgz) + 0.01);
+        inst.model.scale.setScalar(1.25);
+        inst.model.position.set(fgx, fgy, fgz);
+        inst.model.rotation.y = yaw;
+        inst.play('Croak_Idle', 0);
+        root.add(inst.model);
+        activeMixers.push(inst.mixer);
+        frogs.push({ inst, x: fgx, z: fgz, phase: ph });
+      } catch { /* graceful no-op */ }
+    }
   }
 
   // Kick off async non-blocking wildlife spawning right away in browser runtimes
@@ -607,6 +809,155 @@ export function createLivingEcologyDirector(
         }
       }
     }
+
+    // 7. Wave 2 Marine & Coastal Habitats (Dolphins, Whale Shark, Octopus, Stars, Anemones)
+    for (const d of dolphins) {
+      if (d.inst.mixer) d.inst.mixer.update(clampedDt);
+      d.angle += d.speed * clampedDt;
+      const nx = d.cx + Math.cos(d.angle) * d.rx;
+      const nz = d.cz + Math.sin(d.angle) * d.rz;
+      const vx = -Math.sin(d.angle) * d.rx * d.speed;
+      const vz = Math.cos(d.angle) * d.rz * d.speed;
+      d.leapTimer -= clampedDt;
+      const leaping = d.leapTimer < 1.8;
+      if (d.leapTimer < 0) d.leapTimer = 11.5;
+      const leapPhase = leaping ? Math.sin(((1.8 - d.leapTimer) / 1.8) * Math.PI) : 0;
+      const ny = leaping ? -0.45 + leapPhase * 1.65 : -0.52 + Math.sin(elapsedTime * 1.4 + d.phase) * 0.12;
+      d.inst.model.position.set(nx, ny, nz);
+      d.inst.model.rotation.y = Math.atan2(vx, vz);
+      d.inst.play(leaping ? 'Leap_Arc' : 'Swim_Glide', 0.25);
+    }
+
+    if (whaleShark) {
+      if (whaleShark.inst.mixer) whaleShark.inst.mixer.update(clampedDt);
+      whaleShark.angle += whaleShark.speed * clampedDt;
+      const wx = whaleShark.cx + Math.cos(whaleShark.angle) * whaleShark.rx;
+      const wz = whaleShark.cz + Math.sin(whaleShark.angle) * whaleShark.rz;
+      const vx = -Math.sin(whaleShark.angle) * whaleShark.rx * whaleShark.speed;
+      const vz = Math.cos(whaleShark.angle) * whaleShark.rz * whaleShark.speed;
+      whaleShark.inst.model.position.set(wx, -1.15 + Math.sin(elapsedTime * 0.45) * 0.14, wz);
+      whaleShark.inst.model.rotation.y = Math.atan2(vx, vz);
+    }
+
+    for (const o of octopuses) {
+      if (o.inst.mixer) o.inst.mixer.update(clampedDt);
+      const db = boatPos ? Math.hypot(boatPos.x - o.x, boatPos.z - o.z) : 99;
+      o.inst.play(db < 5.5 ? 'Wave_Arm' : 'Idle_Pulse', 0.25);
+    }
+    for (const st of tideStars) if (st.inst.mixer) st.inst.mixer.update(clampedDt);
+    for (const an of anemones) if (an.inst.mixer) an.inst.mixer.update(clampedDt);
+
+    // 8. Wave 2 Land, Pond, Meadow & Hillside Habitats (Egrets, Ducks, Butterflies, Hens, Sheep, Rabbits, Foxes, Frogs)
+    for (const e of egrets) {
+      if (e.inst.mixer) e.inst.mixer.update(clampedDt);
+      const dp = actorPos ? Math.hypot(actorPos.x - e.bx, actorPos.z - e.bz) : 99;
+      if (e.flushed <= 0 && dp < 3.0) e.flushed = 6.5;
+      if (e.flushed > 0) {
+        e.flushed -= clampedDt;
+        const u = (6.5 - e.flushed) / 6.5;
+        const lift = Math.sin(u * Math.PI);
+        e.inst.model.position.set(e.bx + Math.sin(u * Math.PI * 2) * 3.8, e.by + lift * 2.8, e.bz + lift * 3.2);
+        e.inst.model.rotation.y = e.yaw + u * Math.PI * 2;
+        e.inst.play('Fly_Glide', 0.2);
+      } else {
+        e.inst.model.position.set(e.bx, e.by, e.bz);
+        e.inst.model.rotation.y = e.yaw;
+        const slot = Math.floor((elapsedTime + e.phase) / 4.5) % 3;
+        e.inst.play(slot === 1 ? 'Peck' : 'Wade_Idle', 0.25);
+      }
+    }
+
+    for (const dk of ducks) {
+      if (dk.inst.mixer) dk.inst.mixer.update(clampedDt);
+      dk.angle += dk.speed * clampedDt;
+      const dx = dk.cx + Math.cos(dk.angle) * dk.rx;
+      const dz = dk.cz + Math.sin(dk.angle) * dk.rz;
+      const vx = -Math.sin(dk.angle) * dk.rx * dk.speed;
+      const vz = Math.cos(dk.angle) * dk.rz * dk.speed;
+      dk.inst.model.position.set(dx, -0.02 + Math.sin(elapsedTime * 2.0 + dk.phase) * 0.015, dz);
+      dk.inst.model.rotation.y = Math.atan2(vx, vz);
+      dk.inst.play(Math.sin(elapsedTime * 0.6 + dk.phase) > 0 ? 'Paddle' : 'Swim_Idle', 0.25);
+    }
+
+    const lowDen = isLowDensity();
+    for (const bf of butterflies) {
+      const visible = !lowDen || bf.idx % 2 === 0;
+      bf.inst.model.visible = visible;
+      if (!visible) continue;
+      if (bf.inst.mixer) bf.inst.mixer.update(clampedDt);
+      const t = elapsedTime * 1.15 + bf.phase;
+      const bx = bf.cx + Math.sin(t) * 1.45;
+      const bz = bf.cz + Math.sin(t * 2.0) * 0.85;
+      const by = bf.baseY + Math.sin(t * 2.7) * 0.32;
+      bf.inst.model.position.set(bx, by, bz);
+      bf.inst.model.rotation.y = Math.atan2(Math.cos(t) * 1.45, Math.cos(t * 2.0) * 1.7);
+    }
+
+    for (const h of hens) {
+      if (h.inst.mixer) h.inst.mixer.update(clampedDt);
+      const walking = Math.floor((elapsedTime + h.phase) / 3.8) % 2 === 0;
+      if (walking) {
+        h.angle += 0.55 * clampedDt;
+        const hx = h.cx + Math.cos(h.angle) * 1.35;
+        const hz = h.cz + Math.sin(h.angle) * 1.15;
+        h.inst.model.position.set(hx, getWorldElevation(hx, hz), hz);
+        h.inst.model.rotation.y = Math.atan2(-Math.sin(h.angle) * 1.35, Math.cos(h.angle) * 1.15);
+        h.inst.play('Walk', 0.2);
+      } else {
+        h.inst.play('Peck_Idle', 0.2);
+      }
+    }
+
+    for (const sh of sheepList) {
+      if (sh.inst.mixer) sh.inst.mixer.update(clampedDt);
+      const walking = Math.floor((elapsedTime + sh.phase) / 5.5) % 3 === 0;
+      if (walking) {
+        sh.angle += 0.24 * clampedDt;
+        const sx = sh.cx + Math.cos(sh.angle) * 2.4;
+        const sz = sh.cz + Math.sin(sh.angle) * 2.0;
+        sh.inst.model.position.set(sx, getWorldElevation(sx, sz), sz);
+        sh.inst.model.rotation.y = Math.atan2(-Math.sin(sh.angle) * 2.4, Math.cos(sh.angle) * 2.0);
+        sh.inst.play('Walk', 0.25);
+      } else {
+        sh.inst.play('Graze_Idle', 0.3);
+      }
+    }
+
+    for (const rb of rabbits) {
+      if (rb.inst.mixer) rb.inst.mixer.update(clampedDt);
+      const hopping = Math.floor((elapsedTime + rb.phase) / 3.6) % 2 === 0;
+      if (hopping) {
+        rb.angle += 0.65 * clampedDt;
+        const rx = rb.cx + Math.cos(rb.angle) * 1.9;
+        const rz = rb.cz + Math.sin(rb.angle) * 1.6;
+        rb.inst.model.position.set(rx, getWorldElevation(rx, rz), rz);
+        rb.inst.model.rotation.y = Math.atan2(-Math.sin(rb.angle) * 1.9, Math.cos(rb.angle) * 1.6);
+        rb.inst.play('Hop', 0.15);
+      } else {
+        rb.inst.play('Sit_Idle', 0.2);
+      }
+    }
+
+    for (const fx of foxes) {
+      if (fx.inst.mixer) fx.inst.mixer.update(clampedDt);
+      const trotting = Math.floor((elapsedTime + fx.phase) / 5.0) % 2 === 0;
+      if (trotting) {
+        fx.angle += 0.34 * clampedDt;
+        const x = fx.cx + Math.cos(fx.angle) * 3.6;
+        const z = fx.cz + Math.sin(fx.angle) * 2.6;
+        fx.inst.model.position.set(x, getWorldElevation(x, z), z);
+        fx.inst.model.rotation.y = Math.atan2(-Math.sin(fx.angle) * 3.6, Math.cos(fx.angle) * 2.6);
+        fx.inst.play('Trot', 0.2);
+      } else {
+        fx.inst.play('Sit_Idle', 0.25);
+      }
+    }
+
+    for (const fg of frogs) {
+      if (fg.inst.mixer) fg.inst.mixer.update(clampedDt);
+      const dp = actorPos ? Math.hypot(actorPos.x - fg.x, actorPos.z - fg.z) : 99;
+      fg.inst.play(dp < 2.8 ? 'Hop' : 'Croak_Idle', 0.15);
+    }
   }
 
   return {
@@ -625,6 +976,28 @@ export function createLivingEcologyDirector(
       return [...anchovyAgents, ...mackerelAgents].map((a) => ({ x: a.x, y: a.y, z: a.z }));
     },
     getStats() {
+      const speciesCounts = {
+        obs_green_turtle: turtles.length,
+        obs_gull: gulls.length,
+        obs_island_cat: cats.length,
+        obs_fiddler_crab: crabs.length,
+        obs_horizon_whale: whaleActor ? 1 : 0,
+        obs_dolphin: dolphins.length,
+        obs_whale_shark: whaleShark ? 1 : 0,
+        obs_reef_octopus: octopuses.length,
+        obs_tide_star: tideStars.length,
+        obs_anemone: anemones.length,
+        obs_egret: egrets.length,
+        obs_duck: ducks.length,
+        obs_butterfly: butterflies.length,
+        obs_hen: hens.length,
+        obs_sheep: sheepList.length,
+        obs_rabbit: rabbits.length,
+        obs_fox: foxes.length,
+        obs_frog: frogs.length,
+      };
+      const speciesLoadedCount = Object.values(speciesCounts).filter((n) => n > 0).length;
+      const totalWildlifeActors = Object.values(speciesCounts).reduce((a, b) => a + b, 0);
       return {
         enabled: isEnabled,
         density: densityMode,
@@ -634,6 +1007,9 @@ export function createLivingEcologyDirector(
         cats: cats.length,
         crabs: crabs.length,
         whaleLoaded: Boolean(whaleActor),
+        speciesLoadedCount,
+        totalWildlifeActors,
+        speciesCounts,
       };
     },
     dispose() {

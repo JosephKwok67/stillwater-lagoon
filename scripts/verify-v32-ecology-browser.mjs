@@ -173,6 +173,8 @@ try {
   assert.equal(ecoStats.cats, 2);
   assert.equal(ecoStats.crabs, 4);
   assert.equal(ecoStats.whaleLoaded, true);
+  assert.equal(ecoStats.speciesLoadedCount, 18, 'ALL 18/18 v3.2 wildlife species must load cleanly: ' + JSON.stringify(ecoStats.speciesCounts));
+  assert.ok(ecoStats.totalWildlifeActors >= 55, 'Expected >= 55 live wildlife actors across Stillwater Isle');
   await shot('v32_01_south_bay_lagoon_ecology');
 
   // 2. Reload walking right at South Bay Market Pier (`dock_market`) and walk straight up to Fish Market stall!

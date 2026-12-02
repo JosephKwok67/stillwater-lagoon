@@ -2125,11 +2125,9 @@ let oarAudioTimer = 0;
 let stepAudioTimer = 0;
 let depthHudTimer = 0;
 
-function animate() {
-  requestAnimationFrame(animate);
+let cinemaState = null;
 
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.elapsedTime;
+function renderFrame(dt, elapsed) {
   const isWalking = gameState.data.playerMode === 'walking';
   const fishingActive = fishingSystem.isActive();
   const inputLocked =
@@ -2290,9 +2288,17 @@ function animate() {
     gameState.updateBoatPose(boat.state.pos.x, boat.state.pos.z, boat.state.yaw);
   }
 
-  // 4. Smart Camera Director (or 12s Ghibli Aerial Flyover), Atmosphere & Wind Meadow
-  const flyoverActive = Boolean(introFlyover.update(dt, flyoverTargetTmp));
-  if (!flyoverActive) {
+  // 4. Smart Camera Director (or 12s Ghibli Aerial Flyover / DEV Cinema Orbit), Atmosphere & Wind Meadow
+  const cinemaActive = Boolean(import.meta.env.DEV && cinemaState?.active);
+  const flyoverActive = !cinemaActive && Boolean(introFlyover.update(dt, flyoverTargetTmp));
+  if (cinemaActive) {
+    camera.position.copy(cinemaState.pos);
+    if (Math.abs(camera.fov - cinemaState.fov) > 0.01) {
+      camera.fov = cinemaState.fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(cinemaState.target);
+  } else if (!flyoverActive) {
     cameraDirector.update(dt, {
       boat,
       town,
@@ -2305,7 +2311,10 @@ function animate() {
     });
   }
 
-  atmosphere.update(elapsed, flyoverActive ? flyoverTargetTmp : cameraDirector.state.target);
+  atmosphere.update(
+    elapsed,
+    cinemaActive ? cinemaState.target : flyoverActive ? flyoverTargetTmp : cameraDirector.state.target
+  );
   lightPool.update(dt, camera);
   const todayCalCtx = gameClock.getTodayCalendarContext();
   const isFestivalFireworksNight =
@@ -2368,6 +2377,69 @@ function animate() {
   water.update(elapsed, camera, boat.state);
   water.renderRefractionPass(renderer, scene, camera, refractionHiddenObjects);
   renderer.render(scene, camera);
+}
+
+if (import.meta.env.DEV) {
+  cinemaState = {
+    active: false,
+    manualStep: false,
+    elapsed: 0,
+    pos: new THREE.Vector3(),
+    target: new THREE.Vector3(),
+    fov: 38,
+  };
+  window.__CINEMA__ = {
+    enable(manualStep = true) {
+      cinemaState.active = true;
+      cinemaState.manualStep = Boolean(manualStep);
+      cinemaState.elapsed = clock.elapsedTime;
+      let st = document.getElementById('cinema-hide-ui-style');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'cinema-hide-ui-style';
+        st.textContent =
+          '#app > *:not(#scene-canvas), body > *:not(#app) { display: none !important; opacity: 0 !important; pointer-events: none !important; }';
+        document.head.appendChild(st);
+      }
+      applyQualityPreset('high', false);
+      // Warm showcase coral reef stage 3 so South Bay lagoon sparkles at peak richness!
+      coralReef.setStage?.(3);
+      environment.setRestorationStage?.(4);
+    },
+    setCamera(px, py, pz, tx, ty, tz, fov = 38) {
+      cinemaState.pos.set(px, py, pz);
+      cinemaState.target.set(tx, ty, tz);
+      cinemaState.fov = fov;
+    },
+    setSeasonAndWeather(seasonId, weatherKey, nightGlowOverride = null) {
+      if (gameState.data.world) gameState.data.world.visualSeasonOverride = seasonId;
+      syncSeasonVisuals(true);
+      atmosphere.applyPreset(weatherKey);
+      if (nightGlowOverride !== null) {
+        atmosphere.state.nightGlow = nightGlowOverride;
+      }
+    },
+    step(dt = 1 / 30) {
+      cinemaState.elapsed += dt;
+      renderFrame(dt, cinemaState.elapsed);
+    },
+    stepAndFlush(dt = 1 / 30) {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          cinemaState.elapsed += dt;
+          renderFrame(dt, cinemaState.elapsed);
+          requestAnimationFrame(() => resolve(true));
+        });
+      });
+    },
+  };
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (import.meta.env.DEV && cinemaState?.manualStep) return;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  renderFrame(dt, clock.elapsedTime);
 }
 
 animate();
