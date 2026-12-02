@@ -349,11 +349,23 @@ export function buildTownNpcs(scene, town) {
             // v3.1 Town Resident: Chef Xiao Man cycles Stir_Soup -> Serve_Soup -> Idle at Harbor Kitchen
             const cycleSlot = Math.floor((elapsedTime + n.phase) / 5.5) % 3;
             desiredAction = cycleSlot === 0 ? 'Stir_Soup' : cycleSlot === 1 ? 'Serve_Soup' : 'Idle';
+          } else if (n.id === 'npc_market') {
+            // v3.1 Legacy Resident: Ah Lian weighs fresh catch in her wicker basket & brass scale at South Bay Market
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.2) % 3;
+            desiredAction = cycleSlot < 2 ? 'Weigh_Catch' : 'Idle';
+          } else if (n.id === 'npc_artisan') {
+            // v3.1 Legacy Resident: Old Zhou inspects his hand-carved maple rod guides at Artisan Workshop
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.2) % 3;
+            desiredAction = cycleSlot < 2 ? 'Inspect_Rod' : 'Idle';
+          } else if (n.id === 'npc_lighthouse') {
+            // v3.1 Legacy Resident: Uncle Hai lifts his glowing brass storm lantern to scan the sea from the cliff
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.4) % 3;
+            desiredAction = cycleSlot < 2 ? 'Lift_Lantern' : 'Idle';
           }
           n.glbAdapter.playAction(desiredAction);
           n.glbAdapter.update(clampedDt);
           const breathe = Math.sin(elapsedTime * 2.2 + n.phase);
-          if (n.glbAdapter.hasRig && !(n.lotId && n.glbAdapter.hasAnimations)) {
+          if (n.glbAdapter.hasRig && !n.glbAdapter.hasAnimations) {
             const rg = n.glbAdapter.rig;
             const k = clamp(clampedDt * 8.0, 0, 1);
             const step = strollYaw === null ? 0 : Math.sin(elapsedTime * 5 + n.phase) * .23;

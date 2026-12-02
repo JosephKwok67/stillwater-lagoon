@@ -1114,7 +1114,7 @@ export function buildSwimmingCompanion(scene) {
         if (dogGlb) {
           dogGlb.playAction(isMoving ? 'Run' : 'Idle');
           dogGlb.update(clampedDt);
-          if (dogGlb.hasRig) {
+          if (dogGlb.hasRig && !dogGlb.hasAnimations) {
             const rg = dogGlb.rig;
             const isSkinned = Boolean(rg.body && rg.body.isBone);
             const rk = clamp(clampedDt * 14, 0, 1);
@@ -1268,7 +1268,7 @@ export function buildSwimmingCompanion(scene) {
       if (dogGlb) {
         dogGlb.playAction('Swim');
         dogGlb.update(clampedDt);
-        if (dogGlb.hasRig) {
+        if (dogGlb.hasRig && !dogGlb.hasAnimations) {
           const rg = dogGlb.rig;
           if (rg.body) {
             if (rg.body.userData.restY !== undefined) rg.body.position.y = rg.body.userData.restY;

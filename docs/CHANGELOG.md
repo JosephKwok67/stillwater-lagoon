@@ -4,6 +4,19 @@
 
 ---
 
+## [v3.1.0] - 2026-12-02（`v3.1` 角色动作与独立验收台完整收官：全岛 9/9 角色严格模式全绿 · 5 套老英雄可逆 LOD1 狂减 24.5 万面并释放 8.8 MB Web 包体 · 7 居民全员招牌职业动作上线）
+- **5 套老英雄角色可逆 LOD1 瘦身、专属道具与全员骨骼动画（`art_pipeline/blender_ag/upgrade_v31_five_legacy_roster.py`、`public/assets/models/characters/{npc_market,npc_artisan,npc_lighthouse,player,dog}.glb`）**：
+  - 全量保留 `v3.0` 原版 GLB 至 `art_pipeline/staging/v31_baseline/rollback/`（完整记录 SHA256 回滚哈希），在保持 100% 造型与水粉质感无损的前提下将 5 套模型总面数由 **`304,116 tris` 降至 `59,331 tris`（净减 `-244,785 tris / -80.5%`）**，单角色 Draw Calls 由 ~60 压缩至 **6 Draw Calls**，为 Web `dist/` 净腾出 **`8.80 MB`** 空间给 `v3.2` 活态动物与 `v3.3` 四季音乐；
+  - **阿莲（`npc_market`）**：`76,956 → 13,376 tris`（`1.18 MB`），6 肢刚性骨架 + `Socket_Basket_L / Foot_L / Foot_R` + 蜜藤鲜鱼篮与黄铜手提秤（`Prop_WeighBasket`，`non_mani = 0`）+ 5 段 24fps 嵌入动画（含招牌 `Weigh_Catch`）；
+  - **老周（`npc_artisan`）**：`67,124 → 12,720 tris`（`1.17 MB`），6 肢刚性骨架 + `Socket_Rod_R / Foot_L / Foot_R` + 枫木软木握把钓竿与黄铜纺车轮（`Prop_CraftRod`，`non_mani = 0`）+ 5 段 24fps 嵌入动画（含招牌 `Inspect_Rod`）；
+  - **海伯（`npc_lighthouse`）**：`76,112 → 14,231 tris`（`1.22 MB`），将发光黄铜玻璃防风灯独立挂载至 `Socket_Lantern_R` 并做**重力反向垂摆动画**，实装 5 段 24fps 嵌入动画（含招牌 `Lift_Lantern` 提灯指海、左手招手/右手稳提灯）；
+  - **草帽主角（`player`）**：`72,424 → 14,174 tris`（`0.96 MB`，6 Draw Calls），保留精确 `Rig_*` 枢轴兼容 `src/player.js` 全部 12 项动作与实时鱼竿，补齐 `Socket_Rod_R / Socket_Seat / Foot_L / Foot_R`；
+  - **陪伴小狗（`dog`）**：清除游离 `Icosphere`，柔和减面 `11,500 → 4,830 tris`（`0.41 MB`），补齐 `Socket_Collar` 与四爪锚点 `Paw_FL/FR/BL/BR`（12 骨），实装 `Idle / Walk / Run / Swim / Happy` 5 段 24fps 骨骼动画。
+- **全岛 7 居民实机职业动作闭环与防双写保护（`src/npcs.js`、`src/wildlife.js`、`dev/anim-studio/{profiles,main}.js`、`scripts/anim-qa-capture.mjs`）**：
+  - 全岛 7 位居民全部接入各自地标门前职业待机循环（沈伯拨算盘 / 梅姨展宪章 / 雷船长举望远镜 / 小满搅汤端锅 / 阿莲提篮称鱼 / 老周验枫木竿 / 海伯提灯望海），`npcs.js` 与 `wildlife.js` 统一执行 `!hasAnimations` 防双写护栏确保骨骼动画与程序回退绝不冲突；
+  - `scripts/anim-qa-capture.mjs` 全面覆盖 **9/9 全岛角色（11 项严格模式测试）**，全部以 `0` 缺失 Socket、`0` 穿模、`0` NaN、合格滑步阈值 **100% PASS**，同时持续验证 `fault_missing_clip` 与 `fault_foot_slide_5cm` 故障探针准确红牌拦截。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（41/41）共计 **55/55 全绿**；`npm run build` 零警告通过（PC 主入口 **`132.72 kB gzip`** `< 250 kB`，`dist/` 零动作台泄漏）；`anim-qa-capture.mjs` 与 `verify-v30-browser.mjs` 双套 `1440×900` 实机浏览器 QA 全部 **0 报错**。
+
 ## [v3.1.0-slice2b] - 2026-12-02（P0 远洋 6 枚水彩特产与港徽全量实机上线 · `v3.2 → v4.0前` 剩余全量美术总工单归档）
 - **P0 远洋二港 6 枚手绘水彩图标全面接入商贸总署 UI（`public/assets/icons/{goods,ports}/`、`src/data/economyCatalog.js`、`src/economy/config/expansionConfig.js`、`src/economy/core/farSeaVoyageEngine.js`、`src/ui/economyModal.js`、`src/economy/ui/{TradeMapPanel,PortGuildPanel,FisheryStewardsPanel}.js`）**：
   - 全量上线 Codex 手绘透明水彩 **4 枚远洋特产**（`jade_porcelain.png` 南洋海青琉璃瓷、`oolong_tea.png` 海雾兰香乌龙茶、`aurora_amber.png` 极光冰海蜜蜡、`kelp_gold.png` 寒潮金边海带干）与 **2 枚远洋圆盾港徽**（`port_jade_glaze.png` 南洋琉璃群岛、`port_frost_fjord.png` 霜雾极光峡湾），补齐 `22/22` 商品图标与 `6/6` 港口徽章全图鉴；

@@ -185,7 +185,68 @@ try {
   assert.equal(chefServePass.pass, true, 'Chef Xiao Man v3.1 Serve_Soup MUST PASS Strict Mode: ' + JSON.stringify(chefServePass.failures));
   await shot('animqa_05_xiaoman_serve_soup_strict_pass');
 
-  // 5. Strict Mode STILL catches missing signature clip via `fault_missing_clip` fault probe!
+  // 5. Legacy 3 Residents (`npc_market`, `npc_artisan`, `npc_lighthouse`) -> ALL 3 PASS STRICT MODE (`strict=1`)!
+  const ahlianStrictPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('npc_market', 'Weigh_Catch');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(ahlianStrictPass.pass, true, 'Ah Lian v3.1 Weigh_Catch MUST PASS Strict Mode: ' + JSON.stringify(ahlianStrictPass.failures));
+  await shot('animqa_06_ahlian_weigh_catch_strict_pass');
+
+  const laozhouStrictPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('npc_artisan', 'Inspect_Rod');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(laozhouStrictPass.pass, true, 'Old Zhou v3.1 Inspect_Rod MUST PASS Strict Mode: ' + JSON.stringify(laozhouStrictPass.failures));
+  await shot('animqa_07_laozhou_inspect_rod_strict_pass');
+
+  const haiboStrictPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('npc_lighthouse', 'Lift_Lantern');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(haiboStrictPass.pass, true, 'Uncle Hai v3.1 Lift_Lantern MUST PASS Strict Mode: ' + JSON.stringify(haiboStrictPass.failures));
+  await shot('animqa_08_haibo_lift_lantern_strict_pass');
+
+  // 6. Player (`player`) v3.1 LOD1 on `boat_deck_waves` in STRICT MODE (`strict=1` -> 0 missing sockets!)
+  const playerReport = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('boat_deck_waves');
+    await window.__ANIM_QA__.loadEntity('player', 'Sit_Row');
+    window.__ANIM_QA__.applyCameraPreset('gameplay52');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(playerReport.assetId, 'player');
+  assert.equal(playerReport.pass, true, 'Player v3.1 LOD1 Sit_Row on wave deck MUST PASS Strict Mode: ' + JSON.stringify(playerReport.failures));
+  await shot('animqa_09_player_boat_strict_52deg');
+
+  // 7. Companion Dog (`dog`) v3.1 -> `Happy` & `Swim` STRICT MODE PASS!
+  const dogHappyPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('dog', 'Happy');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(dogHappyPass.pass, true, 'Dog v3.1 Happy MUST PASS Strict Mode: ' + JSON.stringify(dogHappyPass.failures));
+  await shot('animqa_10_dog_happy_strict_pass');
+
+  const dogSwimPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    await window.__ANIM_QA__.loadEntity('dog', 'Swim');
+    return window.__ANIM_QA__.runQaSweep(60);
+  })()`);
+  assert.equal(dogSwimPass.pass, true, 'Dog v3.1 Swim MUST PASS Strict Mode: ' + JSON.stringify(dogSwimPass.failures));
+
+  // 8. Fault probes MUST STILL FAIL LOUDLY (`fault_missing_clip` & `fault_foot_slide_5cm`)!
   const faultMissingClipReport = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
     window.__ANIM_QA__.mountFixture('flat_metric');
@@ -195,19 +256,6 @@ try {
   assert.equal(faultMissingClipReport.pass, false, 'Strict mode MUST still catch missing clip on fault_missing_clip probe');
   assert.ok(faultMissingClipReport.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
 
-  // 6. Player (`player`) on moving `boat_deck_waves` fixture with `Sit_Row` at 52° gameplay camera
-  const playerReport = await evaluate(`(async () => {
-    window.__ANIM_QA__.setStrictMode(false);
-    window.__ANIM_QA__.mountFixture('boat_deck_waves');
-    await window.__ANIM_QA__.loadEntity('player', 'Sit_Row');
-    window.__ANIM_QA__.applyCameraPreset('gameplay52');
-    return window.__ANIM_QA__.runQaSweep(90);
-  })()`);
-  assert.equal(playerReport.assetId, 'player');
-  assert.equal(playerReport.pass, true, 'Player Sit_Row on wave deck should pass');
-  await shot('animqa_06_player_boat_52deg');
-
-  // 7. Fault probe `fault_foot_slide_5cm` -> MUST visibly fail with FOOT_SLIDE_EXCEEDED!
   const faultSlideReport = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
     window.__ANIM_QA__.mountFixture('flat_metric');
@@ -217,26 +265,31 @@ try {
   })()`);
   assert.equal(faultSlideReport.pass, false);
   assert.ok(faultSlideReport.failures.some((f) => f.code === 'FOOT_SLIDE_EXCEEDED'));
-  await shot('animqa_07_fault_probe_5cm_slide');
+  await shot('animqa_11_fault_probe_5cm_slide');
 
   const summary = {
     capturedAt: new Date().toISOString(),
-    townResidentsStrict4of4: {
+    islandRosterStrict9of9: {
       npc_exchange: shenStrictPass,
       npc_mayor: mayorStrictPass,
       npc_harbormaster: leiStrictPass,
       npc_chef_stir: chefStirPass,
       npc_chef_serve: chefServePass,
+      npc_market: ahlianStrictPass,
+      npc_artisan: laozhouStrictPass,
+      npc_lighthouse: haiboStrictPass,
+      player: playerReport,
+      dog_happy: dogHappyPass,
+      dog_swim: dogSwimPass,
     },
     faultMissingClipReport,
-    playerReport,
     faultSlideReport,
     issues,
   };
   await writeFile(resolve(OUT_DIR, 'anim_qa_verification_report.json'), JSON.stringify(summary, null, 2));
 
   assert.equal(issues.length, 0, 'Zero console/runtime errors in animation-qa.html: ' + issues.join(' | '));
-  console.log('[PASS] ALL 4 Town Residents (5 signature clips) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
+  console.log('[PASS] ALL 9/9 ISLAND CHARACTERS (11 strict suites) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
 } finally {
   if (ws) ws.close();
   chrome.kill();

@@ -207,13 +207,13 @@ function findAnatomicalNodes(root) {
   const out = { footL: null, footR: null, head: null };
   root.traverse((obj) => {
     const n = (obj.name || '').toLowerCase();
-    if (!out.footL && (n.includes('legl') || n.includes('foot_l') || n.includes('foot.l') || n.includes('pawfl') || n === 'leg_l')) {
+    if (!out.footL && (n === 'foot_l' || n === 'paw_fl' || n.includes('foot_l') || n.includes('foot.l') || n.includes('paw_fl') || n.includes('pawfl') || n.includes('legl') || n === 'leg_l')) {
       out.footL = obj;
     }
-    if (!out.footR && (n.includes('legr') || n.includes('foot_r') || n.includes('foot.r') || n.includes('pawfr') || n === 'leg_r')) {
+    if (!out.footR && (n === 'foot_r' || n === 'paw_fr' || n.includes('foot_r') || n.includes('foot.r') || n.includes('paw_fr') || n.includes('pawfr') || n.includes('legr') || n === 'leg_r')) {
       out.footR = obj;
     }
-    if (!out.head && (n.includes('head') || n === 'rig_head')) {
+    if (!out.head && (n === 'head' || n === 'rig_head' || n.includes('head'))) {
       out.head = obj;
     }
   });
