@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stillwater Animation & Rig QA Studio · v3.1 Dev Only</title>
+    <link rel="stylesheet" href="/dev/anim-studio/style.css" />
+  </head>
+  <body>
+    <div id="studio-app">
+      <canvas id="qa-canvas"></canvas>
+
+      <!-- Top Studio Bar -->
+      <header class="qa-topbar">
+        <div class="qa-brand">
+          <span class="qa-badge-dev">DEV ONLY · 零生产侵入</span>
+          <strong>静水群岛 · 角色与动物独立动作测试台</strong>
+          <span id="qa-status-pill" class="qa-verdict-pill is-pass">等待采样</span>
+        </div>
+        <div class="qa-cam-bar">
+          <button class="qa-btn active" data-cam="front" type="button">1 正视</button>
+          <button class="qa-btn" data-cam="side" type="button">2 侧视</button>
+          <button class="qa-btn" data-cam="back" type="button">3 背视</button>
+          <button class="qa-btn" data-cam="gameplay52" type="button">4 52°实机</button>
+          <span class="qa-sep"></span>
+          <button id="btn-toggle-grid" class="qa-btn active" type="button" title="快捷键 G">G 网格</button>
+          <button id="btn-toggle-skel" class="qa-btn" type="button" title="快捷键 B">B 骨架</button>
+          <button id="btn-toggle-trail" class="qa-btn active" type="button" title="快捷键 T">T 足迹</button>
+          <button id="btn-copy-url" class="qa-btn" type="button">🔗 复制工况链接</button>
+          <button id="btn-export-json" class="qa-btn qa-btn-accent" type="button">📄 导出 QA 报告</button>
+        </div>
+      </header>
+
+      <!-- Left Control Drawer -->
+      <aside class="qa-panel qa-panel-left">
+        <div class="qa-sec-title">1. 受检实体 / 故障探针</div>
+        <select id="sel-entity" class="qa-select"></select>
+
+        <div class="qa-sec-title">2. 米制环境夹具</div>
+        <select id="sel-fixture" class="qa-select"></select>
+
+        <div class="qa-sec-title">3. 动作点播与严格模式</div>
+        <label class="qa-check-row">
+          <input id="chk-strict-mode" type="checkbox" checked />
+          <span>严格模式（缺失必需 Clip 或回退即阻断 FAIL）</span>
+        </label>
+        <div id="action-btn-grid" class="qa-action-grid"></div>
+
+        <div class="qa-sec-title">4. A → B → C 连续转场链</div>
+        <div id="chain-btn-list" class="qa-chain-list"></div>
+
+        <div class="qa-sec-title">5. 播放倍率与逐帧步进（1/60s）</div>
+        <div class="qa-speed-row">
+          <button class="qa-btn" data-speed="0.25" type="button">0.25×</button>
+          <button class="qa-btn" data-speed="0.5" type="button">0.5×</button>
+          <button class="qa-btn active" data-speed="1" type="button">1×</button>
+          <button class="qa-btn" data-speed="2" type="button">2×</button>
+        </div>
+        <div class="qa-transport-row">
+          <button id="btn-step-back" class="qa-btn" type="button" title="快捷键 [">⏮ -1f</button>
+          <button id="btn-play-pause" class="qa-btn qa-btn-accent" type="button" title="快捷键 Space">⏸ 暂停</button>
+          <button id="btn-step-fwd" class="qa-btn" type="button" title="快捷键 ]">⏭ +1f</button>
+          <button id="btn-replay" class="qa-btn" type="button" title="快捷键 R">↺ 重播</button>
+        </div>
+        <button id="btn-run-sweep" class="qa-btn qa-btn-sweep" type="button">🧪 运行 90 帧固定步长接触验收</button>
+      </aside>
+
+      <!-- Right Live Telemetry & QA Metrics Panel -->
+      <aside class="qa-panel qa-panel-right">
+        <div class="qa-sec-title">实时驱动真相（生产加载器）</div>
+        <div id="telemetry-grid" class="qa-kv-grid"></div>
+
+        <div class="qa-sec-title">60Hz 接触与骨骼门槛（Chapter 4.5）</div>
+        <div id="metrics-grid" class="qa-kv-grid"></div>
+
+        <div class="qa-sec-title">诊断与阻断项列表</div>
+        <div id="failures-box" class="qa-failures-box">
+          <div class="qa-pass-note">✅ 尚未检测到阻断缺陷</div>
+        </div>
+      </aside>
+
+      <!-- Bottom Timeline Bar -->
+      <footer class="qa-timeline-bar">
+        <span id="tl-frame-label" class="qa-mono">F 000 · 0.00s</span>
+        <input id="tl-scrubber" type="range" min="0" max="100" value="0" step="1" />
+        <span id="tl-clip-label" class="qa-mono">Idle (0%)</span>
+      </footer>
+    </div>
+
+    <script type="module" src="/dev/anim-studio/main.js"></script>
+  </body>
+</html>

@@ -77,47 +77,88 @@ export function loadCharacterGlb(url, { targetHeight = 1.24, isQuadruped = false
 
         const mixer = gltf.animations?.length ? new THREE.AnimationMixer(model) : null;
         const actions = new Map();
+        const clipMeta = [];
         if (mixer) {
           for (const clip of gltf.animations) {
             const action = mixer.clipAction(clip);
             actions.set(clip.name.toLowerCase(), action);
+            clipMeta.push({ name: clip.name, key: clip.name.toLowerCase(), duration: Number(clip.duration.toFixed(4)) });
           }
         }
 
+        // Compute read-only geometry & skeleton stats for v3.1 baseline / animation QA telemetry
+        let triangles = 0;
+        let skinCount = 0;
+        const boneSet = new Set();
+        const matSet = new Set();
+        model.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            const idx = obj.geometry.index;
+            const pos = obj.geometry.attributes?.position;
+            if (idx) triangles += Math.floor(idx.count / 3);
+            else if (pos) triangles += Math.floor(pos.count / 3);
+            if (Array.isArray(obj.material)) obj.material.forEach((m) => matSet.add(m));
+            else if (obj.material) matSet.add(obj.material);
+          }
+          if (obj.isSkinnedMesh && obj.skeleton) {
+            skinCount += 1;
+            for (const b of obj.skeleton.bones) boneSet.add(b);
+          }
+          if (obj.isBone) boneSet.add(obj);
+        });
+
         let currentAction = null;
         let currentName = '';
+        let lastRequestedName = '';
+        let playingClipName = null;
+        let isFallback = false;
 
-        function playAction(name) {
-          if (!mixer || !actions.size) return false;
-          const lower = String(name || 'idle').toLowerCase();
-          if (lower === currentName) return true;
+        function playAction(name, { fadeSec = 0.2, strict = false, forceRestart = false } = {}) {
+          lastRequestedName = String(name || 'idle');
+          if (!mixer || !actions.size) {
+            playingClipName = null;
+            isFallback = true;
+            return false;
+          }
+          const lower = lastRequestedName.toLowerCase();
+          if (lower === currentName && !forceRestart) return !isFallback;
 
           // Flexible clip matching (exact -> fallback map -> idle)
-          const fallbacks = [
-            lower,
-            lower === 'run' ? 'walk' : null,
-            lower === 'fish_aim' ? 'fish_cast' : null,
-            lower === 'fish_reel' ? 'fish_bite' : null,
-            lower === 'board_boat' ? 'walk' : null,
-            lower === 'sleep_bed' ? 'idle' : null,
-            'idle',
-          ].filter(Boolean);
+          const fallbacks = strict
+            ? [lower]
+            : [
+                lower,
+                lower === 'run' ? 'walk' : null,
+                lower === 'fish_aim' ? 'fish_cast' : null,
+                lower === 'fish_reel' ? 'fish_bite' : null,
+                lower === 'board_boat' ? 'walk' : null,
+                lower === 'sleep_bed' ? 'idle' : null,
+                'idle',
+              ].filter(Boolean);
 
           let nextAction = null;
+          let matchedKey = null;
           for (const key of fallbacks) {
             if (actions.has(key)) {
               nextAction = actions.get(key);
+              matchedKey = key;
               break;
             }
           }
-          if (!nextAction) return false;
+          if (!nextAction) {
+            playingClipName = null;
+            isFallback = true;
+            return false;
+          }
 
-          nextAction.reset().fadeIn(0.2).play();
+          nextAction.reset().fadeIn(Math.max(0, fadeSec)).play();
           if (currentAction && currentAction !== nextAction) {
-            currentAction.fadeOut(0.2);
+            currentAction.fadeOut(Math.max(0, fadeSec));
           }
           currentAction = nextAction;
           currentName = lower;
+          playingClipName = nextAction.getClip()?.name || matchedKey;
+          isFallback = matchedKey !== lower;
           return true;
         }
 
@@ -143,12 +184,37 @@ export function loadCharacterGlb(url, { targetHeight = 1.24, isQuadruped = false
         const hasRig = Boolean(rig.torso || rig.body);
 
         resolve({
+          url,
           model,
           mixer,
           rig,
           hasRig,
           hasAnimations: actions.size > 0,
+          clipMeta,
+          actions,
+          meshStats: {
+            triangles,
+            skins: skinCount,
+            bones: boneSet.size,
+            materials: matSet.size,
+          },
           playAction,
+          getActionTelemetry() {
+            return {
+              url,
+              requestedName: lastRequestedName,
+              playingClipName,
+              isFallback,
+              driverSource: actions.size > 0 ? (isFallback ? 'GLB_FALLBACK' : 'GLB_CLIP') : hasRig ? 'RIG_PIVOT' : 'STATIC_FALLBACK',
+              normalizedTime: currentAction && currentAction.getClip()?.duration
+                ? (currentAction.time % currentAction.getClip().duration) / currentAction.getClip().duration
+                : 0,
+              timeSec: currentAction ? currentAction.time : 0,
+              durationSec: currentAction?.getClip()?.duration || 0,
+              clipCount: actions.size,
+              hasRig,
+            };
+          },
           update(dt) {
             if (mixer) mixer.update(dt);
           },

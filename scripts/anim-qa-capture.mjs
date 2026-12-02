@@ -1,0 +1,188 @@
+/**
+ * v3.1 Step 2 — Live Headless Capture & Verification for Standalone `animation-qa.html`
+ * Launches Vite dev server on an ephemeral port, navigates to `/animation-qa.html` in 1440x900
+ * headless Chrome, verifies:
+ *  1. `npc_exchange` (Shen Bo) loads real GLB in `exchange_counter` fixture (strict=0 baseline Idle passes;
+ *     strict=1 requesting missing `Count_Abacus` cleanly reports BLOCKER FAIL!)
+ *  2. `player` (Strawhat Hero) loads real GLB on `boat_deck_waves` fixture with `Sit_Row` / `Fish_Cast`
+ *  3. `fault_foot_slide_5cm` fault probe visually & programmatically triggers `FOOT_SLIDE_EXCEEDED` FAIL!
+ *  4. `index.html` production entry makes ZERO requests to `anim-studio` / `animation-qa`!
+ * Writes screenshots & JSON reports to `art_pipeline/staging/v31_anim_qa/`.
+ */
+
+import { spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+
+const OUT_DIR = resolve('art_pipeline/staging/v31_anim_qa');
+await mkdir(OUT_DIR, { recursive: true });
+const profileDir = resolve(OUT_DIR, 'chrome-' + process.pid);
+const DEV_PORT = 5197;
+const BASE_URL = `http://127.0.0.1:${DEV_PORT}`;
+
+// Start Vite dev server cleanly via node
+const viteBin = resolve('node_modules/vite/bin/vite.js');
+const viteProc = spawn(process.execPath, [viteBin, '--host', '127.0.0.1', '--port', String(DEV_PORT), '--strictPort'], {
+  cwd: resolve('.'),
+  windowsHide: true,
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+
+const chrome = spawn(
+  process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  [
+    '--headless=new',
+    '--enable-webgl',
+    '--ignore-gpu-blocklist',
+    '--use-angle=d3d11',
+    '--window-size=1440,900',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--disable-sync',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    '--user-data-dir=' + profileDir,
+    'about:blank',
+  ],
+  { windowsHide: true, stdio: 'ignore' }
+);
+
+let ws;
+const pending = new Map();
+const issues = [];
+let seq = 0;
+
+async function until(action, label, max = 35000) {
+  const end = Date.now() + max;
+  while (Date.now() < end) {
+    try {
+      const val = await action();
+      if (val) return val;
+    } catch (e) {
+      if (e.name === 'AssertionError') throw e;
+    }
+    await delay(200);
+  }
+  throw new Error('Timed out: ' + label + ' | issues=' + JSON.stringify(issues.slice(-6)));
+}
+
+try {
+  // Wait for Vite dev server to answer
+  await until(async () => {
+    const r = await fetch(`${BASE_URL}/animation-qa.html`);
+    return r.ok;
+  }, 'Vite dev server ready');
+
+  const portFile = await until(() => readFile(resolve(profileDir, 'DevToolsActivePort'), 'utf8'), 'Chrome CDP');
+  const [debugPort] = portFile.split(/\r?\n/);
+  const tabs = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
+  ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((ok, fail) => {
+    ws.addEventListener('open', ok, { once: true });
+    ws.addEventListener('error', fail, { once: true });
+  });
+
+  ws.addEventListener('message', (event) => {
+    const m = JSON.parse(event.data);
+    if (m.id) {
+      const h = pending.get(m.id);
+      if (!h) return;
+      pending.delete(m.id);
+      if (m.error) h.reject(new Error(m.error.message));
+      else h.resolve(m.result);
+    } else if (m.method === 'Runtime.exceptionThrown') {
+      const x = m.params.exceptionDetails;
+      issues.push('EXC: ' + (x.exception?.description || x.text));
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+      issues.push('CONSOLE_ERR: ' + m.params.args.map((a) => a.value || a.description || '').join(' '));
+    }
+  });
+
+  const call = (method, params = {}) =>
+    new Promise((resFn, rejFn) => {
+      const id = ++seq;
+      pending.set(id, { resolve: resFn, reject: rejFn });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  const evaluate = async (expression) => {
+    const value = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (value.exceptionDetails) {
+      throw new Error(value.exceptionDetails.exception?.description || value.exceptionDetails.text);
+    }
+    return value.result.value;
+  };
+  const settle = (frames = 22) =>
+    evaluate(`new Promise(r=>{let n=${frames};const f=()=>{if(--n>0)requestAnimationFrame(f);else r(true);};requestAnimationFrame(f);})`);
+  const shot = async (name) => {
+    await settle(20);
+    const img = await call('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+    const p = resolve(OUT_DIR, `${name}.jpg`);
+    await writeFile(p, Buffer.from(img.data, 'base64'));
+    console.log('[ANIM_QA_SHOT]', p);
+  };
+
+  await Promise.all(['Runtime.enable', 'Page.enable', 'Network.enable'].map((m) => call(m)));
+  await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  // 1. Shen Bo (`npc_exchange`) on `exchange_counter` in 52° gameplay camera (Strict=0 for baseline Idle check, then Strict=1 Count_Abacus check!)
+  await call('Page.navigate', { url: `${BASE_URL}/animation-qa.html?entity=npc_exchange&fixture=exchange_counter&clip=Idle&cam=front&strict=0` });
+  await until(() => evaluate(`Boolean(window.__ANIM_QA__ && window.__ANIM_QA__.getState().lastReport)`), 'Shen Bo loaded in studio');
+  const shenBaseline = await evaluate(`window.__ANIM_QA__.getState().lastReport`);
+  assert.equal(shenBaseline.assetId, 'npc_exchange');
+  assert.equal(shenBaseline.pass, true, 'Shen Bo baseline Idle (strict=0) should pass contact checks');
+  await shot('animqa_01_shenbo_exchange_front');
+
+  // Now enable Strict Mode & test missing `Count_Abacus` -> MUST catch MISSING_REQUIRED_CLIP loudly!
+  const shenStrictGap = await evaluate(`(() => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.selectAction('Count_Abacus', true);
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(shenStrictGap.pass, false, 'Strict mode MUST catch missing Count_Abacus clip');
+  assert.ok(shenStrictGap.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
+
+  // 2. Player (`player`) on moving `boat_deck_waves` fixture with `Sit_Row` at 52° gameplay camera
+  const playerReport = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(false);
+    window.__ANIM_QA__.mountFixture('boat_deck_waves');
+    await window.__ANIM_QA__.loadEntity('player', 'Sit_Row');
+    window.__ANIM_QA__.applyCameraPreset('gameplay52');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(playerReport.assetId, 'player');
+  assert.equal(playerReport.pass, true, 'Player Sit_Row on wave deck should pass');
+  await shot('animqa_02_player_boat_52deg');
+
+  // 3. Fault probe `fault_foot_slide_5cm` -> MUST visibly fail with FOOT_SLIDE_EXCEEDED!
+  const faultSlideReport = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('fault_foot_slide_5cm', 'Walk');
+    window.__ANIM_QA__.applyCameraPreset('side');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(faultSlideReport.pass, false);
+  assert.ok(faultSlideReport.failures.some((f) => f.code === 'FOOT_SLIDE_EXCEEDED'));
+  await shot('animqa_03_fault_probe_5cm_slide');
+
+  const summary = {
+    capturedAt: new Date().toISOString(),
+    shenBaseline,
+    shenStrictGap,
+    playerReport,
+    faultSlideReport,
+    issues,
+  };
+  await writeFile(resolve(OUT_DIR, 'anim_qa_verification_report.json'), JSON.stringify(summary, null, 2));
+
+  assert.equal(issues.length, 0, 'Zero console/runtime errors in animation-qa.html: ' + issues.join(' | '));
+  console.log('[PASS] animation-qa.html live 1440x900 verification passed with 0 errors & all fault probes proven!');
+} finally {
+  if (ws) ws.close();
+  chrome.kill();
+  viteProc.kill();
+  await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+}

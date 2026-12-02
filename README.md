@@ -106,8 +106,10 @@
 npm install
 npm run dev      # 启动本地开发服 http://127.0.0.1:5173/
 npm run build    # 生产构建（输出至 dist/，相对路径兼容 GitHub Pages）
-npm test             # 存档、料理、居民、装饰、商船、异步面板、v2.6、v2.7 与 v3.0 全套单元测试回归（37 项）
+npm test             # 存档、料理、居民、装饰、商船、异步面板、v2.6–v3.0 及 v3.1 动作台单元测试回归（41 项）
 npm run test:economy # 经济、工坊、四季、4船托管、晨报契约、五港商馆、双渔船、总管与远洋港回归（14 项）
+npm run qa:baseline  # 冻结 dist/ 逐字节账本、9 角色 GLB 驱动审计与三机位实机基线图
+npm run qa:anim      # 启动独立开发服 /animation-qa.html 并执行 1440×900 动作接触与故障探针验收
 ```
 
 浏览器回归使用 Node 22+ 与本机 Chrome，执行 `npm run test:browser` 和 `npm run test:browser -- --built`。先构建再运行。测试会启动隔离的无头浏览器，在 `/stillwater-lagoon/` 子路径验证生产包，记录截图与请求到 `art_pipeline/staging/v23_browser/`。可用 `CHROME_PATH` 指定 Chrome 程序路径；独立测试存档不接触日常浏览器的玩家存档。

@@ -10,6 +10,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:economy": "node scripts/verify-economy-v2.mjs",
     "test:browser": "node scripts/verify-v23-browser.mjs",
+    "qa:baseline": "node scripts/freeze-v31-baseline.mjs",
+    "qa:anim": "node scripts/anim-qa-capture.mjs",
     "preview": "vite preview --port 4173",
     "backup": "powershell -ExecutionPolicy Bypass -File ./scripts/backup.ps1"
   },

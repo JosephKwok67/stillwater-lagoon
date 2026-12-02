@@ -38,7 +38,7 @@ export const MAIN_STORY_CHAPTERS = [
     chapterBadge: '第三章 · 向阳菜地与风车麦浪',
     title: '从海面到梯田的慢生活',
     speakerId: 'npc_artisan',
-    speakerName: '手作木匠 · 老周',
+    speakerName: '渔具工匠 · 老周',
     mood: 'happy',
     letter:
       '你小屋旁那十二格木框菜地，阳光晒得暖洋洋的！洒点小麦番茄种子、用海鱼堆一点天然鱼肥，顺路走去西边山坡看看大风车在麦浪里慢慢转，心里一下子就静下来了。',
@@ -50,7 +50,7 @@ export const MAIN_STORY_CHAPTERS = [
     chapterBadge: '第四章 · 烟熏鲜香与小满暖灶',
     title: '给邻里端上一碗热鱼汤',
     speakerId: 'npc_chef',
-    speakerName: '料理主厨 · 小满',
+    speakerName: '海滨主厨 · 小满',
     mood: 'happy',
     letter:
       '刚捕上来的海鱼配自家菜地鲜蔬，丢进炖锅里咕嘟咕嘟冒泡的时候，整条街都会被香味勾过来！做一碗暖胃鱼汤送给海伯或阿莲，大家都会把心底的故事讲给你听。',
@@ -62,10 +62,10 @@ export const MAIN_STORY_CHAPTERS = [
     chapterBadge: '第五章 · 自治帆影首航东港',
     title: '潮汐商船驶向五座远岛',
     speakerId: 'npc_harbormaster',
-    speakerName: '东港港务长 · 航叔',
+    speakerName: '东港港务长 · 雷船长',
     mood: 'happy',
     letter:
-      '东岸深水港的桅杆旗帜已经升起来了！咱们{islandName}不只是宁静渔村，把烟熏海产、麦粉与鲜果装上双桅商船，还能和翠浪、琥珀、霜汐等远海港互通有无呢。',
+      '东岸深水港的桅杆旗帜已经升起来了！咱们{islandName}不只是宁静渔村，把烟熏海产、麦粉与鲜果装上双桅商船，还能和珊瑚香料港、白崖矿石岛、霜雾极光峡湾等远海港互通有无呢。',
     gentleHint: '今日随心小记：按 T 打开静水商贸总署，看看晨昏市集行情与东港航线。',
   },
   {
@@ -74,7 +74,7 @@ export const MAIN_STORY_CHAPTERS = [
     chapterBadge: '第六章 · 海风酒馆与商路长约',
     title: '晨报传闻、渔船与远海残片',
     speakerId: 'npc_exchange',
-    speakerName: '交易所掌柜 · 顾澄',
+    speakerName: '交易所掌柜 · 沈伯',
     mood: 'happy',
     letter:
       '从今天起，海风酒馆的晨间快讯会陆续捎来外海商机与洄游鱼讯。要是忙不过来，还能在东港建起船坞、雇两位忠实总管照看菜地与商船，自己安心垂钓看海。',
@@ -86,7 +86,7 @@ export const MAIN_STORY_CHAPTERS = [
     chapterBadge: '第七章 · 静水自治港扬帆新章',
     title: '四季长明，属于你的海滨故乡',
     speakerId: 'npc_mayor',
-    speakerName: '渔村镇长 · 林伯',
+    speakerName: '自治议事长 · 梅姨',
     mood: 'happy',
     letter:
       '不知不觉已经在{islandName}度过整整七个清晨与星夜啦！春夏秋冬四时流转、水下珊瑚礁慢慢复苏、36 枚手账成就静候点亮——愿这片治愈群岛，永远是你想慢下来时的港湾。',

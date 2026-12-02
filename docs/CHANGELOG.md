@@ -4,6 +4,17 @@
 
 ---
 
+## [v3.1.0-prep] - 2026-12-02（v3.1 首周工程底座：Gold 基线冻结与 9 角色真实驱动审计 · 独立 `animation-qa.html` 动作与接触测试台 · 七日手账居民称呼校准）
+- **Gold `v3.0.0` 基线冻结与 9 角色 GLB/实机驱动审计（`scripts/freeze-v31-baseline.mjs` → `art_pipeline/staging/v31_baseline/`）**：
+  - 自动导出逐字节 `dist_byte_ledger.json`（总包体 **`102.277 MB`** 十进制，距 `< 120 MB` Web 顶线净余 **`17.723 MB`**；PC 主入口 `131.87 kB gzip` `< 250 kB`）；
+  - 直接解析 `public/assets/models/characters/` 全部 9 套 GLB 二进制头并产出 `character_glb_audit.json` 与 `BASELINE_REPORT.md`：确认 4 位镇区新居民（沈伯/梅姨/雷船长/小满）各 `3,970 tris / 1 skin / 7 骨 / 4 段基础 Clip` 均已 HTTP 200 加载，明确记录缺失招牌动作与挂点；同时定位主角/阿莲/老周/海伯 4 套老模型合计 `292,616 tris` 为 `v3.1` 可逆 `LOD1` 重点优化项；
+  - 封存匿名 `Schema v9` 黄金夹具 `anonymous_v9_fixture.json` 及南湾/市集/东港三机位 `1440×900` 对照图（`0` 报错）。
+- **独立零生产侵入动作测试台（`animation-qa.html`、`dev/anim-studio/{main,profiles,fixtures,metrics,style}.*`、`src/core/glbLoader.js`、`scripts/anim-qa-capture.mjs`）**：
+  - 仅在开发服 `/animation-qa.html` 运行，经单元测试硬断言 **`dist/` 生产构建 0 泄漏**；直接复用生产加载器 `loadCharacterGlb` 与 `createPlayerAvatar` 并扩展只读驱动遥测 `getActionTelemetry()`；
+  - 覆盖全部 **9 位实装角色** + **3 个强制故障反证探针**（头部断绑 `+22 cm`、支撑脚水平滑步 `5.0 cm`、严格模式缺失职业 `Count_Abacus` Clip）、4 套米制环境夹具（10cm 平地 / 交易所算盘柜台 / 随浪晃动船板 / 12° 斜坡）、4 机位（正/侧/背/`52°` 实机俯角）、`0.25×–2×` 慢放与 `1/60s` 单帧步进、A→B→C 连续转场链、网格/骨架/足迹开关及固定步长 60Hz 接触/滑步/穿模/NaN 自动验收引擎；
+  - 新增 `npm run qa:baseline` 与 `npm run qa:anim` 快捷命令。
+- **七日手账称呼校准与全量回归**：校准 `src/data/mainStoryArc.js` 中居民档案名为规范称呼（`雷船长 / 沈伯 / 梅姨 / 小满 / 老周`）；`npm run test:economy`（14/14）+ `npm test`（41/41，含新增 `tests/v31_anim_qa.test.mjs` 故障反证与零泄漏测试）共计 **55/55 全绿**；`npm run build`（`131.87 kB gzip`）、`verify-v30-browser.mjs` 与 `anim-qa-capture.mjs` 双套 `1440×900` 实机浏览器 QA 全部 **0 报错**。
+
 ## [v3.0.0] - 2026-12-02（《静水群岛 · 完整正式版 Gold Release》：12 秒吉卜力环岛航拍 · 静水七日初逢手账 · 4K 水彩明信片工坊 · 岛屿自定义署名与跨设备存档码）
 - **12 秒可跳过吉卜力环岛航拍过场（`src/core/introFlyover.js`、`index.html`、`src/main.js`、`vite.config.js`）**：
   - 独立按需懒加载分块（`app-flyover` 仅 **`1.84 kB gzip`**，零首屏负担）；
