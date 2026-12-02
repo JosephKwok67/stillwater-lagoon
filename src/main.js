@@ -13,6 +13,7 @@ import { createPlayerAvatar } from './player.js';
 import { createPointLightPool } from './core/lightPool.js';
 import { createSeasonalAtmosphereEffects } from './world/seasonalParticles.js';
 import { buildUnderwaterCoralReef } from './world/coralReef.js';
+import { createLivingEcologyDirector } from './world/livingEcologyDirector.js';
 import { createLongTermEcologySystem } from './systems/longTermEcologySystem.js';
 import { getSeasonVisualPalette } from './data/seasonPalettes.js';
 import { createEventBus } from './core/eventBus.js';
@@ -183,6 +184,9 @@ atmosphere.applyPreset(gameState.data.weather);
 // Objects strictly inland or atmospheric FX: skipped in water's off-screen refraction pass!
 const seasonalFX = createSeasonalAtmosphereEffects(scene);
 const lightPool = createPointLightPool(scene, { maxActive: QUALITY_PROFILES[activeQualityKey].maxLights });
+// v3.2 Living Island Ecology Director (strictly observational obs_* fish schools + Wave-1 wildlife; visible in water refraction!)
+const livingEcology = createLivingEcologyDirector(scene, { enabled: true, density: activeQualityKey });
+window.__LIVING_ECOLOGY__ = livingEcology;
 const refractionHiddenObjects = [town.inlandVisualGroup, townNpcs.root, seasonalFX.root];
 
 if (gameState.data.playerMode === 'walking') {
@@ -320,6 +324,13 @@ fetchAssetManifest()
 
     // Hero hand-painted wooden rowboat GLB
     const propFlags = manifest.props || {};
+    if (propFlags.prop_market_front_props && MODEL_PATHS.props?.prop_market_front_props && town.attachMarketFrontPropsGlb) {
+      loadingCurtain.track(
+        loadBuildingGlb(MODEL_PATHS.props.prop_market_front_props)
+          .then((data) => town.attachMarketFrontPropsGlb(data))
+          .catch((err) => console.warn('[GLB] prop_market_front_props load failed:', err))
+      );
+    }
     if (propFlags.rowboat_v1 && MODEL_PATHS.props?.rowboat_v1 && boat.attachRowboatGlb) {
       loadingCurtain.track(
         loadRowboatGlb(MODEL_PATHS.props.rowboat_v1)
@@ -558,6 +569,7 @@ function applyQualityPreset(key, persist = true) {
   seasonalFX.setQualityScale(profile.fxScale);
   lightPool.setMaxActive(profile.maxLights);
   town.setQuality(activeQualityKey);
+  livingEcology.setDensity(activeQualityKey);
 
   if (persist) {
     gameState.setSetting('quality', activeQualityKey);
@@ -2248,6 +2260,7 @@ function animate() {
   );
   coralReef.update(elapsed, atmosphere.state.nightGlow || 0);
   ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
+  livingEcology.update(dt, elapsed, actorPosTmp, boat.state.pos);
 
   // Live ecological depth zone HUD indicator (4 Hz, zero allocations!)
   depthHudTimer -= dt;

@@ -58,7 +58,15 @@
     "decor_bunting": true,
     "decor_clock_planter": true,
     "decor_blossom_tree": true,
-    "decor_gazebo": true
+    "decor_gazebo": true,
+    "prop_market_front_props": true
+  },
+  "wildlife": {
+    "obs_green_turtle": true,
+    "obs_gull": true,
+    "obs_island_cat": true,
+    "obs_fiddler_crab": true,
+    "obs_horizon_whale": true
   },
   "fishIconsDelivered": [
     "stillwater_koi",

@@ -4,6 +4,19 @@
 
 ---
 
+## [v3.2.0-wave1] - 2026-12-02（`v3.2` 活态海岛生态 Wave 1 正式上线：南湾鱼市前景五件套 · 5 种 Blender 5.3 绑骨生态动物 + 56 尾 GPU 浅湾鱼群 · 全岛 14/14 实体严格模式全绿）
+- **南湾鱼市 5 件前景道具与 5 种活态海岛动物 Blender 5.3 水粉精模（`art_pipeline/blender_ag/build_v32_wave1_wildlife_and_market.py`、`public/assets/models/props/prop_market_front_props.glb`、`public/assets/models/wildlife/obs_*.glb`）**：
+  - 6 套 GLB 全部通过 `nonManifold = 0` 水密检验与 6 格 Cycles 线性水粉棚拍板逐帧复检，总磁盘体量仅 **`455 KB`（`0.44 MB`）**（`dist/` 实测 **`90.487 MB`**，距 `120 MB` 红线余 **`29.51 MB`**）；
+  - **南湾鱼市五件套（`prop_market_front_props.glb`）**：雕木鱼形招牌、碎冰橡木鲜鱼桶、竹编鲜鱼篓（红鲷/青花鱼）、双盘黄铜挂秤、三鱼彩旗串，挂载至 `town.attachMarketFrontPropsGlb()`，与红白雨棚、既有晾鱼架及灯柱 100% 零穿模；
+  - **5 种严格观测型野生生物（`obs_*` 命名空间，零影响钓鱼/渔业定标/经济）**：浅湾绿海龟（`obs_green_turtle.glb`，`Swim_Glide / Surface_Breathe / Dive`）、港湾海鸥（`obs_gull.glb`，`Perch_Idle / Fly_Flap / Glide` 码头惊飞回栖 + 东港盘旋）、渔市虎斑猫（`obs_island_cat.glb`，左耳橘斑不对称、`Sit_Idle / Walk / Groom`）、礁石招潮蟹（`obs_fiddler_crab.glb`，严格右巨螯、`Idle_Wave / Scuttle / Duck`）、远海座头鲸（`obs_horizon_whale.glb`，连续放样无缝尾柄、`Swim_Glide / Surface_Arc` 88m 地平线拱背跃水与水雾喷柱）。
+- **活态海岛生态导演系统与质量联动（`src/world/livingEcologyDirector.js`、`src/main.js`、`src/town.js`、`src/core/assetRegistry.js`、`public/assets/models/manifest.json`）**：
+  - 引入 `SkeletonUtils.clone` 单次缓存蒙皮克隆（5 种动物仅 5 次 HTTP 加载），支持 `setEnabled()` 开关、`setDensity()` 与画质档位联动（低画质/节能模式自动将 GPU 鱼群减半 `56 → 28`）及完整 `dispose()` 清理；
+  - 实装 **4 群 × 14 尾 = 56 尾浅湾银鱼/竹荚鱼 GPU 实例化鱼群**（仅 2 Draw Calls），内置头部锁定/尾部摆动顶点着色器、划船接近自动分流避让与 `isNavigableWater` 岸线水深护栏（永不冲滩），并保持在水面折射通道中清晰可见。
+- **14/14 实体动作严格巡检与单元测试扩展（`dev/anim-studio/{profiles,main}.js`、`scripts/anim-qa-capture.mjs`、`scripts/verify-v32-ecology-browser.mjs`、`tests/v32_living_ecology.test.mjs`）**：
+  - 将全部 5 种 Wave 1 野生生物纳入 `animation-qa.html` 独立动作台（支持水生/飞行动作为非着地态检查且保持严格 Clip/Socket/NaN/断头检测），`scripts/anim-qa-capture.mjs` 全岛 **14/14 实体（9 角色 + 5 生物，16 项严格测试）全部 PASS**；
+  - 新增 `tests/v32_living_ecology.test.mjs` 与 `scripts/verify-v32-ecology-browser.mjs` 实机 `1440×900` 南湾鱼市与生态巡检脚本。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（43/43）共计 **57/57 全绿**；`npm run build` 零警告通过（PC 主入口 **`137.28 kB gzip`** `< 250 kB`，`dist/` **`90.487 MB`** `< 120 MB`）；`anim-qa-capture.mjs`、`verify-v30-browser.mjs` 与 `verify-v32-ecology-browser.mjs` 三套 `1440×900` 实机浏览器验收全部 **0 报错**。
+
 ## [v3.1.0] - 2026-12-02（`v3.1` 角色动作与独立验收台完整收官：全岛 9/9 角色严格模式全绿 · 5 套老英雄可逆 LOD1 狂减 24.5 万面并释放 8.8 MB Web 包体 · 7 居民全员招牌职业动作上线）
 - **5 套老英雄角色可逆 LOD1 瘦身、专属道具与全员骨骼动画（`art_pipeline/blender_ag/upgrade_v31_five_legacy_roster.py`、`public/assets/models/characters/{npc_market,npc_artisan,npc_lighthouse,player,dog}.glb`）**：
   - 全量保留 `v3.0` 原版 GLB 至 `art_pipeline/staging/v31_baseline/rollback/`（完整记录 SHA256 回滚哈希），在保持 100% 造型与水粉质感无损的前提下将 5 套模型总面数由 **`304,116 tris` 降至 `59,331 tris`（净减 `-244,785 tris / -80.5%`）**，单角色 Draw Calls 由 ~60 压缩至 **6 Draw Calls**，为 Web `dist/` 净腾出 **`8.80 MB`** 空间给 `v3.2` 活态动物与 `v3.3` 四季音乐；

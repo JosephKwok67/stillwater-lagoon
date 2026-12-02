@@ -241,6 +241,14 @@ export const MODEL_PATHS = {
     decor_clock_planter: './assets/models/props/decor_clock_planter.glb',
     decor_blossom_tree: './assets/models/props/decor_blossom_tree.glb',
     decor_gazebo: './assets/models/props/decor_gazebo.glb',
+    prop_market_front_props: './assets/models/props/prop_market_front_props.glb',
+  },
+  wildlife: {
+    obs_green_turtle: './assets/models/wildlife/obs_green_turtle.glb',
+    obs_gull: './assets/models/wildlife/obs_gull.glb',
+    obs_island_cat: './assets/models/wildlife/obs_island_cat.glb',
+    obs_fiddler_crab: './assets/models/wildlife/obs_fiddler_crab.glb',
+    obs_horizon_whale: './assets/models/wildlife/obs_horizon_whale.glb',
   },
 };
 

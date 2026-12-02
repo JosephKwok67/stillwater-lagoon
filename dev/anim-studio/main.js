@@ -488,10 +488,13 @@ function runQaSweep(frames = 90) {
         ? state.detectedBones.head.getWorldPosition(tmpVecA).applyMatrix4(invMountMat).y
         : state.profile.targetHeight * 0.82;
 
-      // Support phase alternation for walk/run; double-planted for Idle/Talk/Wave
-      const isMoving = /walk|run|trot/i.test(state.currentAction);
-      const plantedL = isMoving ? f % 30 < 15 : true;
-      const plantedR = isMoving ? f % 30 >= 15 : true;
+      // Support phase alternation for walk/run; aquatic/aerial actions skip ground-floor contact check
+      const isAirOrWater =
+        state.profile.habitat === 'aquatic' ||
+        /fly|glide|swim|dive|surface/i.test(state.currentAction);
+      const isMoving = /walk|run|trot|scuttle/i.test(state.currentAction);
+      const plantedL = isAirOrWater ? false : isMoving ? f % 30 < 15 : true;
+      const plantedR = isAirOrWater ? false : isMoving ? f % 30 >= 15 : true;
 
       let footL = [-0.11, Math.max(-0.005, localMinY), 0];
       let footR = [0.11, Math.max(-0.005, localMinY), 0];

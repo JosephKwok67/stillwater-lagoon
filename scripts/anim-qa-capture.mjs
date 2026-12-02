@@ -246,6 +246,28 @@ try {
   })()`);
   assert.equal(dogSwimPass.pass, true, 'Dog v3.1 Swim MUST PASS Strict Mode: ' + JSON.stringify(dogSwimPass.failures));
 
+  // 7b. v3.2 Living Island Ecology Wave-1 Wildlife (ALL 5/5 MUST PASS STRICT MODE!)
+  const wildlifeReports = {};
+  for (const [wId, wClip] of [
+    ['obs_green_turtle', 'Swim_Glide'],
+    ['obs_gull', 'Perch_Idle'],
+    ['obs_island_cat', 'Sit_Idle'],
+    ['obs_fiddler_crab', 'Idle_Wave'],
+    ['obs_horizon_whale', 'Surface_Arc'],
+  ]) {
+    const rep = await evaluate(`(async () => {
+      window.__ANIM_QA__.setStrictMode(true);
+      window.__ANIM_QA__.mountFixture('flat_metric');
+      await window.__ANIM_QA__.loadEntity('${wId}', '${wClip}');
+      window.__ANIM_QA__.applyCameraPreset('front');
+      return window.__ANIM_QA__.runQaSweep(60);
+    })()`);
+    assert.equal(rep.assetId, wId);
+    assert.equal(rep.pass, true, `Wave-1 wildlife ${wId} (${wClip}) MUST PASS Strict Mode: ` + JSON.stringify(rep.failures));
+    wildlifeReports[wId] = rep;
+  }
+  await shot('animqa_12_v32_wave1_whale_strict_pass');
+
   // 8. Fault probes MUST STILL FAIL LOUDLY (`fault_missing_clip` & `fault_foot_slide_5cm`)!
   const faultMissingClipReport = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
@@ -282,6 +304,7 @@ try {
       dog_happy: dogHappyPass,
       dog_swim: dogSwimPass,
     },
+    v32Wave1WildlifeStrict5of5: wildlifeReports,
     faultMissingClipReport,
     faultSlideReport,
     issues,
@@ -289,7 +312,7 @@ try {
   await writeFile(resolve(OUT_DIR, 'anim_qa_verification_report.json'), JSON.stringify(summary, null, 2));
 
   assert.equal(issues.length, 0, 'Zero console/runtime errors in animation-qa.html: ' + issues.join(' | '));
-  console.log('[PASS] ALL 9/9 ISLAND CHARACTERS (11 strict suites) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
+  console.log('[PASS] ALL 14/14 ISLAND ENTITIES (9 characters + 5 v3.2 wildlife, 16 strict suites) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
 } finally {
   if (ws) ws.close();
   chrome.kill();

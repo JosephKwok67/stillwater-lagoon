@@ -1311,10 +1311,20 @@ export function buildLakesideTown(scene) {
       const target = landmarks[landmarkId];
       if (!target || !glbData || !glbData.model) return false;
       for (const ch of target.children) {
-        if (ch.name === 'Lighthouse_BeaconPivot' || ch.isLight) continue;
+        if (ch.name === 'Lighthouse_BeaconPivot' || ch.name === 'Market_FrontProps_GLB' || ch.isLight) continue;
         ch.visible = false;
       }
       target.add(glbData.model);
+      return true;
+    },
+
+    attachMarketFrontPropsGlb(glbData) {
+      const stall = landmarks.market_stall;
+      if (!stall || !glbData || !glbData.model) return false;
+      const existing = stall.getObjectByName('Market_FrontProps_GLB');
+      if (existing) stall.remove(existing);
+      glbData.model.name = 'Market_FrontProps_GLB';
+      stall.add(glbData.model);
       return true;
     },
 
