@@ -88,6 +88,7 @@
 - **清洗减面、水密缝合、UV 渗色膨胀、骨骼绑定、自动 QA 与 WebGL 导出**：Blender 5.3 + 内置项目级 `.agents/skills/`（精选集成 `EL4CTEO/blender-skills` 14 项核心 5.3 工作流技能）
 
 ## 项目文档索引
+- 联合美术与 3D 制作日志（Codex + Blender 5.3）：[美术日志.md](./美术日志.md)
 - 开发与更新日志：[docs/CHANGELOG.md](./docs/CHANGELOG.md)
 - v2.6 终极海运渔业扩展架构蓝图（5 外港 × 6 船 × 2 总管）：[docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md](./docs/ECONOMY_EXPANSION_V26_ARCHITECTURE.md)
 - 30 天四季联动系统流程图与规则一致性审计：[docs/SYSTEM_FLOW_ARCHITECTURE.md](./docs/SYSTEM_FLOW_ARCHITECTURE.md)

@@ -326,7 +326,19 @@ export function buildTownNpcs(scene, town) {
         n.rig.root.rotation.y = n.yaw;
 
         if (n.glbAdapter) {
-          n.glbAdapter.playAction(n.talking ? 'Talk' : near ? 'Wave' : strollYaw !== null ? 'Walk' : 'Idle');
+          let desiredAction = 'Idle';
+          if (n.talking) {
+            desiredAction = 'Talk';
+          } else if (near) {
+            desiredAction = 'Wave';
+          } else if (strollYaw !== null) {
+            desiredAction = 'Walk';
+          } else if (n.id === 'npc_exchange') {
+            // v3.1 Golden Sample: Shen Bo alternates calmly between counting on his wooden abacus & resting Idle
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.0) % 3;
+            desiredAction = cycleSlot < 2 ? 'Count_Abacus' : 'Idle';
+          }
+          n.glbAdapter.playAction(desiredAction);
           n.glbAdapter.update(clampedDt);
           const breathe = Math.sin(elapsedTime * 2.2 + n.phase);
           if (n.glbAdapter.hasRig && !(n.lotId && n.glbAdapter.hasAnimations)) {

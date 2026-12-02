@@ -409,7 +409,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
       sunPool * 0.30 +
       length(rippleSlope) * 0.26;
 
-    float thresh = 1.03 - (uSparkleIntensity - 1.0) * 0.10;
+    float thresh = 1.16 - (uSparkleIntensity - 1.0) * 0.10;
     float sparkleCore = smoothstep(thresh, thresh + 0.042, glintSignal);
     float sparkleHalo = smoothstep(thresh - 0.05, thresh + 0.02, glintSignal);
 
@@ -417,10 +417,14 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     sparkleCore *= openWaterMask * cloudShade;
     sparkleHalo *= openWaterMask * cloudShade;
 
-    vec3 sunGlintTint = mix(vec3(1.0, 1.04, 1.02), uSunColor * 1.45, 0.52);
-    waterColor += uSunColor * (sunPathAlign * 0.065 + specTight * 0.42 + sunPathSparkle * 0.62) * openWaterMask * cloudShade * min(uSparkleIntensity, 1.45);
-    waterColor = mix(waterColor, mix(vec3(0.45, 0.88, 0.90), uSunColor, 0.32), sparkleHalo * 0.22 * min(uSparkleIntensity, 1.3));
-    waterColor = mix(waterColor, sunGlintTint * 1.15, sparkleCore * 0.82 * min(uSparkleIntensity, 1.25));
+    // Keep the fishing area readable while preserving a clear reflection path further out.
+    float fishingReadability = mix(0.48, 1.0, smoothstep(3.0, 10.0, length(relBoat)));
+    float glintStrength = openWaterMask * cloudShade * fishingReadability * min(uSparkleIntensity, 1.25);
+    vec3 sunGlintTint = mix(vec3(0.70, 0.93, 0.94), uSunColor, 0.32);
+    float sunReflection = sunPathAlign * 0.045 + specTight * 0.23 + sunPathSparkle * 0.32;
+    waterColor += uSunColor * sunReflection * glintStrength;
+    waterColor = mix(waterColor, sunGlintTint, sparkleHalo * 0.10 * fishingReadability);
+    waterColor = mix(waterColor, sunGlintTint, sparkleCore * 0.32 * fishingReadability);
 
     // ---------------------------------------------------------------------
     // 6. Delicate Shoreline Waterline & Natural Painterly Rowing Foam/Turbulence

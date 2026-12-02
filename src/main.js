@@ -1263,7 +1263,9 @@ interactionSystem.register({
   modes: ['walking'],
   radius: 2.35,
   priority: 4,
-  promptYOffset: 0.78,
+  // Put the label on the path, clear of the plants in the walking camera.
+  promptYOffset: 0.02,
+  promptZOffset: 1.25,
   getPosition: () => town.farmPlotAnchor,
   canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
   getLabel: () => {

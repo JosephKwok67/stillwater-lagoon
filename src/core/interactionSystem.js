@@ -70,7 +70,11 @@ export function createInteractionSystem(eventBus) {
       if (promptTextEl) promptTextEl.textContent = label;
 
       // Project world anchor slightly above the object onto screen space
-      projVec.set(best.pos.x, best.pos.y + (best.item.promptYOffset ?? 1.45), best.pos.z);
+      projVec.set(
+        best.pos.x,
+        best.pos.y + (best.item.promptYOffset ?? 1.45),
+        best.pos.z + (best.item.promptZOffset ?? 0),
+      );
       projVec.project(camera);
 
       if (projVec.z > 1.0) {

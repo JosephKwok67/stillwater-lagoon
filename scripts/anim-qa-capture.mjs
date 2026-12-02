@@ -127,22 +127,23 @@ try {
   await Promise.all(['Runtime.enable', 'Page.enable', 'Network.enable'].map((m) => call(m)));
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
-  // 1. Shen Bo (`npc_exchange`) on `exchange_counter` in 52° gameplay camera (Strict=0 for baseline Idle check, then Strict=1 Count_Abacus check!)
-  await call('Page.navigate', { url: `${BASE_URL}/animation-qa.html?entity=npc_exchange&fixture=exchange_counter&clip=Idle&cam=front&strict=0` });
-  await until(() => evaluate(`Boolean(window.__ANIM_QA__ && window.__ANIM_QA__.getState().lastReport)`), 'Shen Bo loaded in studio');
-  const shenBaseline = await evaluate(`window.__ANIM_QA__.getState().lastReport`);
-  assert.equal(shenBaseline.assetId, 'npc_exchange');
-  assert.equal(shenBaseline.pass, true, 'Shen Bo baseline Idle (strict=0) should pass contact checks');
-  await shot('animqa_01_shenbo_exchange_front');
+  // 1. Shen Bo (`npc_exchange`) v3.1 Golden Sample on `exchange_counter` in STRICT MODE (`strict=1`) running `Count_Abacus`!
+  await call('Page.navigate', { url: `${BASE_URL}/animation-qa.html?entity=npc_exchange&fixture=exchange_counter&clip=Count_Abacus&cam=front&strict=1` });
+  await until(() => evaluate(`Boolean(window.__ANIM_QA__ && window.__ANIM_QA__.getState().lastReport)`), 'Shen Bo v3.1 loaded in studio');
+  const shenStrictPass = await evaluate(`window.__ANIM_QA__.getState().lastReport`);
+  assert.equal(shenStrictPass.assetId, 'npc_exchange');
+  assert.equal(shenStrictPass.requestedAction, 'Count_Abacus');
+  assert.equal(shenStrictPass.pass, true, 'Shen Bo v3.1 Count_Abacus MUST PASS Strict Mode with 0 missing sockets & 0 slide: ' + JSON.stringify(shenStrictPass.failures));
+  await shot('animqa_01_shenbo_count_abacus_strict_pass');
 
-  // Now enable Strict Mode & test missing `Count_Abacus` -> MUST catch MISSING_REQUIRED_CLIP loudly!
-  const shenStrictGap = await evaluate(`(() => {
+  // Also verify Strict Mode STILL catches missing signature clip (`Unroll_Charter`) on un-upgraded `npc_mayor`!
+  const mayorStrictGap = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
-    window.__ANIM_QA__.selectAction('Count_Abacus', true);
+    await window.__ANIM_QA__.loadEntity('npc_mayor', 'Unroll_Charter');
     return window.__ANIM_QA__.runQaSweep(90);
   })()`);
-  assert.equal(shenStrictGap.pass, false, 'Strict mode MUST catch missing Count_Abacus clip');
-  assert.ok(shenStrictGap.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
+  assert.equal(mayorStrictGap.pass, false, 'Strict mode MUST still catch missing Unroll_Charter clip on npc_mayor');
+  assert.ok(mayorStrictGap.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
 
   // 2. Player (`player`) on moving `boat_deck_waves` fixture with `Sit_Row` at 52° gameplay camera
   const playerReport = await evaluate(`(async () => {
@@ -170,8 +171,8 @@ try {
 
   const summary = {
     capturedAt: new Date().toISOString(),
-    shenBaseline,
-    shenStrictGap,
+    shenStrictPass,
+    mayorStrictGap,
     playerReport,
     faultSlideReport,
     issues,

@@ -4,6 +4,16 @@
 
 ---
 
+## [v3.1.0-slice1] - 2026-12-02（v3.1 黄金首样落地：沈伯 Blender 5.3 净权修手与 `Count_Abacus` 职业动作严格模式放行 · 南湾水面与 12 格菜园实景精修 · 联合《美术日志》归档）
+- **沈伯（`npc_exchange`）v3.1 黄金首样实装与严格模式放行（`art_pipeline/blender_ag/upgrade_v31_npc_exchange.py`、`public/assets/models/characters/npc_exchange.glb`、`src/npcs.js`）**：
+  - 按 Codex `r01` 六视图与细节条精修：以 UV 缝焊连通域泛洪彻底清除原模型 `Leg.L/R` 误抓指尖的拉丝权坑，并锁护腰间小算盘防 `Wave` 拉伸；新增 `Forearm.L / Forearm.R` 自然弯肘前臂骨与 4 枚标准 Socket（`Socket_Abacus_L / Socket_Glasses / Foot_L / Foot_R`）；
+  - 手建 `788 tris` 零非流形（`non_mani = 0`）核桃木黄铜角 5 档中式算盘（`Prop_Abacus`，整人 `4,758 tris`，`1.915 MB`，保留旧版回滚备份），实装 24fps 3.0s `Count_Abacus` 职业动作（左手托盘、右手三拍拨珠、抬头微笑致意、零滑步），并在交易所门口实机联动（闲置拨算盘 → 走近丝滑切招手与对话）；
+  - 经 6 格 Cycles 棚拍板（`SHENBO_V31_AUDIT_BOARD.png`）与独立 `animation-qa.html` **严格模式（`strict=1`）全绿通过**（0 缺失 Socket、0 滑步、0 报错），同步保留对未升级居民（梅姨 `Unroll_Charter`）及 5 cm 滑步探针的红牌拦截能力。
+- **南湾水面高光与 12 格向阳菜园实景升级（`src/water.js`、`src/town/farmGarden3d.js`、`src/main.js`、`src/core/interactionSystem.js`）**：
+  - 柔化近船水面高光使浮漂、钓线与水下游鱼更清晰；升级 12 格菜园为竹架分层红番茄、6 秆分粒黄金麦穗、圆润干湿土垄与木条收获筐，并将交互提示移至通路前沿避免遮挡作物；
+  - 统一升级根目录 [`美术日志.md`](../美术日志.md) 为 Codex + Blender 5.3 联合美术日志，并归档下一批 `P0/P1/P2` 生图工单 [`art_pipeline/brief/CODEX_ART_PACK_V31_V32.md`](../art_pipeline/brief/CODEX_ART_PACK_V31_V32.md)。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（41/41）共计 **55/55 全绿**；`npm run build` 零警告通过（PC 主入口 **`132.70 kB gzip`** `< 250 kB`）；`anim-qa-capture.mjs` 与 `verify-v30-browser.mjs` 双套 `1440×900` 实机浏览器验收全部 **0 报错**。
+
 ## [v3.1.0-prep] - 2026-12-02（v3.1 首周工程底座：Gold 基线冻结与 9 角色真实驱动审计 · 独立 `animation-qa.html` 动作与接触测试台 · 七日手账居民称呼校准）
 - **Gold `v3.0.0` 基线冻结与 9 角色 GLB/实机驱动审计（`scripts/freeze-v31-baseline.mjs` → `art_pipeline/staging/v31_baseline/`）**：
   - 自动导出逐字节 `dist_byte_ledger.json`（总包体 **`102.277 MB`** 十进制，距 `< 120 MB` Web 顶线净余 **`17.723 MB`**；PC 主入口 `131.87 kB gzip` `< 250 kB`）；
