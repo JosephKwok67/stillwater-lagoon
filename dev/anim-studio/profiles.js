@@ -6,7 +6,7 @@
 export const ANIM_QA_PROFILES = [
   {
     assetId: 'npc_exchange',
-    nameZh: '沈伯（交易所掌柜 · v3.1 黄金首样）',
+    nameZh: '沈伯（交易所掌柜 · v3.1 已升级）',
     url: './assets/models/characters/npc_exchange.glb',
     targetHeight: 1.26,
     isQuadruped: false,
@@ -17,8 +17,8 @@ export const ANIM_QA_PROFILES = [
     contactAnchors: ['Foot_L', 'Foot_R'],
     sockets: ['Socket_Abacus_L', 'Socket_Glasses'],
     requiredActions: ['Idle', 'Walk', 'Talk', 'Wave', 'Count_Abacus'],
-    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave'],
-    defaultClip: 'Idle',
+    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave', 'Count_Abacus'],
+    defaultClip: 'Count_Abacus',
     transitionChains: [
       { id: 'exchange_greet', label: '巡游→停步→招手→对话→回归', steps: ['Walk', 'Idle', 'Wave', 'Talk', 'Walk'] },
       { id: 'abacus_interrupt', label: '站立→拨算盘→对话打断→站立', steps: ['Idle', 'Count_Abacus', 'Talk', 'Idle'] },
@@ -27,7 +27,7 @@ export const ANIM_QA_PROFILES = [
   },
   {
     assetId: 'npc_mayor',
-    nameZh: '梅姨（自治议事长）',
+    nameZh: '梅姨（自治议事长 · v3.1 已升级）',
     url: './assets/models/characters/npc_mayor.glb',
     targetHeight: 1.24,
     isQuadruped: false,
@@ -38,8 +38,8 @@ export const ANIM_QA_PROFILES = [
     contactAnchors: ['Foot_L', 'Foot_R'],
     sockets: ['Socket_Charter_L', 'Socket_Charter_R'],
     requiredActions: ['Idle', 'Walk', 'Talk', 'Wave', 'Unroll_Charter'],
-    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave'],
-    defaultClip: 'Idle',
+    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave', 'Unroll_Charter'],
+    defaultClip: 'Unroll_Charter',
     transitionChains: [
       { id: 'mayor_charter', label: '行走→站立→展宪章→对话', steps: ['Walk', 'Idle', 'Unroll_Charter', 'Talk'] },
     ],
@@ -47,7 +47,7 @@ export const ANIM_QA_PROFILES = [
   },
   {
     assetId: 'npc_harbormaster',
-    nameZh: '雷船长（东港港务长）',
+    nameZh: '雷船长（东港港务长 · v3.1 已升级）',
     url: './assets/models/characters/npc_harbormaster.glb',
     targetHeight: 1.32,
     isQuadruped: false,
@@ -58,8 +58,8 @@ export const ANIM_QA_PROFILES = [
     contactAnchors: ['Foot_L', 'Foot_R'],
     sockets: ['Socket_Spyglass_R'],
     requiredActions: ['Idle', 'Walk', 'Talk', 'Wave', 'Scan_Horizon'],
-    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave'],
-    defaultClip: 'Idle',
+    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave', 'Scan_Horizon'],
+    defaultClip: 'Scan_Horizon',
     transitionChains: [
       { id: 'captain_scan', label: '站立→举望远镜→招手→巡游', steps: ['Idle', 'Scan_Horizon', 'Wave', 'Walk'] },
     ],
@@ -67,7 +67,7 @@ export const ANIM_QA_PROFILES = [
   },
   {
     assetId: 'npc_chef',
-    nameZh: '小满（海滨料理主厨）',
+    nameZh: '小满（海滨料理主厨 · v3.1 已升级）',
     url: './assets/models/characters/npc_chef.glb',
     targetHeight: 1.28,
     isQuadruped: false,
@@ -78,8 +78,8 @@ export const ANIM_QA_PROFILES = [
     contactAnchors: ['Foot_L', 'Foot_R'],
     sockets: ['Socket_Ladle_R', 'Socket_Pot_Carry'],
     requiredActions: ['Idle', 'Walk', 'Talk', 'Wave', 'Stir_Soup', 'Serve_Soup'],
-    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave'],
-    defaultClip: 'Idle',
+    availableBaselineClips: ['Idle', 'Walk', 'Talk', 'Wave', 'Stir_Soup', 'Serve_Soup'],
+    defaultClip: 'Stir_Soup',
     transitionChains: [
       { id: 'chef_serve', label: '搅汤→端锅→对话→站立', steps: ['Stir_Soup', 'Serve_Soup', 'Talk', 'Idle'] },
     ],

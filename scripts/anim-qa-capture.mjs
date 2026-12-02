@@ -127,25 +127,75 @@ try {
   await Promise.all(['Runtime.enable', 'Page.enable', 'Network.enable'].map((m) => call(m)));
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
-  // 1. Shen Bo (`npc_exchange`) v3.1 Golden Sample on `exchange_counter` in STRICT MODE (`strict=1`) running `Count_Abacus`!
+  // 1. ALL 4 Town Residents (`npc_exchange`, `npc_mayor`, `npc_harbormaster`, `npc_chef`) MUST PASS STRICT MODE (`strict=1`)!
   await call('Page.navigate', { url: `${BASE_URL}/animation-qa.html?entity=npc_exchange&fixture=exchange_counter&clip=Count_Abacus&cam=front&strict=1` });
   await until(() => evaluate(`Boolean(window.__ANIM_QA__ && window.__ANIM_QA__.getState().lastReport)`), 'Shen Bo v3.1 loaded in studio');
   const shenStrictPass = await evaluate(`window.__ANIM_QA__.getState().lastReport`);
   assert.equal(shenStrictPass.assetId, 'npc_exchange');
   assert.equal(shenStrictPass.requestedAction, 'Count_Abacus');
-  assert.equal(shenStrictPass.pass, true, 'Shen Bo v3.1 Count_Abacus MUST PASS Strict Mode with 0 missing sockets & 0 slide: ' + JSON.stringify(shenStrictPass.failures));
+  assert.equal(shenStrictPass.pass, true, 'Shen Bo v3.1 Count_Abacus MUST PASS Strict Mode: ' + JSON.stringify(shenStrictPass.failures));
   await shot('animqa_01_shenbo_count_abacus_strict_pass');
 
-  // Also verify Strict Mode STILL catches missing signature clip (`Unroll_Charter`) on un-upgraded `npc_mayor`!
-  const mayorStrictGap = await evaluate(`(async () => {
+  // 2. Aunt Mei (`npc_mayor`) -> `Unroll_Charter` STRICT MODE PASS
+  const mayorStrictPass = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
     await window.__ANIM_QA__.loadEntity('npc_mayor', 'Unroll_Charter');
+    window.__ANIM_QA__.applyCameraPreset('front');
     return window.__ANIM_QA__.runQaSweep(90);
   })()`);
-  assert.equal(mayorStrictGap.pass, false, 'Strict mode MUST still catch missing Unroll_Charter clip on npc_mayor');
-  assert.ok(mayorStrictGap.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
+  assert.equal(mayorStrictPass.assetId, 'npc_mayor');
+  assert.equal(mayorStrictPass.requestedAction, 'Unroll_Charter');
+  assert.equal(mayorStrictPass.pass, true, 'Aunt Mei v3.1 Unroll_Charter MUST PASS Strict Mode: ' + JSON.stringify(mayorStrictPass.failures));
+  await shot('animqa_02_meiyi_unroll_charter_strict_pass');
 
-  // 2. Player (`player`) on moving `boat_deck_waves` fixture with `Sit_Row` at 52° gameplay camera
+  // 3. Captain Lei (`npc_harbormaster`) -> `Scan_Horizon` STRICT MODE PASS
+  const leiStrictPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('npc_harbormaster', 'Scan_Horizon');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(leiStrictPass.assetId, 'npc_harbormaster');
+  assert.equal(leiStrictPass.requestedAction, 'Scan_Horizon');
+  assert.equal(leiStrictPass.pass, true, 'Captain Lei v3.1 Scan_Horizon MUST PASS Strict Mode: ' + JSON.stringify(leiStrictPass.failures));
+  await shot('animqa_03_captain_lei_scan_horizon_strict_pass');
+
+  // 4. Chef Xiao Man (`npc_chef`) -> BOTH `Stir_Soup` AND `Serve_Soup` STRICT MODE PASS!
+  const chefStirPass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('npc_chef', 'Stir_Soup');
+    window.__ANIM_QA__.applyCameraPreset('front');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(chefStirPass.assetId, 'npc_chef');
+  assert.equal(chefStirPass.requestedAction, 'Stir_Soup');
+  assert.equal(chefStirPass.pass, true, 'Chef Xiao Man v3.1 Stir_Soup MUST PASS Strict Mode: ' + JSON.stringify(chefStirPass.failures));
+  await shot('animqa_04_xiaoman_stir_soup_strict_pass');
+
+  const chefServePass = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    await window.__ANIM_QA__.loadEntity('npc_chef', 'Serve_Soup');
+    return window.__ANIM_QA__.runQaSweep(90);
+  })()`);
+  assert.equal(chefServePass.assetId, 'npc_chef');
+  assert.equal(chefServePass.requestedAction, 'Serve_Soup');
+  assert.equal(chefServePass.pass, true, 'Chef Xiao Man v3.1 Serve_Soup MUST PASS Strict Mode: ' + JSON.stringify(chefServePass.failures));
+  await shot('animqa_05_xiaoman_serve_soup_strict_pass');
+
+  // 5. Strict Mode STILL catches missing signature clip via `fault_missing_clip` fault probe!
+  const faultMissingClipReport = await evaluate(`(async () => {
+    window.__ANIM_QA__.setStrictMode(true);
+    window.__ANIM_QA__.mountFixture('flat_metric');
+    await window.__ANIM_QA__.loadEntity('fault_missing_clip', 'Count_Abacus');
+    return window.__ANIM_QA__.runQaSweep(60);
+  })()`);
+  assert.equal(faultMissingClipReport.pass, false, 'Strict mode MUST still catch missing clip on fault_missing_clip probe');
+  assert.ok(faultMissingClipReport.failures.some((f) => f.code === 'MISSING_REQUIRED_CLIP'));
+
+  // 6. Player (`player`) on moving `boat_deck_waves` fixture with `Sit_Row` at 52° gameplay camera
   const playerReport = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(false);
     window.__ANIM_QA__.mountFixture('boat_deck_waves');
@@ -155,9 +205,9 @@ try {
   })()`);
   assert.equal(playerReport.assetId, 'player');
   assert.equal(playerReport.pass, true, 'Player Sit_Row on wave deck should pass');
-  await shot('animqa_02_player_boat_52deg');
+  await shot('animqa_06_player_boat_52deg');
 
-  // 3. Fault probe `fault_foot_slide_5cm` -> MUST visibly fail with FOOT_SLIDE_EXCEEDED!
+  // 7. Fault probe `fault_foot_slide_5cm` -> MUST visibly fail with FOOT_SLIDE_EXCEEDED!
   const faultSlideReport = await evaluate(`(async () => {
     window.__ANIM_QA__.setStrictMode(true);
     window.__ANIM_QA__.mountFixture('flat_metric');
@@ -167,12 +217,18 @@ try {
   })()`);
   assert.equal(faultSlideReport.pass, false);
   assert.ok(faultSlideReport.failures.some((f) => f.code === 'FOOT_SLIDE_EXCEEDED'));
-  await shot('animqa_03_fault_probe_5cm_slide');
+  await shot('animqa_07_fault_probe_5cm_slide');
 
   const summary = {
     capturedAt: new Date().toISOString(),
-    shenStrictPass,
-    mayorStrictGap,
+    townResidentsStrict4of4: {
+      npc_exchange: shenStrictPass,
+      npc_mayor: mayorStrictPass,
+      npc_harbormaster: leiStrictPass,
+      npc_chef_stir: chefStirPass,
+      npc_chef_serve: chefServePass,
+    },
+    faultMissingClipReport,
     playerReport,
     faultSlideReport,
     issues,
@@ -180,7 +236,7 @@ try {
   await writeFile(resolve(OUT_DIR, 'anim_qa_verification_report.json'), JSON.stringify(summary, null, 2));
 
   assert.equal(issues.length, 0, 'Zero console/runtime errors in animation-qa.html: ' + issues.join(' | '));
-  console.log('[PASS] animation-qa.html live 1440x900 verification passed with 0 errors & all fault probes proven!');
+  console.log('[PASS] ALL 4 Town Residents (5 signature clips) PASSED animation-qa.html STRICT MODE with 0 errors & all fault probes proven!');
 } finally {
   if (ws) ws.close();
   chrome.kill();

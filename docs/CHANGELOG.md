@@ -4,6 +4,19 @@
 
 ---
 
+## [v3.1.0-slice2] - 2026-12-02（v3.1 镇区四位居民全员收官：梅姨 / 雷船长 / 小满 Blender 5.3 净权精修、手建专属道具与 4/4 严格模式通告放行）
+- **梅姨 / 雷船长 / 小满 Blender 5.3 全员升级与零穿模验收（`art_pipeline/blender_ag/upgrade_v31_three_residents.py`、`public/assets/models/characters/{npc_mayor,npc_harbormaster,npc_chef}.glb`）**：
+  - 全员实施 UV 缝焊连通域修手 + UV 缝锁焊拉普拉斯腋下柔滑净权（零 UV 缝裂、零围裙/披肩/大衣拉丝）与双段前臂骨 `Forearm.L / Forearm.R`，并按 `dev/anim-studio/profiles.js` 补齐全部标准挂点与双足接触锚点（`Foot_L / Foot_R`），保留全部 v3.0 原始 GLB 至 `art_pipeline/staging/v31_baseline/rollback/` 以供一键回滚；
+  - **梅姨（`npc_mayor`）**：手建羊皮自治卷轴与珊瑚红火漆飘带（`Prop_CharterScroll`，`436 tris`，整人 `4,406 tris`、`1.886 MB`），实装 24fps 3.0s `Unroll_Charter` 双手展卷审阅与微笑点头循环；
+  - **雷船长（`npc_harbormaster`）**：手建三节伸缩黄铜皮革青镜片望远镜（`Prop_Spyglass`，`220 tris`，整人 `4,190 tris`、`1.651 MB`），实装 24fps 3.2s `Scan_Horizon`（右眼稳托于白帽檐下方 ±18° 平扫海面，零穿帽檐且左腰皮套零拉扯）；
+  - **小满（`npc_chef`）**：手建浮雕小鱼陶土双耳香草鱼汤锅（`Prop_SoupPot`，`500 tris`）与蜜木汤勺（`Prop_Ladle`，`92 tris`，整人 `4,562 tris`、`1.602 MB`），同步实装 `Stir_Soup`（2.5s 画圈搅汤）与 `Serve_Soup`（2.75s 双手捧锅献汤）双招牌动作；
+  - 全部 3 套新增道具均为 **`non_mani = 0` 水密拓扑**，三套 GLB 合计仅增 **`+147 KB`**（Web 总包体充裕保持在 `120 MB` 红线内）。
+- **四位镇区居民全员实机联动与严格模式 4/4 全绿（`src/npcs.js`、`dev/anim-studio/profiles.js`、`scripts/anim-qa-capture.mjs`）**：
+  - 四位镇区新居民（沈伯 `Count_Abacus`、梅姨 `Unroll_Charter`、雷船长 `Scan_Horizon`、小满 `Stir_Soup ↔ Serve_Soup`）在各自地标门前按自然节律演绎职业动作，玩家靠近 `< 3.6m` 丝滑过渡至 `Wave` 招手与 `Talk` 对话；
+  - 升级 `scripts/anim-qa-capture.mjs` 实机自动化强断言 **4 位镇区居民 × 5 段招牌职业动作** 在 `animation-qa.html` **严格模式（`strict=1`）下 100% PASS**（`0` 缺失 Socket、`0.00 cm` 滑步、`0.00 cm` 悬空、`0` NaN），同步保留 `fault_missing_clip` 与 `fault_foot_slide_5cm` 故障探针红牌反证；
+  - 完整同步根目录联合 [`美术日志.md`](../美术日志.md)（保留 Codex 同批产出的 `P0` 远洋图标与 `P1-A/B` 11 种海洋与陆空动物六视图记录）。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（41/41）共计 **55/55 全绿**；`npm run build` 零警告通过（PC 主入口 **`132.70 kB gzip`** `< 250 kB`）；`anim-qa-capture.mjs` 与 `verify-v30-browser.mjs` 双套 `1440×900` 实机浏览器验收全部 **0 报错**。
+
 ## [v3.1.0-slice1] - 2026-12-02（v3.1 黄金首样落地：沈伯 Blender 5.3 净权修手与 `Count_Abacus` 职业动作严格模式放行 · 南湾水面与 12 格菜园实景精修 · 联合《美术日志》归档）
 - **沈伯（`npc_exchange`）v3.1 黄金首样实装与严格模式放行（`art_pipeline/blender_ag/upgrade_v31_npc_exchange.py`、`public/assets/models/characters/npc_exchange.glb`、`src/npcs.js`）**：
   - 按 Codex `r01` 六视图与细节条精修：以 UV 缝焊连通域泛洪彻底清除原模型 `Leg.L/R` 误抓指尖的拉丝权坑，并锁护腰间小算盘防 `Wave` 拉伸；新增 `Forearm.L / Forearm.R` 自然弯肘前臂骨与 4 枚标准 Socket（`Socket_Abacus_L / Socket_Glasses / Foot_L / Foot_R`）；

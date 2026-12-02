@@ -334,9 +334,21 @@ export function buildTownNpcs(scene, town) {
           } else if (strollYaw !== null) {
             desiredAction = 'Walk';
           } else if (n.id === 'npc_exchange') {
-            // v3.1 Golden Sample: Shen Bo alternates calmly between counting on his wooden abacus & resting Idle
+            // v3.1 Town Resident: Shen Bo alternates calmly between counting on his wooden abacus & resting Idle
             const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.0) % 3;
             desiredAction = cycleSlot < 2 ? 'Count_Abacus' : 'Idle';
+          } else if (n.id === 'npc_mayor') {
+            // v3.1 Town Resident: Aunt Mei unrolls & checks the island charter scroll at Town Hall
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.0) % 3;
+            desiredAction = cycleSlot < 2 ? 'Unroll_Charter' : 'Idle';
+          } else if (n.id === 'npc_harbormaster') {
+            // v3.1 Town Resident: Captain Lei scans the horizon through his brass spyglass on Harbor Pier
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 6.4) % 3;
+            desiredAction = cycleSlot < 2 ? 'Scan_Horizon' : 'Idle';
+          } else if (n.id === 'npc_chef') {
+            // v3.1 Town Resident: Chef Xiao Man cycles Stir_Soup -> Serve_Soup -> Idle at Harbor Kitchen
+            const cycleSlot = Math.floor((elapsedTime + n.phase) / 5.5) % 3;
+            desiredAction = cycleSlot === 0 ? 'Stir_Soup' : cycleSlot === 1 ? 'Serve_Soup' : 'Idle';
           }
           n.glbAdapter.playAction(desiredAction);
           n.glbAdapter.update(clampedDt);
