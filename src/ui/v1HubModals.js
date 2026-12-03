@@ -1,4 +1,11 @@
-import { PORTRAITS, FESTIVAL_BADGE_ICONS, getFishIconUrl } from '../core/assetRegistry.js';
+import {
+  PORTRAITS,
+  FESTIVAL_BADGE_ICONS,
+  STORY_PLATES,
+  NPC_KEEPSAKE_ICONS,
+  RELIC_ICONS,
+  getFishIconUrl,
+} from '../core/assetRegistry.js';
 import { getSpeciesEcology } from '../data/speciesEcology.js';
 import { SEASON_SPECS, SEASON_ORDER } from '../systems/seasonSystem.js';
 import { MAIN_STORY_CHAPTERS, getUnlockedStoryChapters } from '../data/mainStoryArc.js';
@@ -181,9 +188,11 @@ export function createV1HubModals({
           </summary>
           <div class="story-journal-list">
             ${unlockedChapters
-              .map(
-                (ch) => `
+              .map((ch) => {
+                const plate = STORY_PLATES[ch.id];
+                return `
               <div class="story-journal-item">
+                ${plate ? `<img class="story-plate-img" src="${plate}" alt="${ch.title}" loading="lazy" />` : ''}
                 <div class="story-journal-head">
                   <span class="story-journal-day">Day ${ch.day}</span>
                   <b>${ch.chapterBadge} · ${ch.title}</b>
@@ -191,9 +200,17 @@ export function createV1HubModals({
                 </div>
                 <div class="story-journal-letter">“${ch.letter}”</div>
               </div>
-            `
-              )
+            `;
+              })
               .join('')}
+          </div>
+          <div class="story-relics-strip">
+            <div class="story-relics-title">🧭 静水海图秘藏残片与旧港信物</div>
+            <div class="story-relics-grid">
+              ${RELIC_ICONS.map(
+                (r) => `<div class="story-relic-chip" title="${r.nameZh}"><img src="${r.icon}" alt="${r.nameZh}" loading="lazy" /><span>${r.nameZh}</span></div>`
+              ).join('')}
+            </div>
           </div>
         `;
         hubBodyEl.appendChild(journal);
@@ -400,7 +417,10 @@ export function createV1HubModals({
               const canPray = haveEcho >= b.costEcho && !(isOn && activeBless.daysLeft >= 3);
               return `
                 <div class="hub-coral-card ${isOn ? 'unlocked' : ''}">
-                  <div class="hub-coral-head"><b>${b.icon} ${b.nameZh}</b><span class="hub-locked-pill">${b.costEcho} 回响 · 3日</span></div>
+                  <div class="hub-coral-head">
+                    <b class="hub-bless-title">${b.iconUrl ? `<img class="hub-bless-icon" src="${b.iconUrl}" alt="${b.nameZh}" loading="lazy" />` : b.icon} ${b.nameZh}</b>
+                    <span class="hub-locked-pill">${b.costEcho} 回响 · 3日</span>
+                  </div>
                   <div class="hub-req-desc">${b.descZh}</div>
                   <button type="button" class="hub-action-btn ${canPray ? 'primary' : 'disabled'}" data-bless-id="${b.id}" ${canPray ? '' : 'disabled'}>
                     ${isOn ? `生效中（余 ${activeBless.daysLeft} 日）` : `祈福开启（${b.costEcho} 回响）`}
@@ -501,6 +521,7 @@ export function createV1HubModals({
 
       for (const info of systems.npcRelations.getAllSummaries()) {
         const pSrc = PORTRAITS[info.profile.portrait]?.happy || PORTRAITS.npc_market.happy;
+        const keepsake = NPC_KEEPSAKE_ICONS[info.profile.portrait] || null;
         const hearts = '❤️'.repeat(info.level) + '🤍'.repeat(Math.max(0, info.maxLevel - info.level));
         const card = document.createElement('div');
         card.className = 'hub-npc-card';
@@ -513,11 +534,18 @@ export function createV1HubModals({
             </div>
             <div class="dex-ms-track"><div class="dex-ms-fill warm" style="width:${info.progressPct}%"></div></div>
             <div class="hub-req-desc">${info.perkText}</div>
-            <div class="hub-run-sub">${
-              info.nextThreshold
-                ? `羁绊值 ${info.friendship} / ${info.nextThreshold}（升级至 Lv.${info.level + 1}）`
-                : `羁绊值 ${info.friendship} · 已达最高羁绊！`
-            }</div>
+            <div class="hub-npc-foot-row">
+              <div class="hub-run-sub">${
+                info.nextThreshold
+                  ? `羁绊值 ${info.friendship} / ${info.nextThreshold}（升级至 Lv.${info.level + 1}）`
+                  : `羁绊值 ${info.friendship} · 已达最高羁绊！`
+              }</div>
+              ${
+                keepsake
+                  ? `<span class="hub-keepsake-pill ${info.level >= 3 ? 'is-earned' : ''}" title="${keepsake.nameZh}（羁绊 Lv.3 珍藏信物）"><img src="${keepsake.icon}" alt="${keepsake.nameZh}" loading="lazy" /><em>${keepsake.nameZh}</em></span>`
+                  : ''
+              }
+            </div>
           </div>
         `;
         hubBodyEl.appendChild(card);

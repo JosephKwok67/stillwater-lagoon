@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import { clamp } from '../noise.js';
 
 /**
- * Smart Camera Director: manages smooth target tracking, distance/pitch/yaw transitions,
- * pointer orbit/zoom controls, and mode switching (boat / walking / indoor / town / fish / aquarium / dialogue).
+ * Smart Camera Director: manages smooth target tracking, telephoto 2.5D diagonal diorama lens,
+ * distance/pitch/yaw/fov transitions, right-drag orbit & scroll zoom controls,
+ * and mode switching (boat / walking / indoor / town / fish / aquarium / dialogue).
  */
+export const DEFAULT_DIORAMA_YAW_DEG = 38;
+export const DEFAULT_DIORAMA_FOV = 23;
+
 export function createCameraDirector({
   camera,
   canvas,
@@ -21,18 +25,24 @@ export function createCameraDirector({
     watchSpeciesId: null,
     focusNpcId: null,
     target: new THREE.Vector3(-0.35, 0, 0.1),
-    distance: 23.6,
-    targetDistance: 23.6,
-    pitchDeg: 52,
-    targetPitchDeg: 52,
-    yawDeg: 0,
-    targetYawDeg: 0,
+    distance: initialMode === 'walking' ? 22.8 : 32.5,
+    targetDistance: initialMode === 'walking' ? 22.8 : 32.5,
+    pitchDeg: initialMode === 'walking' ? 48 : 50,
+    targetPitchDeg: initialMode === 'walking' ? 48 : 50,
+    yawDeg: DEFAULT_DIORAMA_YAW_DEG,
+    targetYawDeg: DEFAULT_DIORAMA_YAW_DEG,
+    fov: DEFAULT_DIORAMA_FOV,
+    targetFov: DEFAULT_DIORAMA_FOV,
     dragging: false,
     lastX: 0,
     lastY: 0,
   };
 
   function updateImmediate() {
+    if (Math.abs(camera.fov - camState.fov) > 0.01) {
+      camera.fov = camState.fov;
+      camera.updateProjectionMatrix();
+    }
     const pitch = THREE.MathUtils.degToRad(camState.pitchDeg);
     const yaw = THREE.MathUtils.degToRad(camState.yawDeg);
     const horiz = Math.cos(pitch) * camState.distance;
@@ -61,47 +71,54 @@ export function createCameraDirector({
     };
 
     if (mode === 'town') {
-      camState.targetDistance = 39.5;
-      camState.targetPitchDeg = 11.5;
-      camState.targetYawDeg = -3;
+      camState.targetDistance = 56.0;
+      camState.targetPitchDeg = 18;
+      camState.targetYawDeg = 22;
+      camState.targetFov = 24;
       setTownLabel('回到主角');
     } else if (mode === 'fish') {
-      camState.targetDistance = 12.2;
-      camState.targetPitchDeg = 56;
+      camState.targetDistance = 18.8;
+      camState.targetPitchDeg = 54;
+      camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('回到主角');
     } else if (mode === 'aquarium') {
       camState.targetDistance = 2.68;
       camState.targetPitchDeg = 8;
       camState.targetYawDeg = 0;
+      camState.targetFov = 35;
       setTownLabel('看岸边小镇');
     } else if (mode === 'dialogue') {
-      camState.targetDistance = 9.4;
+      camState.targetDistance = 14.2;
       camState.targetPitchDeg = 36;
+      camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('看岸边小镇');
     } else if (mode === 'indoor') {
-      camState.targetDistance = 10.6;
-      camState.targetPitchDeg = 49;
+      camState.targetDistance = 16.4;
+      camState.targetPitchDeg = 50;
+      camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('看岸边小镇');
     } else if (mode === 'walking') {
-      camState.targetDistance = 15.6;
-      camState.targetPitchDeg = 44;
+      camState.targetDistance = 22.8;
+      camState.targetPitchDeg = 48;
+      camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('看岸边小镇');
     } else {
-      camState.targetDistance = 23.6;
-      camState.targetPitchDeg = 52;
+      camState.targetDistance = 32.5;
+      camState.targetPitchDeg = 50;
+      camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('看岸边小镇');
     }
     if (pitchSlider) pitchSlider.value = String(Math.round(camState.targetPitchDeg));
   }
 
-  // Pointer orbit & scroll zoom controls on canvas
+  // Pointer orbit (Right/Middle drag, or Left drag inside photo/aquarium mode) & scroll zoom controls on canvas
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      const minDist = camState.mode === 'aquarium' ? 1.85 : camState.mode === 'indoor' ? 6.2 : 7.5;
-      const maxDist = camState.mode === 'photo' ? 62.0 : 42.0;
-      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.015, minDist, maxDist);
+      const minDist = camState.mode === 'aquarium' ? 1.85 : camState.mode === 'indoor' ? 9.5 : 12.0;
+      const maxDist = camState.mode === 'photo' ? 78.0 : 58.0;
+      camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.022, minDist, maxDist);
     },
     { passive: false }
   );
@@ -113,9 +130,15 @@ export function createCameraDirector({
       if (onFishingActionDown) onFishingActionDown();
       return;
     }
-    camState.dragging = true;
-    camState.lastX = e.clientX;
-    camState.lastY = e.clientY;
+    // Left-click is dedicated to Click-to-Move / Click-to-Row in normal gameplay;
+    // Right-drag / Middle-drag (and Left-drag in photo/aquarium/town mode) smoothly orbits camera!
+    const allowLeftOrbit =
+      camState.mode === 'photo' || camState.mode === 'aquarium' || camState.mode === 'town';
+    if (e.button === 2 || e.button === 1 || (e.button === 0 && allowLeftOrbit)) {
+      camState.dragging = true;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+    }
   });
 
   window.addEventListener('pointerup', () => {
@@ -210,6 +233,7 @@ export function createCameraDirector({
     camState.distance = THREE.MathUtils.lerp(camState.distance, camState.targetDistance, orbitLerp);
     camState.pitchDeg = THREE.MathUtils.lerp(camState.pitchDeg, camState.targetPitchDeg, orbitLerp);
     camState.yawDeg = THREE.MathUtils.lerp(camState.yawDeg, camState.targetYawDeg, orbitLerp);
+    camState.fov = THREE.MathUtils.lerp(camState.fov, camState.targetFov, orbitLerp);
 
     updateImmediate();
   }
@@ -221,6 +245,7 @@ export function createCameraDirector({
       distance: camState.targetDistance,
       pitchDeg: camState.targetPitchDeg,
       yawDeg: camState.targetYawDeg,
+      fov: camState.targetFov,
     };
   }
 
@@ -231,6 +256,7 @@ export function createCameraDirector({
     if (typeof pose.distance === 'number') camState.targetDistance = pose.distance;
     if (typeof pose.pitchDeg === 'number') camState.targetPitchDeg = pose.pitchDeg;
     if (typeof pose.yawDeg === 'number') camState.targetYawDeg = pose.yawDeg;
+    camState.targetFov = typeof pose.fov === 'number' ? pose.fov : 35;
     playerAvatar.root.visible = true;
   }
 
@@ -242,6 +268,7 @@ export function createCameraDirector({
       camState.targetDistance = snap.distance;
       camState.targetPitchDeg = snap.pitchDeg;
       camState.targetYawDeg = snap.yawDeg;
+      if (typeof snap.fov === 'number') camState.targetFov = snap.fov;
     }
   }
 

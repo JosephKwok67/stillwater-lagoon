@@ -262,8 +262,19 @@ export const HOME_FURNITURE_CATALOG = [
 ];
 
 export const HOME_FURNITURE_BY_ID = Object.fromEntries(
-  HOME_FURNITURE_CATALOG.map((item) => [item.id, item])
+  HOME_FURNITURE_CATALOG.map((item) => {
+    item.iconUrl = `./assets/icons/furniture/${item.id}.png`;
+    return [item.id, item];
+  })
 );
+
+export function renderFurnitureIcon(spec, className = 'hd-furn-img') {
+  if (!spec) return '';
+  if (spec.iconUrl) {
+    return `<img class="${className}" src="${spec.iconUrl}" alt="${spec.nameZh}" loading="lazy" />`;
+  }
+  return `<span>${spec.icon || '🪑'}</span>`;
+}
 
 export function createDefaultHomeState() {
   const owned = {};

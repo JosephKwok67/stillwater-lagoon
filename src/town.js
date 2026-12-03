@@ -72,7 +72,11 @@ export function buildLakesideTown(scene) {
   };
   const ghibliPlasterTex = loadGhibliSeamless('assets/textures/ghibli/tex_plaster_warm_cream.jpg', 2, 2);
   const ghibliRoofTex = loadGhibliSeamless('assets/textures/ghibli/tex_roof_shingles_warm.jpg', 2.4, 2.4);
+  const ghibliRoofTerracottaTex = loadGhibliSeamless('assets/textures/ghibli/tex_roof_terracotta.jpg', 2.4, 2.4);
   const ghibliWoodTrimTex = loadGhibliSeamless('assets/textures/ghibli/tex_wood_trim_warm.jpg', 1.6, 1.6);
+  const ghibliTimberPierTex = loadGhibliSeamless('assets/textures/ghibli/tex_timber_pier.jpg', 1.0, 1.0);
+  const ghibliCobblePlazaTex = loadGhibliSeamless('assets/textures/ghibli/tex_cobble_plaza.jpg', 3.2, 3.2);
+  const ghibliStoneWallTex = loadGhibliSeamless('assets/textures/ghibli/tex_stone_wall.jpg', 2.2, 1.4);
 
   const wallMats = {
     cream: new THREE.MeshStandardMaterial({ map: ghibliPlasterTex || createStuccoTexture('#faf2e3'), color: 0xfffaf0, roughness: 0.86 }),
@@ -83,7 +87,7 @@ export function buildLakesideTown(scene) {
 
   const roofMats = {
     red: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#d95b42', '#9c3a28', '#ee7c61'), color: 0xfff0e8, roughness: 0.78 }),
-    terracotta: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#e07e4e', '#a85630', '#f09b6e'), color: 0xffdec4, roughness: 0.78 }),
+    terracotta: new THREE.MeshStandardMaterial({ map: ghibliRoofTerracottaTex || ghibliRoofTex || createRoofTileTexture('#e07e4e', '#a85630', '#f09b6e'), color: 0xffe8d6, roughness: 0.78 }),
     slate: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#5a7c8f', '#3d5869', '#779cb0'), color: 0x8cb8cf, roughness: 0.76 }),
   };
 
@@ -93,11 +97,12 @@ export function buildLakesideTown(scene) {
     green: new THREE.MeshStandardMaterial({ color: 0x679962, roughness: 0.78 }),
   };
 
-  const timberMat = new THREE.MeshStandardMaterial({ map: ghibliWoodTrimTex || woodTex, color: 0xd9a870, roughness: 0.82 });
-  const darkTimberMat = new THREE.MeshStandardMaterial({ map: ghibliWoodTrimTex || undefined, color: 0xa67a4e, roughness: 0.84 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xbcb6a6, roughness: 0.90 });
+  const timberMat = new THREE.MeshStandardMaterial({ map: ghibliTimberPierTex || ghibliWoodTrimTex || woodTex, color: 0xf2d9b8, roughness: 0.80 });
+  const darkTimberMat = new THREE.MeshStandardMaterial({ map: ghibliWoodTrimTex || ghibliTimberPierTex || undefined, color: 0xb38252, roughness: 0.84 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: ghibliStoneWallTex || undefined, color: 0xd6d0c2, roughness: 0.90 });
   const cobbleMat = new THREE.MeshStandardMaterial({
-    map: cobbleTex,
+    map: ghibliCobblePlazaTex || cobbleTex,
+    color: 0xf4eee0,
     roughness: 0.92,
     polygonOffset: true,
     polygonOffsetFactor: -1,

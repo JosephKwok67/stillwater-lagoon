@@ -120,6 +120,18 @@ function getSailCrestTexture(crestId) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
+
+  // Async hot-upgrade with Codex's hand-painted watercolor sail crest PNG when delivered!
+  if (spec.icon && typeof Image !== 'undefined') {
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, 256, 256);
+      ctx.drawImage(img, 8, 8, 240, 240);
+      tex.needsUpdate = true;
+    };
+    img.src = spec.icon;
+  }
+
   crestTextureCache.set(key, tex);
   return tex;
 }

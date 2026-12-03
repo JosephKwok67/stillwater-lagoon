@@ -424,7 +424,21 @@ export function buildLagoonEnvironment(scene) {
   seabedGeo.setAttribute('color', new THREE.BufferAttribute(sbColors, 3));
 
   const splatTex = useFullIsland ? createIslandSplatTexture() : null;
-  const cobbleTex = useFullIsland ? createCobbleTexture() : null;
+  const pbrLoader = typeof document !== 'undefined' ? new THREE.TextureLoader() : null;
+  const loadSeamlessEnvTex = (path, rx = 1, ry = 1) => {
+    if (!pbrLoader) return null;
+    const t = pbrLoader.load(path);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const cobbleTex = useFullIsland
+    ? loadSeamlessEnvTex('assets/textures/ghibli/tex_cobble_plaza.jpg', 1, 1) || createCobbleTexture()
+    : null;
+  const sandShoreTex = loadSeamlessEnvTex('assets/textures/ghibli/tex_sand_shore.jpg', 1, 1);
+  const causticsTex = loadSeamlessEnvTex('assets/textures/ghibli/tex_water_caustics.jpg', 1, 1);
   const seabedMat = applyLagoonMaterialShader(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -436,6 +450,8 @@ export function buildLagoonEnvironment(scene) {
       wetline: true,
       splatTexture: splatTex,
       cobbleTexture: cobbleTex,
+      sandTexture: sandShoreTex,
+      causticsTexture: causticsTex,
       splatBounds: useFullIsland ? getIslandBounds() : null,
     }
   );

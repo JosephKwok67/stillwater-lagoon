@@ -5,6 +5,7 @@ import {
   sampleIslandHeightmap,
   sampleIslandSplat,
 } from '../world/islandData.js';
+import { ISLAND_MAP_ILLUSTRATION } from '../core/assetRegistry.js';
 
 /**
  * Cozy Storybook Parchment Island Map & 4-Zone Fast-Travel Signpost Modal (`src/ui/islandMinimap.js`).
@@ -100,6 +101,25 @@ export function createIslandMinimap({
 
   let isOpen = false;
   let baseCanvas = null;
+  let parchmentImg = null;
+  let parchmentReady = false;
+
+  if (typeof Image !== 'undefined') {
+    parchmentImg = new Image();
+    parchmentImg.onload = () => {
+      parchmentReady = true;
+      if (isOpen) renderLiveOverlay();
+    };
+    parchmentImg.src = ISLAND_MAP_ILLUSTRATION;
+  }
+
+  function worldToParchmentPx(x, z, w, h) {
+    // Maps world coordinates smoothly onto Codex's hand-painted `stillwater_island_map.jpg` layout
+    // (North peaks at z≈-130 -> y≈0.20, South Bay piers at z≈-15 -> y≈0.74, West Windmill x≈-60 -> x≈0.22, East Harbor x≈60 -> x≈0.78)
+    const u = Math.max(0.05, Math.min(0.95, 0.5 + x / 295));
+    const v = Math.max(0.08, Math.min(0.92, 0.77 + (z + 12) / 220));
+    return { px: u * w, py: v * h };
+  }
 
   function worldToMapPx(x, z, w, h) {
     const b = getIslandBounds();
@@ -250,18 +270,40 @@ export function createIslandMinimap({
 
   function renderLiveOverlay() {
     if (!canvasEl || !isIslandDataReady()) return;
-    if (!baseCanvas) buildBaseCartography();
-    if (!baseCanvas) return;
+    if (!parchmentReady && !baseCanvas) buildBaseCartography();
 
     const ctx = canvasEl.getContext('2d');
     const w = canvasEl.width;
     const h = canvasEl.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(baseCanvas, 0, 0);
+
+    const projectPt = parchmentReady
+      ? (x, z) => worldToParchmentPx(x, z, w, h)
+      : (x, z) => worldToMapPx(x, z, w, h);
+
+    if (parchmentReady && parchmentImg) {
+      // Draw Codex's hand-painted parchment island map cover-fitted into the square map frame
+      const imgRatio = parchmentImg.naturalWidth / Math.max(1, parchmentImg.naturalHeight);
+      const boxRatio = w / Math.max(1, h);
+      let sx = 0;
+      let sy = 0;
+      let sw = parchmentImg.naturalWidth;
+      let sh = parchmentImg.naturalHeight;
+      if (imgRatio > boxRatio) {
+        sw = parchmentImg.naturalHeight * boxRatio;
+        sx = (parchmentImg.naturalWidth - sw) * 0.5;
+      } else {
+        sh = parchmentImg.naturalWidth / boxRatio;
+        sy = (parchmentImg.naturalHeight - sh) * 0.5;
+      }
+      ctx.drawImage(parchmentImg, sx, sy, sw, sh, 0, 0, w, h);
+    } else if (baseCanvas) {
+      ctx.drawImage(baseCanvas, 0, 0);
+    }
 
     // Draw moored/sailing boat marker
     if (boat?.state?.pos) {
-      const bp = worldToMapPx(boat.state.pos.x, boat.state.pos.z, w, h);
+      const bp = projectPt(boat.state.pos.x, boat.state.pos.z);
       ctx.fillStyle = '#d95338';
       ctx.strokeStyle = '#fffdf6';
       ctx.lineWidth = 2;
@@ -275,7 +317,7 @@ export function createIslandMinimap({
     const isWalking = gameState.data.playerMode === 'walking';
     const ax = isWalking ? playerController.walkerState.pos.x : boat.state.pos.x;
     const az = isWalking ? playerController.walkerState.pos.z : boat.state.pos.z;
-    const pp = worldToMapPx(ax, az, w, h);
+    const pp = projectPt(ax, az);
 
     ctx.fillStyle = 'rgba(255, 214, 74, 0.42)';
     ctx.beginPath();

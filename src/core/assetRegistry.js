@@ -49,6 +49,113 @@ export const FESTIVAL_BADGE_ICONS = {
   festival_winter_lantern: './assets/icons/festivals/festival_winter_lantern.png',
 };
 
+export const MORNING_POSTCARD_ARTS = {
+  spring: './assets/ui/postcard_spring.jpg',
+  summer: './assets/ui/postcard_summer.jpg',
+  autumn: './assets/ui/postcard_autumn.jpg',
+  winter: './assets/ui/postcard_winter.jpg',
+};
+
+export const ISLAND_MAP_ILLUSTRATION = './assets/ui/stillwater_island_map.jpg';
+
+export const KEY_ART_ASSETS = {
+  hero: './assets/ui/key_art/key_art_stillwater_hero.jpg',
+  spring: './assets/ui/key_art/paintover_01_spring_lagoon.jpg',
+  summer: './assets/ui/key_art/paintover_02_summer_harbor.jpg',
+  autumn: './assets/ui/key_art/paintover_03_autumn_windmill.jpg',
+  winter: './assets/ui/key_art/paintover_04_winter_panorama.jpg',
+};
+
+export const COSMETIC_OUTFITS = [
+  {
+    id: 'outfit_straw_denim',
+    nameZh: '经典草帽背带装',
+    seasonHint: 'autumn',
+    icon: './assets/icons/cosmetics/outfit_straw_denim.png',
+    portrait: './assets/portraits/player/neutral.png',
+  },
+  {
+    id: 'outfit_spring_scarf',
+    nameZh: '春风围巾水手装',
+    seasonHint: 'spring',
+    icon: './assets/icons/cosmetics/outfit_spring_scarf.png',
+    portrait: './assets/portraits/player/player_spring_scarf.png',
+  },
+  {
+    id: 'outfit_summer_vest',
+    nameZh: '盛夏草编钓手衫',
+    seasonHint: 'summer',
+    icon: './assets/icons/cosmetics/outfit_summer_vest.png',
+    portrait: './assets/portraits/player/player_summer_vest.png',
+  },
+  {
+    id: 'outfit_winter_cloak',
+    nameZh: '冬雾暖绒斗篷',
+    seasonHint: 'winter',
+    icon: './assets/icons/cosmetics/outfit_winter_cloak.png',
+    portrait: './assets/portraits/player/player_winter_cloak.png',
+  },
+];
+
+export const BOAT_PAINTS = [
+  {
+    id: 'paint_coral_wood',
+    nameZh: '经典珊瑚暖木',
+    icon: './assets/icons/cosmetics/paint_coral_wood.png',
+    hullHex: 0xc84b34,
+    trimHex: 0xf1e5ce,
+  },
+  {
+    id: 'paint_mist_indigo',
+    nameZh: '海雾群青涂装',
+    icon: './assets/icons/cosmetics/paint_mist_indigo.png',
+    hullHex: 0x3b6e8c,
+    trimHex: 0xeaf4f8,
+  },
+  {
+    id: 'paint_pine_green',
+    nameZh: '松影森绿涂装',
+    icon: './assets/icons/cosmetics/paint_pine_green.png',
+    hullHex: 0x397655,
+    trimHex: 0xf3ead0,
+  },
+  {
+    id: 'paint_wheat_cream',
+    nameZh: '麦穗奶油涂装',
+    icon: './assets/icons/cosmetics/paint_wheat_cream.png',
+    hullHex: 0xdca554,
+    trimHex: 0xfff8e6,
+  },
+];
+
+export const STORY_PLATES = {
+  story_day1_arrival: './assets/ui/story/story_act1_lighthouse_shadow.jpg',
+  story_day2_market_craft: './assets/ui/story/story_act1_copper_map.jpg',
+  story_day3_garden_windmill: './assets/ui/story/story_puzzle_eighth_bottle.jpg',
+  story_day4_kitchen_hearth: './assets/ui/story/story_act2_harbor_lanterns_finale.jpg',
+  story_day5_east_harbor: './assets/ui/story/story_act2_three_reefs_seals.jpg',
+  story_day6_tavern_herald: './assets/ui/story/story_act3_archipelago_beacons.jpg',
+  story_day7_charter_horizon: './assets/ui/key_art/key_art_stillwater_hero.jpg',
+};
+
+export const NPC_KEEPSAKE_ICONS = {
+  npc_market: { id: 'keepsake_market_ruler', nameZh: '阿莲的黄铜量鱼尺', icon: './assets/icons/keepsakes/keepsake_market_ruler.png' },
+  npc_artisan: { id: 'keepsake_artisan_files', nameZh: '老周的细木锉刀组', icon: './assets/icons/keepsakes/keepsake_artisan_files.png' },
+  npc_lighthouse: { id: 'keepsake_lighthouse_lens', nameZh: '海伯的菲涅尔棱镜片', icon: './assets/icons/keepsakes/keepsake_lighthouse_lens.png' },
+  npc_exchange: { id: 'keepsake_exchange_coin', nameZh: '沈伯的古静水银贝币', icon: './assets/icons/keepsakes/keepsake_exchange_coin.png' },
+  npc_mayor: { id: 'keepsake_mayor_chair', nameZh: '梅姨的藤编微缩摇椅', icon: './assets/icons/keepsakes/keepsake_mayor_chair.png' },
+  npc_harbormaster: { id: 'keepsake_captain_ticket', nameZh: '雷船长的远洋首航船票', icon: './assets/icons/keepsakes/keepsake_captain_ticket.png' },
+  npc_chef: { id: 'keepsake_chef_spicejars', nameZh: '小满的珊瑚香料瓶组', icon: './assets/icons/keepsakes/keepsake_chef_spicejars.png' },
+};
+
+export const RELIC_ICONS = [
+  { id: 'relic_copper_rubbing', nameZh: '铜板海图拓片', icon: './assets/icons/keepsakes/relic_copper_rubbing.png' },
+  { id: 'relic_eighth_bottle', nameZh: '第八枚漂流瓶', icon: './assets/icons/keepsakes/relic_eighth_bottle.png' },
+  { id: 'relic_harbor_lantern', nameZh: '旧港引航铜灯', icon: './assets/icons/keepsakes/relic_harbor_lantern.png' },
+  { id: 'relic_lantern_code', nameZh: '灯塔光语手抄本', icon: './assets/icons/keepsakes/relic_lantern_code.png' },
+  { id: 'relic_three_reef_crest', nameZh: '三礁同盟印章', icon: './assets/icons/keepsakes/relic_three_reef_crest.png' },
+];
+
 export const ROD_CATALOG = [
   {
     id: 'rod_bamboo',

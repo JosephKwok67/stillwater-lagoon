@@ -7,6 +7,7 @@ import {
   FURNITURE_SETS,
   HOME_FURNITURE_CATALOG,
   HOME_FURNITURE_BY_ID,
+  renderFurnitureIcon,
 } from '../data/homeDecorCatalog.js';
 import { FARM_CROPS, getCropSpec } from '../data/farmCatalog.js';
 
@@ -84,7 +85,7 @@ export function createHomeDecorModal({ gameState, homeDecorSystem, economyEngine
         <button type="button" class="hd-placed-chip ${spec.walkable ? 'is-rug' : ''} ${isSel ? 'selected' : ''}" data-pick-uid="${rec.uid}"
           style="left:${toPctX(rec.x - w * 0.5)}%;top:${toPctZ(rec.z - d * 0.5)}%;width:${toPctW(w)}%;height:${toPctH(d)}%;background:${spec.accentHex}${spec.walkable ? '44' : 'cc'};"
           title="${spec.nameZh}（点击选中旋转或收回）">
-          <span>${spec.icon}</span>
+          ${renderFurnitureIcon(spec, 'hd-chip-img')}
         </button>`;
       })
       .join('');
@@ -107,7 +108,7 @@ export function createHomeDecorModal({ gameState, homeDecorSystem, economyEngine
           ${
             selPlaced && selPlacedSpec
               ? `<div class="hd-selected-bar">
-                  <span>已选中：<b>${selPlacedSpec.icon} ${selPlacedSpec.nameZh}</b>（角度 ${selPlaced.rot * 90}°）</span>
+                  <span class="hd-sel-label">已选中：${renderFurnitureIcon(selPlacedSpec, 'hd-inline-img')} <b>${selPlacedSpec.nameZh}</b>（角度 ${selPlaced.rot * 90}°）</span>
                   <div class="hd-sel-actions">
                     ${
                       selPlacedSpec.walkable &&
@@ -135,7 +136,7 @@ export function createHomeDecorModal({ gameState, homeDecorSystem, economyEngine
                       const owned = h.ownedFurniture[it.id] || 0;
                       return `
                         <button type="button" class="hd-inv-item ${selectedItemId === it.id ? 'active' : ''}" data-pick-item="${it.id}">
-                          <span class="hd-inv-ico">${it.icon}</span>
+                          <span class="hd-inv-ico">${renderFurnitureIcon(it, 'hd-inv-img')}</span>
                           <div class="hd-inv-info">
                             <b>${it.nameZh}</b>
                             <small>${it.walkable ? '可踩踏地毯' : '实体碰撞'} · 可摆 ${avail} / 共 ${owned}</small>
@@ -167,7 +168,7 @@ export function createHomeDecorModal({ gameState, homeDecorSystem, economyEngine
                   return `
                     <div class="hd-shop-card">
                       <div class="hd-shop-top">
-                        <span class="hd-shop-ico">${it.icon}</span>
+                        <span class="hd-shop-ico">${renderFurnitureIcon(it, 'hd-shop-img')}</span>
                         <div>
                           <b>${it.nameZh}</b>
                           <small>已拥有 ${owned} 件 · ${it.walkable ? '可踩踏' : `${it.size[0]}×${it.size[1]}m`}</small>

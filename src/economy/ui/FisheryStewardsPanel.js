@@ -4,6 +4,7 @@ import {
   SINK_BUDGET_CONFIG,
   PORTS_EXT_CONFIG,
   GOODS_EXT_CONFIG,
+  FLEET_ASSET_ICONS,
 } from '../config/expansionConfig.js';
 import { CHART_FRAGMENT_REQUIREMENTS } from '../core/overseasGuildEngine.js';
 import { countChartFragmentsReady } from '../core/farSeaVoyageEngine.js';
@@ -67,13 +68,20 @@ export function renderDrydockFisheryPanel({ econ, economyEngine, day = 1 }) {
         }),
       ].join(' + ');
 
+      const vesselIconUrl = FLEET_ASSET_ICONS[vid];
+      const vesselThumbHtml = vesselIconUrl
+        ? `<img class="eco-vessel-icon" src="${vesselIconUrl}" alt="${spec.nameZh}" loading="lazy" />`
+        : '🚢';
       if (!v.owned) {
         return `
           <div class="eco-b-card ${!f.drydockBuilt ? 'is-locked' : ''}">
             <div class="eco-b-head">
-              <div>
-                <div class="eco-b-title">🚢 ${spec.nameZh}</div>
-                <div class="eco-b-sub">${spec.maxTier === 'far' ? '可作业全部近海与远洋定标渔场' : '专精静水南湾与外海三礁近海渔场'}</div>
+              <div class="eco-b-head-art">
+                ${vesselThumbHtml}
+                <div>
+                  <div class="eco-b-title">${spec.nameZh}</div>
+                  <div class="eco-b-sub">${spec.maxTier === 'far' ? '可作业全部近海与远洋定标渔场' : '专精静水南湾与外海三礁近海渔场'}</div>
+                </div>
               </div>
               <span class="eco-tier-badge">待打造</span>
             </div>
@@ -93,9 +101,12 @@ export function renderDrydockFisheryPanel({ econ, economyEngine, day = 1 }) {
       return `
         <div class="eco-b-card ${isSailing ? 'focused' : ''}">
           <div class="eco-b-head">
-            <div>
-              <div class="eco-b-title">🚢 ${spec.nameZh}</div>
-              <div class="eco-b-sub">${isSailing ? `🌊 正在作业：${FISHING_ZONES_CONFIG.find((z) => z.id === v.targetZoneId)?.nameZh || ''}（第 ${v.returnDay} 天晨返）` : '⚓ 停泊于东港干船坞泊位'}</div>
+            <div class="eco-b-head-art">
+              ${vesselThumbHtml}
+              <div>
+                <div class="eco-b-title">${spec.nameZh}</div>
+                <div class="eco-b-sub">${isSailing ? `🌊 正在作业：${FISHING_ZONES_CONFIG.find((z) => z.id === v.targetZoneId)?.nameZh || ''}（第 ${v.returnDay} 天晨返）` : '⚓ 停泊于东港干船坞泊位'}</div>
+              </div>
             </div>
             <span class="eco-tier-badge ${isSailing ? 'pm1' : 'pm2'}">${isSailing ? '海上作业中' : '待命可出航'}</span>
           </div>
@@ -182,12 +193,14 @@ export function renderStewardsPanel({ econ, economyEngine }) {
   const metaById = {
     farmCraft: {
       icon: '🌾',
+      iconUrl: FLEET_ASSET_ICONS.steward_farmCraft,
       roleZh: '每日清晨自动收获成熟菜地、存入静水港仓、浇透全地，并按行情盈利自动排产工坊（严守亏本自动暂停）。',
       optKey: 'autoWaterHarvest',
       optLabelZh: '清晨自动收获、存仓并浇水全部 12 格向阳菜地',
     },
     maritime: {
       icon: '⚓',
+      iconUrl: FLEET_ASSET_ICONS.steward_maritime,
       roleZh: '每日清晨自动清关盈利到港商船（绝不亏本抛售），并自动将目的港主仓/中转仓存货代交进行中的海运长约。',
       optKey: 'reserveSolGoods',
       optLabelZh: '优先守卫静水居民必需篮存货与盈利护栏',
@@ -199,14 +212,20 @@ export function renderStewardsPanel({ econ, economyEngine }) {
       const spec = SINK_BUDGET_CONFIG.stewardUnlockCosts[id];
       const meta = metaById[id];
       const st = stw[id] || { unlocked: false, enabled: false, wageJarCoins: 0, dailyWage: spec.dailyWage, lastWorkStatus: 'idle' };
+      const stewardArt = meta.iconUrl
+        ? `<img class="eco-steward-avatar" src="${meta.iconUrl}" alt="${spec.nameZh}" loading="lazy" />`
+        : meta.icon;
 
       if (!st.unlocked) {
         return `
           <div class="eco-b-card">
             <div class="eco-b-head">
-              <div>
-                <div class="eco-b-title">${meta.icon} ${spec.nameZh}</div>
-                <div class="eco-b-sub">日薪 ${spec.dailyWage} 贝币（仅自预存工钱罐支取）</div>
+              <div class="eco-b-head-art">
+                ${stewardArt}
+                <div>
+                  <div class="eco-b-title">${spec.nameZh}</div>
+                  <div class="eco-b-sub">日薪 ${spec.dailyWage} 贝币（仅自预存工钱罐支取）</div>
+                </div>
               </div>
               <span class="eco-tier-badge">未聘请</span>
             </div>
@@ -232,9 +251,12 @@ export function renderStewardsPanel({ econ, economyEngine }) {
       return `
         <div class="eco-b-card ${st.enabled ? 'focused' : ''}">
           <div class="eco-b-head">
-            <div>
-              <div class="eco-b-title">${meta.icon} ${spec.nameZh}</div>
-              <div class="eco-b-sub">日薪 ${st.dailyWage} 贝币 · ${statusBadge}</div>
+            <div class="eco-b-head-art">
+              ${stewardArt}
+              <div>
+                <div class="eco-b-title">${spec.nameZh}</div>
+                <div class="eco-b-sub">日薪 ${st.dailyWage} 贝币 · ${statusBadge}</div>
+              </div>
             </div>
             <label class="eco-auto-switch">
               <input type="checkbox" data-act="steward-toggle" data-steward="${id}" ${st.enabled ? 'checked' : ''} />

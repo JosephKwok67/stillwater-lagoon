@@ -4,6 +4,22 @@
 
 ---
 
+## [v3.3.0] - 2026-12-03（45° 对角长焦 2.5D 微缩 3D 视角 + 全场景鼠标左键点击走动/划船 + 90 张 Codex Deluxe 豪华水彩资产全量实装）
+- **45° 对角长焦 2.5D 微缩 3D 镜头（`src/core/cameraDirector.js`、`src/main.js`、`src/grass.js`）**：
+  - 保留 **100% 完整真实 3D 世界**（全部可推门步入小屋、二阶海景玻璃阳光房、10 尾活体生态鱼缸、9 位绑骨角色与 18 种生态动物），将默认主镜头升级为 **`23°` 长焦近等距视角**（默认偏航 `38°` 对角、俯角 `48°/50°`、跟随距离 `22.8m` 步行 / `32.5m` 划船 / `16.4m` 室内），木栈桥与房屋透视线笔直整齐、立显动物森友会 × 织梦岛式治愈微缩模型质感；
+  - 鼠标右键/中键拖动平滑旋转镜头、滚轮缩放、`重置视角` 按钮一键回归 `38°` 对角微缩视角，草地淡出距离同步扩至 `78m → 112m`。
+- **全场景鼠标左键点击走动与点击划船（`src/core/clickToMove.js`、`src/core/playerController.js`、`src/boat.js`、`src/main.js`、`index.html`、`src/ui/tutorialGuide.js`）**：
+  - **陆地/栈桥/室内左键点击走动**：以 O(1) 二分精化解析光线步进直接命中 `town.getWalkableElevation(x, z)`（自动穿透树冠与屋檐，毫米级贴合木栈桥、台阶、斜坡与室内地板），点击地面生成暖金脉冲圆环并自动平滑走过去（双击或点选 `>5.8m` 远点自动轻快小跑、临近减速停步，内置防卡墙自动停步；点击停泊小船自动走向码头登船位）；按住左键拖动可连续随光标丝滑巡航；
+  - **水面左键点击划船**：直交 `y=0` 水平面并激起实时水面涟漪 + 青碧目标波纹环，平滑转舵划向点击水域（点选任意木栈桥附近自动优雅靠泊至 `boatMoorPos`）；键盘 `WASD / 方向键` 完整兼容，随时一键接管并取消点击目标；
+  - 同步更新左下角操作图例、新手手账与上下船提示为「左键点击走动/划船 · 右键拖动旋转视角」。
+- **90 张 Codex Deluxe & Story v3.4 豪华手绘美术资产全量压缩打包并实机接入（`scripts/pack_codex_deluxe_assets.py`、`public/assets/`、`src/core/assetRegistry.js`、`src/town.js`、`src/environment.js`、`src/underwaterMaterial.js`、`src/town/harborFleet.js`、`src/boat.js` 及全套 UI 面板）**：
+  - 全部 90 张新资产精压打包仅 **`5.20 MB`**（整包 `dist/` **`96.36 MB`**，距 `120 MB` 预算仍有 `23.64 MB` 余量，PC 主入口 **`144.53 kB gzip < 250 kB`**）：
+    1. **6 张 v3.3 无缝 PBR 3D 场景材质（`public/assets/textures/ghibli/tex_*.jpg`）**：手绘蜜木铆钉栈桥板（`tex_timber_pier.jpg`）、滨海石板鹅卵石广场（`tex_cobble_plaza.jpg`）、阳光海岸细沙（`tex_sand_shore.jpg`）、陶瓦屋顶（`tex_roof_terracotta.jpg`）、滨海砌石墙（`tex_stone_wall.jpg`）与手绘水底焦散（`tex_water_caustics.jpg`）全部实装至 3D 城镇、海床与着色器；
+    2. **53 枚透明水彩豪华 UI 图标（`public/assets/icons/{furniture,goods,fleet,crests,cosmetics,achievements}/`）**：16 件家具图标全量替换「阳光房/家具工坊（`H`）」emoji；4 枚 PM3 顶级商品图标上线商贸行情；6 件主帆/货舱改装件、2 艘作业渔船（`f1_trawler / f2_coldchain`）与 2 位总管头像上线造船坞与总管页；6 枚水彩主帆纹章同步 UI 与东港 3D 双桅商船主帆；6 枚成就章节徽章上线「36 成就手账」；3 枚海域祝福徽章上线「泻湖修复」；
+    3. **8 枚衣橱与船漆图标 + 3 张主角四季服饰立绘 + 5 张主视觉与四季彩绘（`public/assets/portraits/player/player_*.png`、`public/assets/ui/key_art/`）**：首屏加载帘升级全幅吉卜力主视觉 `key_art_stillwater_hero.jpg`；「设置」抽屉新增 **4 套主角服饰实时换装头像**、**4 款小木船实时 3D 船漆换色**与 **4 张四季水彩明信片点击切季画廊**；
+    4. **5 张 UI 大插画 + 18 张叙事手账与信物资产（`public/assets/ui/{postcard_*,stillwater_island_map}.jpg`、`public/assets/ui/story/`、`public/assets/icons/keepsakes/`）**：全岛地图（`M`）升级为 Codex 手绘羊皮纸静水全岛插画叠加实时玩家/小船金标；「早安明信片」新增春夏秋冬水彩顶栏插画；公告板「七日初逢手账」与「邻里羁绊」全面接入 6 张故事插画板、7 位居民传世信物与 5 枚群岛秘藏遗迹图标。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（43/43）= **57/57 全绿**；`npm run build` 零警告通过（PC 主入口 `144.53 kB gzip < 250 kB`，`dist/` `96.36 MB < 120 MB`）；`verify-v32-ecology-browser.mjs`（18/18 物种 / 57 实例 / 0 报错）与实机交互浏览器 QA（实测 45° 对角视角、左键点击划船、左键点击栈桥步行、手绘全岛地图、16 家具图标、6 成就章、衣橱与船漆，50 个网络请求 0 个失败、0 断图、0 报错）全部一次通过。
+
 ## [v3.2.6] - 2026-12-03（紧急热修：恢复全部 3D 风吹草地、彻底消除树冠穿模与远景“光秃树干”、移除高开销 Bloom 恢复丝滑原生 60fps）
 - **根因定位与四项核心修复（`src/main.js`、`src/core/glbLoader.js`、`src/town/foliageAndProps.js`、`art_pipeline/blender_ag/build_ghibli_fluffy_trees_v2.py`、`src/atmosphere.js`、`src/environment.js`）**：
   1. **全部草地瞬间回归 + 恢复原生 60fps 锐利画质**：`src/grass.js` 原本以 `renderTarget === null` 判断跳过离屏水下折射渲染，新增 `EffectComposer / UnrealBloomPass` 后每帧均为离屏缓冲导致整岛草地被隐藏且增加 10+ 趟全屏模糊拖慢帧率；现已彻底移除 `EffectComposer / Bloom` 回到原生硬件 MSAA 直出与锐利 `ACESFilmicToneMapping`，全岛风吹草地与野花 100% 回归、帧率回到满帧 60fps；

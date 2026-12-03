@@ -29,6 +29,14 @@ const LEG_MODE_LABELS = {
   restock: '原料补货回本岛（可留仓不卖）',
 };
 
+export function renderSailCrestArt(crestId, size = 28) {
+  const c = SHIP_CRESTS_BY_ID[crestId] || SHIP_CRESTS_BY_ID.crest_stillwater_wave;
+  if (c?.icon) {
+    return `<img class="eco-crest-img" src="${c.icon}" width="${size}" height="${size}" alt="${c.nameZh}" loading="lazy" />`;
+  }
+  return renderSailCrestSvg(crestId, size);
+}
+
 export function renderSailCrestSvg(crestId, size = 28) {
   const c = SHIP_CRESTS_BY_ID[crestId] || SHIP_CRESTS_BY_ID.crest_stillwater_wave;
   let glyph = `<path d="M7 18 C11 13, 15 13, 19 18 C22 21, 25 21, 28 17" fill="none" stroke="${c.accent}" stroke-width="2.6" stroke-linecap="round"/><path d="M9 23 C13 19, 17 19, 21 23" fill="none" stroke="${c.accent}" stroke-width="2" stroke-linecap="round"/>`;
@@ -69,7 +77,7 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
       return `
         <button class="eco-auto-ship-tab ${s.slot === selectedShipSlot ? 'active' : ''} ${!s.unlocked ? 'locked' : ''}"
           data-act="select-ship" data-slot="${s.slot}" type="button">
-          ${renderSailCrestSvg(sExt?.mods?.crestId || 'crest_stillwater_wave', 22)}
+          ${renderSailCrestArt(sExt?.mods?.crestId || 'crest_stillwater_wave', 24)}
           <div>
             <div class="eco-auto-ship-name">${s.slot}号 · ${s.nameZh}</div>
             <div class="eco-auto-ship-state">
@@ -104,7 +112,7 @@ export function renderAutoRoutePanel({ econ, economyEngine, selectedShipSlot = 1
       <div class="eco-auto-card">
         <div class="eco-auto-head">
           <div class="eco-auto-title-wrap">
-            ${renderSailCrestSvg(ext?.mods?.crestId || 'crest_stillwater_wave', 34)}
+            ${renderSailCrestArt(ext?.mods?.crestId || 'crest_stillwater_wave', 36)}
             <div>
               <div class="eco-auto-title">${activeShip.nameZh} · <span>${hull?.titleZh || '商船'}</span></div>
               <div class="eco-muted">${hull?.descZh || ''}</div>
@@ -219,7 +227,7 @@ export function renderShipyardModsPanel({ econ, economyEngine, selectedShipSlot 
       return `
         <button class="eco-auto-ship-tab ${s.slot === selectedShipSlot ? 'active' : ''}"
           data-act="select-ship" data-slot="${s.slot}" type="button">
-          ${renderSailCrestSvg(sExt?.mods?.crestId || 'crest_stillwater_wave', 22)}
+          ${renderSailCrestArt(sExt?.mods?.crestId || 'crest_stillwater_wave', 24)}
           <div>
             <div class="eco-auto-ship-name">${s.slot}号 · ${s.nameZh}</div>
             <div class="eco-auto-ship-state">${s.unlocked ? '可换装' : '未解锁'}</div>
@@ -251,8 +259,11 @@ export function renderShipyardModsPanel({ econ, economyEngine, selectedShipSlot 
       return `
         <div class="eco-mod-card ${equipped ? 'is-equipped' : ''}">
           <div class="eco-mod-top">
-            <span class="eco-mod-slot-tag">${m.slot === 'sail' ? '⛵ 主帆槽' : '📦 货舱槽'}</span>
-            <b>${m.nameZh}</b>
+            ${m.icon ? `<img class="eco-mod-icon" src="${m.icon}" alt="${m.nameZh}" loading="lazy" />` : ''}
+            <div>
+              <span class="eco-mod-slot-tag">${m.slot === 'sail' ? '主帆槽' : '货舱槽'}</span>
+              <b>${m.nameZh}</b>
+            </div>
           </div>
           <div class="eco-mod-desc">${m.descZh}</div>
           <div class="eco-mod-foot">
@@ -279,7 +290,7 @@ export function renderShipyardModsPanel({ econ, economyEngine, selectedShipSlot 
       return `
         <button type="button" class="eco-crest-chip ${equipped ? 'active' : ''} ${owned ? '' : 'locked'}"
           data-act="equip-mod" data-slot="${activeShip.slot}" data-kind="crest" data-mod="${c.id}" ${owned ? '' : 'disabled'}>
-          ${renderSailCrestSvg(c.id, 30)}
+          ${renderSailCrestArt(c.id, 34)}
           <span>${c.nameZh}</span>
           <small>${equipped ? '已绘上主帆' : owned ? '点击换绘' : '商馆Lv.5解锁'}</small>
         </button>

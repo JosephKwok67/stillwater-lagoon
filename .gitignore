@@ -24,3 +24,6 @@ Thumbs.db
 *.log
 __pycache__/
 *.pyc
+.ohmygame/
+canvas/
+ohmygame.json

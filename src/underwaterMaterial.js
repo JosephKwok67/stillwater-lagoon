@@ -30,10 +30,14 @@ export function applyLagoonMaterialShader(
     wetline = true,
     splatTexture = null,
     cobbleTexture = null,
+    sandTexture = null,
+    causticsTexture = null,
     splatBounds = null,
   } = {}
 ) {
   const hasSplat = Boolean(splatTexture);
+  const hasSandTex = Boolean(sandTexture);
+  const hasCausticsTex = Boolean(causticsTexture);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = underwaterSharedUniforms.uTime;
     shader.uniforms.uCausticsIntensity = underwaterSharedUniforms.uCausticsIntensity;
@@ -56,6 +60,12 @@ export function applyLagoonMaterialShader(
           (splatBounds?.maxZ ?? 180) - (splatBounds?.minZ ?? -180)
         ),
       };
+    }
+    if (hasSandTex) {
+      shader.uniforms.uSandMap = { value: sandTexture };
+    }
+    if (hasCausticsTex) {
+      shader.uniforms.uCausticsMap = { value: causticsTexture };
     }
 
     shader.vertexShader = shader.vertexShader
@@ -137,14 +147,18 @@ export function applyLagoonMaterialShader(
       `
       : '';
 
-    const splatUniformDecl = hasSplat
-      ? `
+    const splatUniformDecl = `${
+      hasSplat
+        ? `
         uniform sampler2D uSplatMap;
         uniform sampler2D uCobbleMap;
         uniform vec2 uSplatMin;
         uniform vec2 uSplatSpan;
       `
-      : '';
+        : ''
+    }${hasSandTex ? '\n        uniform sampler2D uSandMap;' : ''}${
+      hasCausticsTex ? '\n        uniform sampler2D uCausticsMap;' : ''
+    }`;
 
     const splatSnippet = hasSplat
       ? `
@@ -186,7 +200,12 @@ export function applyLagoonMaterialShader(
             // B: Warm coastal golden sand near water -> sunlit weathered coastal granite on steep/high cliffs
             float slopeAmt = clamp(1.0 - vLagoonWorldNormal.y, 0.0, 1.0);
             float rockMix = clamp(smoothstep(1.35, 3.6, vLagoonWorldPos.y) + smoothstep(0.15, 0.36, slopeAmt), 0.0, 1.0);
-            vec3 sandCol = mix(vec3(0.66, 0.58, 0.36), vec3(0.76, 0.68, 0.45), microN);
+            ${
+              hasSandTex
+                ? `vec3 sandSamp = texture2D(uSandMap, vLagoonWorldPos.xz * 0.22).rgb;
+            vec3 sandCol = mix(vec3(0.66, 0.58, 0.36), sandSamp * vec3(0.95, 0.90, 0.78), 0.68);`
+                : `vec3 sandCol = mix(vec3(0.66, 0.58, 0.36), vec3(0.76, 0.68, 0.45), microN);`
+            }
             vec3 rockCol = mix(vec3(0.28, 0.27, 0.23), vec3(0.45, 0.42, 0.35), macroN * 0.65 + microN * 0.35);
             vec3 sandRockCol = mix(sandCol, rockCol, rockMix);
 
@@ -280,6 +299,14 @@ export function applyLagoonMaterialShader(
           float depthFade = smoothstep(0.0, 0.22, subDepth) * exp(-subDepth * 0.42);
           float upFacing = smoothstep(0.0, 0.78, vLagoonWorldNormal.y);
           float c = causticPattern(vLagoonWorldPos.xz, uTime);
+          ${
+            hasCausticsTex
+              ? `vec2 cUvA = vLagoonWorldPos.xz * 0.14 + vec2(uTime * 0.028, uTime * 0.019);
+          vec2 cUvB = vLagoonWorldPos.xz * 0.19 - vec2(uTime * 0.021, -uTime * 0.025);
+          float texCaustic = (texture2D(uCausticsMap, cUvA).g + texture2D(uCausticsMap, cUvB).b) * 0.5;
+          c = mix(c, smoothstep(0.28, 0.88, texCaustic), 0.52);`
+              : ''
+          }
           vec3 causticColor = vec3(0.28, 0.85, 0.80);
           gl_FragColor.rgb += causticColor * c * depthFade * upFacing * 0.22 * uCausticsIntensity * uCausticsScale;
         }
@@ -289,7 +316,7 @@ export function applyLagoonMaterialShader(
   };
 
   material.customProgramCacheKey = () =>
-    `lagoon_v3_${causticsScale}_${swayAmount}_${isEmergentIslet ? 1 : 0}_${wetline ? 1 : 0}_${hasSplat ? 1 : 0}`;
+    `lagoon_v33_${causticsScale}_${swayAmount}_${isEmergentIslet ? 1 : 0}_${wetline ? 1 : 0}_${hasSplat ? 1 : 0}_${hasSandTex ? 1 : 0}_${hasCausticsTex ? 1 : 0}`;
 
   return material;
 }

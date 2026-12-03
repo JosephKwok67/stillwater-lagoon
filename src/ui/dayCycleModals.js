@@ -1,4 +1,4 @@
-import { PORTRAITS, getFishIconUrl } from '../core/assetRegistry.js';
+import { PORTRAITS, MORNING_POSTCARD_ARTS, getFishIconUrl } from '../core/assetRegistry.js';
 import { getStoryChapterForDay } from '../data/mainStoryArc.js';
 
 /**
@@ -10,6 +10,7 @@ import { getStoryChapterForDay } from '../data/mainStoryArc.js';
  */
 export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap, eventBus, onConfirmSleep }) {
   const postcardEl = document.getElementById('morning-postcard-modal');
+  const postcardBannerImgEl = document.getElementById('postcard-season-art');
   const postcardDayEl = document.getElementById('postcard-day-stamp');
   const postcardWeatherEl = document.getElementById('postcard-weather-badge');
   const postcardHotEl = document.getElementById('postcard-hot-fish');
@@ -46,6 +47,10 @@ export function createDayCycleModals({ gameState, gameClock, farmSystem, specMap
     openKind = 'postcard';
 
     const islandName = gameState.data.islandName || '静水泻湖';
+    if (postcardBannerImgEl) {
+      const seasonId = f.season?.seasonId || 'spring';
+      postcardBannerImgEl.src = MORNING_POSTCARD_ARTS[seasonId] || MORNING_POSTCARD_ARTS.spring;
+    }
     if (postcardDayEl) {
       const s = f.season;
       postcardDayEl.textContent = s

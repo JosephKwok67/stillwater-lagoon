@@ -2900,8 +2900,27 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   background: radial-gradient(circle at 50% 35%, #E7F5F0 0%, #CBE8E2 52%, #8BC3BD 100%);
   transition: opacity 0.42s ease, visibility 0.42s ease;
+}
+
+.loading-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+  filter: saturate(1.06) brightness(0.95);
+  pointer-events: none;
+}
+
+.loading-curtain .loading-card {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.93) 0%, rgba(248, 238, 216, 0.94) 100%);
+  backdrop-filter: blur(8px);
 }
 
 .loading-curtain.is-fading {
@@ -4869,4 +4888,227 @@ body.touch-ui-active .tutorial-guide {
 
 .save-io-status.hidden {
   display: none;
+}
+
+/* =========================================================================
+   Codex Deluxe Art Pack v3.3 — Postcards, Story Plates, Keepsakes, Cosmetics
+   ========================================================================= */
+.postcard-banner-wrap {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #D3AF7A;
+  margin-bottom: 10px;
+  box-shadow: 0 4px 12px rgba(68, 42, 16, 0.14);
+  background: #F6EAD2;
+}
+
+.postcard-season-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.35 / 1;
+  object-fit: cover;
+}
+
+.story-plate-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1.5px solid #D4B180;
+  margin-bottom: 7px;
+}
+
+.story-relics-strip {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #D8BA8E;
+}
+
+.story-relics-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5C3A1D;
+  margin-bottom: 6px;
+}
+
+.story-relics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.story-relic-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  background: #FFFBF0;
+  border: 1px solid #DEC296;
+  text-align: center;
+}
+
+.story-relic-chip img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.story-relic-chip span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #56381D;
+  line-height: 1.2;
+}
+
+.hub-bless-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hub-bless-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.hub-npc-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.hub-keepsake-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 999px;
+  background: #FAF0D8;
+  border: 1px solid #D4B27D;
+  font-size: 10.5px;
+  color: #5F3D1E;
+  opacity: 0.78;
+}
+
+.hub-keepsake-pill.is-earned {
+  background: #E8F7F2;
+  border-color: #469B8D;
+  color: #1B5E54;
+  opacity: 1;
+}
+
+.hub-keepsake-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.hub-keepsake-pill em {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.comp-chap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.comp-chap-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.comp-ach-crest {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.cosmetic-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.cosmetic-chip {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px 4px;
+  border-radius: 10px;
+  border: 1.5px solid #D3B383;
+  background: #FFFBF0;
+  color: #4E3219;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.cosmetic-chip:hover {
+  transform: translateY(-1px);
+  border-color: #359185;
+}
+
+.cosmetic-chip.active {
+  background: #E2F5F0;
+  border-color: #2B8579;
+  box-shadow: 0 0 0 2px rgba(43, 133, 121, 0.22);
+}
+
+.cosmetic-chip img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.season-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.season-gallery-card {
+  appearance: none;
+  position: relative;
+  padding: 0;
+  border: 1.5px solid #C8A474;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #F4E4C4;
+  cursor: pointer;
+}
+
+.season-gallery-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.season-gallery-card span {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 21, 10, 0.68);
+  color: #FFFDF6;
+  font-size: 10px;
+  font-weight: 700;
 }

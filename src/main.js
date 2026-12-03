@@ -23,7 +23,8 @@ import { createPlayerController } from './core/playerController.js';
 import { createFishingSystem } from './core/fishingSystem.js';
 import { createVoiceBlip } from './core/voiceBlip.js';
 import { createDialogueSystem } from './core/dialogueSystem.js';
-import { createCameraDirector } from './core/cameraDirector.js';
+import { createCameraDirector, DEFAULT_DIORAMA_YAW_DEG, DEFAULT_DIORAMA_FOV } from './core/cameraDirector.js';
+import { createClickToMoveController } from './core/clickToMove.js';
 import { createLazyPanel } from './core/lazyPanel.js';
 import { createGameClock } from './core/clock.js';
 import { createShopAndModals } from './ui/shopAndModals.js';
@@ -43,6 +44,8 @@ import {
   BAIT_CATALOG,
   PORTRAITS,
   MODEL_PATHS,
+  COSMETIC_OUTFITS,
+  BOAT_PAINTS,
   syncDeliveredFishIcons,
   getFishIconUrl,
   getRodSpec,
@@ -106,7 +109,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.2, 680);
+const camera = new THREE.PerspectiveCamera(DEFAULT_DIORAMA_FOV, window.innerWidth / window.innerHeight, 0.25, 760);
 
 // Load full 360m × 360m Stillwater Isle 16-bit heightmap, linear splatmap & lot coordinates BEFORE world build!
 const [{ buildTownNpcs }] = await Promise.all([import('./npcs.js'), loadIslandWorldData()]);
@@ -928,6 +931,19 @@ import('./town/plazaDecor.js').then(({ createPlazaDecor }) => {
   plazaDecor = createPlazaDecor({ town, gameState, eventBus, interactionSystem, showToast,
     canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq() });
 }).catch(panelError);
+
+const clickToMove = createClickToMoveController({
+  scene,
+  camera,
+  canvas,
+  town,
+  boat,
+  water,
+  gameState,
+  playerController,
+  cameraDirector,
+  isBlocked: () => loadingCurtain.isVisible() || isBusyModalOrSeq(),
+});
 
 const touchControls = createTouchControls({
   gameState,
@@ -1815,7 +1831,7 @@ btnTown?.addEventListener('click', () => {
 
 document.getElementById('btn-reset-cam')?.addEventListener('click', () => {
   uiModals.closeAquariumView();
-  cameraDirector.state.targetYawDeg = 0;
+  cameraDirector.state.targetYawDeg = DEFAULT_DIORAMA_YAW_DEG;
   cameraDirector.setMode(
     gameState.data.insideBuildingId ? 'indoor' : gameState.data.playerMode === 'walking' ? 'walking' : 'boat'
   );
@@ -1899,6 +1915,79 @@ pitchSlider?.addEventListener('input', (e) => {
 document.getElementById('ctrl-companion')?.addEventListener('change', (e) => {
   companion.setVisible(e.target.checked);
 });
+
+// Deluxe Codex Cosmetic Wardrobe (4 Outfits + 3 Seasonal Player Portraits) & 4 Live 3D Boat Paints
+const hudPlayerAvatarEl = document.getElementById('hud-player-avatar');
+const outfitPickerEl = document.getElementById('outfit-picker-grid');
+const boatPaintPickerEl = document.getElementById('boat-paint-picker-grid');
+let activeOutfitId = localStorage.getItem('stillwater_outfit_id') || 'outfit_straw_denim';
+let activeBoatPaintId = localStorage.getItem('stillwater_boat_paint_id') || 'paint_coral_wood';
+
+function applyCosmeticOutfit(outfitId, notify = false) {
+  const spec = COSMETIC_OUTFITS.find((o) => o.id === outfitId) || COSMETIC_OUTFITS[0];
+  activeOutfitId = spec.id;
+  try { localStorage.setItem('stillwater_outfit_id', spec.id); } catch (_) {}
+  if (hudPlayerAvatarEl && spec.portrait) hudPlayerAvatarEl.src = spec.portrait;
+  outfitPickerEl?.querySelectorAll('[data-outfit-id]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.outfitId === spec.id);
+  });
+  if (notify) {
+    showToast({ text: `已换上「${spec.nameZh}」！`, portrait: 'player', mood: 'happy' });
+  }
+}
+
+function applyBoatPaint(paintId, notify = false) {
+  const spec = BOAT_PAINTS.find((p) => p.id === paintId) || BOAT_PAINTS[0];
+  activeBoatPaintId = spec.id;
+  try { localStorage.setItem('stillwater_boat_paint_id', spec.id); } catch (_) {}
+  boat.setHullPaint?.(spec.hullHex, spec.trimHex);
+  boatPaintPickerEl?.querySelectorAll('[data-paint-id]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.paintId === spec.id);
+  });
+  if (notify) {
+    showToast({ text: `小木船已焕新「${spec.nameZh}」！`, portrait: 'player', mood: 'happy' });
+  }
+}
+
+if (outfitPickerEl) {
+  outfitPickerEl.innerHTML = COSMETIC_OUTFITS.map(
+    (o) => `
+      <button class="cosmetic-chip ${o.id === activeOutfitId ? 'active' : ''}" data-outfit-id="${o.id}" type="button" title="${o.nameZh}">
+        <img src="${o.icon}" alt="${o.nameZh}" loading="lazy" />
+        <span>${o.nameZh.slice(0, 4)}</span>
+      </button>`
+  ).join('');
+  outfitPickerEl.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-outfit-id]');
+    if (btn) applyCosmeticOutfit(btn.dataset.outfitId, true);
+  });
+}
+
+if (boatPaintPickerEl) {
+  boatPaintPickerEl.innerHTML = BOAT_PAINTS.map(
+    (p) => `
+      <button class="cosmetic-chip ${p.id === activeBoatPaintId ? 'active' : ''}" data-paint-id="${p.id}" type="button" title="${p.nameZh}">
+        <img src="${p.icon}" alt="${p.nameZh}" loading="lazy" />
+        <span>${p.nameZh.slice(0, 4)}</span>
+      </button>`
+  ).join('');
+  boatPaintPickerEl.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-paint-id]');
+    if (btn) applyBoatPaint(btn.dataset.paintId, true);
+  });
+}
+
+document.querySelectorAll('.season-gallery-card[data-season-preview]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetSeason = btn.dataset.seasonPreview || 'auto';
+    gameState.setVisualSeasonOverride?.(targetSeason);
+    syncSeasonVisuals(false);
+    showToast({ text: `已切换四季画风预览！`, portrait: 'player', mood: 'happy' });
+  });
+});
+
+applyCosmeticOutfit(activeOutfitId, false);
+applyBoatPaint(activeBoatPaintId, false);
 
 // v3.0.0 Custom Island Name Signature, Cross-Device Save Code & Aerial Flyover Replay
 const hudIslandTitleEl = document.getElementById('hud-island-title');
@@ -2239,6 +2328,7 @@ function renderFrame(dt, elapsed) {
   }
 
   playerController.getActorWorldPos(actorPosTmp);
+  clickToMove.update(dt, elapsed);
   townNpcs.update(dt, elapsed, actorPosTmp, gameState.data.clock.minuteOfDay);
   plazaDecor?.updateNight(atmosphere.state.nightGlow);
 

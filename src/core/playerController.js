@@ -36,12 +36,51 @@ export function createPlayerController({
 
   const keys = { w: false, s: false, a: false, d: false, shift: false };
   const virtualInput = { x: 0, z: 0, run: false };
+  const clickMove = {
+    active: false,
+    target: new THREE.Vector3(),
+    run: false,
+    stuckTime: 0,
+    lastDist: Infinity,
+  };
+
+  function clearMoveTarget() {
+    clickMove.active = false;
+    clickMove.run = false;
+    clickMove.stuckTime = 0;
+    clickMove.lastDist = Infinity;
+  }
+
+  function setMoveTarget(worldPos, run = false) {
+    if (!worldPos) return;
+    clickMove.target.set(worldPos.x, worldPos.y || 0, worldPos.z);
+    clickMove.active = true;
+    clickMove.run = Boolean(run);
+    clickMove.stuckTime = 0;
+    clickMove.lastDist = Math.hypot(
+      clickMove.target.x - walkerState.pos.x,
+      clickMove.target.z - walkerState.pos.z
+    );
+  }
+
   const onKey = (down) => (e) => {
     const c = e.code;
-    if (c === 'KeyW' || c === 'ArrowUp') keys.w = down;
-    if (c === 'KeyS' || c === 'ArrowDown') keys.s = down;
-    if (c === 'KeyA' || c === 'ArrowLeft') keys.a = down;
-    if (c === 'KeyD' || c === 'ArrowRight') keys.d = down;
+    if (c === 'KeyW' || c === 'ArrowUp') {
+      keys.w = down;
+      if (down) clearMoveTarget();
+    }
+    if (c === 'KeyS' || c === 'ArrowDown') {
+      keys.s = down;
+      if (down) clearMoveTarget();
+    }
+    if (c === 'KeyA' || c === 'ArrowLeft') {
+      keys.a = down;
+      if (down) clearMoveTarget();
+    }
+    if (c === 'KeyD' || c === 'ArrowRight') {
+      keys.d = down;
+      if (down) clearMoveTarget();
+    }
     if (c === 'ShiftLeft' || c === 'ShiftRight') keys.shift = down;
   };
   window.addEventListener('keydown', onKey(true));
@@ -51,6 +90,7 @@ export function createPlayerController({
     keys.w = keys.s = keys.a = keys.d = keys.shift = false;
     virtualInput.x = 0;
     virtualInput.z = 0;
+    clearMoveTarget();
     boat.clearKeys();
   }
 
@@ -58,10 +98,12 @@ export function createPlayerController({
     virtualInput.x = clamp(x, -1, 1);
     virtualInput.z = clamp(z, -1, 1);
     virtualInput.run = Boolean(run);
+    if (Math.hypot(virtualInput.x, virtualInput.z) > 0.05) clearMoveTarget();
   }
 
   function disembarkAtDock(dock) {
     if (transition.active) return;
+    clearMoveTarget();
 
     const worldPos = new THREE.Vector3();
     playerAvatar.root.getWorldPosition(worldPos);
@@ -93,7 +135,7 @@ export function createPlayerController({
     }
 
     eventBus.emit('ui:toast', {
-      text: `已停靠「${dock.nameZh}」，WASD 漫步小镇 · 靠近房门按 E 推门进屋`,
+      text: `已停靠「${dock.nameZh}」，左键点击地面漫步小镇 · 右键拖动旋转视角 · 靠近房门按 E 推门进屋`,
       portrait: 'dog',
       mood: 'happy',
     });
@@ -101,6 +143,7 @@ export function createPlayerController({
 
   function boardBoat() {
     if (transition.active) return;
+    clearMoveTarget();
 
     const targetPos = new THREE.Vector3();
     boat.seatMount.getWorldPosition(targetPos);
@@ -117,7 +160,7 @@ export function createPlayerController({
     gameState.setInsideBuilding(null);
     gameState.setPlayerMode('sailing');
     eventBus.emit('ui:toast', {
-      text: '已登船出海！按住 Space 蓄力抛竿钓鱼 · 靠码头按 E 上岸',
+      text: '已登船出海！左键点击水面划船 · 按住 Space 蓄力抛竿钓鱼 · 靠码头按 E 上岸',
       portrait: 'player',
       mood: 'happy',
     });
@@ -125,6 +168,7 @@ export function createPlayerController({
 
   function warpToHomeDock() {
     transition.active = false;
+    clearMoveTarget();
     const homeDock = town.docks[0];
     boat.state.pos.copy(homeDock.boatMoorPos);
     boat.state.yaw = homeDock.boatMoorYaw;
@@ -152,6 +196,7 @@ export function createPlayerController({
 
   function teleportWalkerTo(x, z, yaw = Math.PI) {
     transition.active = false;
+    clearMoveTarget();
     const y = town.getWalkableElevation(x, z);
     if (gameState.data.playerMode !== 'walking') {
       const homeDock = town.docks[0];
@@ -173,6 +218,8 @@ export function createPlayerController({
 
   function teleportBoatTo(x, z, yaw = 0.42) {
     transition.active = false;
+    clearMoveTarget();
+    boat.clearSailTarget?.();
     boat.state.pos.set(x, 0, z);
     boat.state.yaw = yaw;
     boat.state.speed = 0;
@@ -204,6 +251,9 @@ export function createPlayerController({
     teleportBoatTo,
     clearKeys,
     setVirtualInput,
+    setMoveTarget,
+    clearMoveTarget,
+    getMoveTarget: () => (clickMove.active ? clickMove.target : null),
     getActorWorldPos,
 
     update(dt, elapsedTime, cameraYawDeg, inputLocked = false, fishingActive = false, extraColliders = null) {
@@ -248,11 +298,14 @@ export function createPlayerController({
 
       let moveX = 0;
       let moveZ = 0;
+      let usingClickMove = false;
+      let clickDist = 0;
       if (!inputLocked && !fishingActive) {
         const inX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + virtualInput.x;
         const inZ = (keys.s ? 1 : 0) - (keys.w ? 1 : 0) + virtualInput.z;
         const len = Math.hypot(inX, inZ);
         if (len > 0.05) {
+          clearMoveTarget();
           const mag = Math.min(1, len);
           const nx = (inX / len) * mag;
           const nz = (inZ / len) * mag;
@@ -261,15 +314,30 @@ export function createPlayerController({
           const sinY = Math.sin(yawRad);
           moveX = nx * cosY + nz * sinY;
           moveZ = -nx * sinY + nz * cosY;
+        } else if (clickMove.active) {
+          const dx = clickMove.target.x - walkerState.pos.x;
+          const dz = clickMove.target.z - walkerState.pos.z;
+          clickDist = Math.hypot(dx, dz);
+          if (clickDist <= 0.34) {
+            clearMoveTarget();
+          } else {
+            moveX = dx / clickDist;
+            moveZ = dz / clickDist;
+            usingClickMove = true;
+          }
         }
+      } else if (clickMove.active) {
+        clearMoveTarget();
       }
 
       const moving = Math.hypot(moveX, moveZ) > 0.05;
       walkerState.isMoving = moving;
-      walkerState.running = moving && (keys.shift || virtualInput.run) && !gameState.data.insideBuildingId;
+      const wantClickRun = usingClickMove && clickMove.run && clickDist > 1.35;
+      walkerState.running = moving && (keys.shift || virtualInput.run || wantClickRun) && !gameState.data.insideBuildingId;
       const maxSpeed = walkerState.running ? 4.35 : gameState.data.insideBuildingId ? 2.15 : 2.85;
       const walkBoost = gameState.data.insideBuildingId ? 0 : getDailyCookingBuff(gameState.data, 'walk');
-      const targetSpeed = moving ? maxSpeed * (1 + walkBoost) : 0;
+      const arriveEase = usingClickMove && clickDist < 1.1 ? clamp(clickDist / 1.1, 0.42, 1.0) : 1.0;
+      const targetSpeed = moving ? maxSpeed * (1 + walkBoost) * arriveEase : 0;
       walkerState.speed = THREE.MathUtils.lerp(walkerState.speed, targetSpeed, clamp(clampedDt * 12, 0, 1));
 
       if (moving) {
@@ -293,6 +361,22 @@ export function createPlayerController({
         }
 
         town.resolveLandCollisions(walkerState.pos, 0.27, extraColliders);
+
+        if (usingClickMove) {
+          const newDist = Math.hypot(
+            clickMove.target.x - walkerState.pos.x,
+            clickMove.target.z - walkerState.pos.z
+          );
+          if (newDist <= 0.36) {
+            clearMoveTarget();
+          } else if (clickMove.lastDist - newDist < 0.014) {
+            clickMove.stuckTime += clampedDt;
+            if (clickMove.stuckTime > 0.48) clearMoveTarget();
+          } else {
+            clickMove.stuckTime = 0;
+            clickMove.lastDist = newDist;
+          }
+        }
       }
 
       const targetY = town.getWalkableElevation(walkerState.pos.x, walkerState.pos.z);

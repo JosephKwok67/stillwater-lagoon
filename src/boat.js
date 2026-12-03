@@ -285,7 +285,7 @@ function buildRowboatHull(woodTex) {
   rodGroup.add(reel);
   hullGroup.add(rodGroup);
 
-  return { hullGroup, lanternLight, restingRod: rodGroup };
+  return { hullGroup, lanternLight, restingRod: rodGroup, redHullMat, creamTrimMat };
 }
 
 /**
@@ -468,7 +468,7 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
   const boatVisual = new THREE.Group();
   boatRoot.add(boatVisual);
 
-  const { hullGroup, lanternLight, restingRod } = buildRowboatHull(woodTex);
+  const { hullGroup, lanternLight, restingRod, redHullMat, creamTrimMat } = buildRowboatHull(woodTex);
   boatVisual.add(hullGroup);
 
   // Standardized seat mount: rotates standard +Z character forward to align with boat +X bow!
@@ -516,12 +516,48 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
     right: false,
   };
 
+  const sailTarget = {
+    active: false,
+    pos: new THREE.Vector3(),
+    stuckTime: 0,
+    lastDist: Infinity,
+  };
+
+  function clearSailTarget() {
+    sailTarget.active = false;
+    sailTarget.stuckTime = 0;
+    sailTarget.lastDist = Infinity;
+  }
+
+  function setSailTarget(worldPos) {
+    if (!worldPos) return;
+    sailTarget.pos.set(worldPos.x, 0, worldPos.z);
+    sailTarget.active = true;
+    sailTarget.stuckTime = 0;
+    sailTarget.lastDist = Math.hypot(
+      sailTarget.pos.x - state.pos.x,
+      sailTarget.pos.z - state.pos.z
+    );
+  }
+
   const onKey = (down) => (e) => {
     const code = e.code;
-    if (code === 'KeyW' || code === 'ArrowUp') keys.forward = down;
-    if (code === 'KeyS' || code === 'ArrowDown') keys.backward = down;
-    if (code === 'KeyA' || code === 'ArrowLeft') keys.left = down;
-    if (code === 'KeyD' || code === 'ArrowRight') keys.right = down;
+    if (code === 'KeyW' || code === 'ArrowUp') {
+      keys.forward = down;
+      if (down) clearSailTarget();
+    }
+    if (code === 'KeyS' || code === 'ArrowDown') {
+      keys.backward = down;
+      if (down) clearSailTarget();
+    }
+    if (code === 'KeyA' || code === 'ArrowLeft') {
+      keys.left = down;
+      if (down) clearSailTarget();
+    }
+    if (code === 'KeyD' || code === 'ArrowRight') {
+      keys.right = down;
+      if (down) clearSailTarget();
+    }
   };
   window.addEventListener('keydown', onKey(true));
   window.addEventListener('keyup', onKey(false));
@@ -547,6 +583,33 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
     setVirtualInput(steer = 0, throttle = 0) {
       virtualInput.steer = clamp(steer, -1, 1);
       virtualInput.throttle = clamp(throttle, -1, 1);
+      if (Math.abs(virtualInput.steer) > 0.05 || Math.abs(virtualInput.throttle) > 0.05) {
+        clearSailTarget();
+      }
+    },
+
+    setSailTarget,
+    clearSailTarget,
+    getSailTarget: () => (sailTarget.active ? sailTarget.pos : null),
+
+    setHullPaint(hullHex = 0xc84b34, trimHex = 0xf1e5ce) {
+      if (redHullMat) redHullMat.color.setHex(hullHex);
+      if (creamTrimMat) creamTrimMat.color.setHex(trimHex);
+      if (glbBoatRoot) {
+        const tint = new THREE.Color(hullHex);
+        // Subtle painterly hue tint on outer painted strakes of the GLB rowboat while preserving wood grain
+        const isDefaultCoral = hullHex === 0xc84b34;
+        glbBoatRoot.traverse((ch) => {
+          if (!ch.isMesh || !ch.material) return;
+          const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+          for (const m of mats) {
+            const n = String(m.name || ch.name || '').toLowerCase();
+            if (n.includes('hull') || n.includes('red') || n.includes('paint') || n.includes('body')) {
+              m.color.setHex(isDefaultCoral ? 0xffffff : hullHex).lerp(new THREE.Color(0xffffff), isDefaultCoral ? 0 : 0.38);
+            }
+          }
+        });
+      }
     },
 
     /**
@@ -587,6 +650,7 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         state.moorTargetPos = null;
         state.moorTargetYaw = null;
       } else {
+        clearSailTarget();
         state.speed = 0;
         state.angVel = 0;
         wasRowing = false;
@@ -595,10 +659,12 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
     setFishingActive(active) {
       state.fishingActive = Boolean(active);
+      if (active) clearSailTarget();
       if (restingRod) restingRod.visible = !active;
     },
 
     moorAt(pos, yaw, instant = false) {
+      clearSailTarget();
       const target =
         typeof pos?.clone === 'function'
           ? pos.clone()
@@ -617,6 +683,7 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
     clearKeys() {
       keys.forward = keys.backward = keys.left = keys.right = false;
+      clearSailTarget();
     },
 
     update(dt, elapsedTime, colliders, addRipple, nightGlow = 0.25, controlsEnabled = true) {
@@ -625,8 +692,39 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       const canRow = state.occupied && controlsEnabled && !state.fishingActive;
       const keyThrottle = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
       const keySteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-      const throttle = canRow ? clamp(keyThrottle + virtualInput.throttle, -1, 1) : 0;
-      const steer = canRow ? clamp(keySteer + virtualInput.steer, -1, 1) : 0;
+      const manualThrottle = clamp(keyThrottle + virtualInput.throttle, -1, 1);
+      const manualSteer = clamp(keySteer + virtualInput.steer, -1, 1);
+      const hasManual = Math.abs(manualThrottle) > 0.08 || Math.abs(manualSteer) > 0.08;
+
+      let throttle = 0;
+      let steer = 0;
+      let usingSailTarget = false;
+      if (canRow) {
+        if (hasManual) {
+          clearSailTarget();
+          throttle = manualThrottle;
+          steer = manualSteer;
+        } else if (sailTarget.active) {
+          const dx = sailTarget.pos.x - state.pos.x;
+          const dz = sailTarget.pos.z - state.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 1.35) {
+            clearSailTarget();
+          } else {
+            const desiredYaw = Math.atan2(-dz, dx);
+            let yawDiff = desiredYaw - state.yaw;
+            while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+            while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+            steer = clamp(yawDiff * 1.85, -1, 1);
+            const align = Math.cos(yawDiff);
+            const distScale = clamp(dist / 3.4, 0.36, 1.0);
+            throttle = align > 0.15 ? distScale * Math.max(0.48, align) : 0.22;
+            usingSailTarget = true;
+          }
+        }
+      } else if (sailTarget.active) {
+        clearSailTarget();
+      }
       const activeInput = Math.abs(throttle) > 0.08 || Math.abs(steer) > 0.08;
 
       if (!state.occupied && state.moorTargetPos) {
@@ -699,6 +797,22 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
             state.pos.x = c.x + nx * minDist;
             state.pos.z = c.z + nz * minDist;
             state.speed *= 0.65;
+          }
+        }
+
+        if (usingSailTarget) {
+          const newDist = Math.hypot(
+            sailTarget.pos.x - state.pos.x,
+            sailTarget.pos.z - state.pos.z
+          );
+          if (newDist < 1.35) {
+            clearSailTarget();
+          } else if (sailTarget.lastDist - newDist < 0.025) {
+            sailTarget.stuckTime += clampedDt;
+            if (sailTarget.stuckTime > 0.85) clearSailTarget();
+          } else {
+            sailTarget.stuckTime = 0;
+            sailTarget.lastDist = newDist;
           }
         }
       }

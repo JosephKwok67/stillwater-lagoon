@@ -5,12 +5,12 @@
  */
 
 export const ACHIEVEMENT_CHAPTERS = [
-  { id: 'fishing', titleZh: '🎣 垂钓与图鉴', color: '#2b8a80' },
-  { id: 'life', titleZh: '🌾 菜地、料理与家园', color: '#5c913b' },
-  { id: 'industry', titleZh: '🏭 工坊、干船坞与三礁', color: '#c86a2c' },
-  { id: 'maritime', titleZh: '⛵ 舰队、改装与远洋', color: '#3b6ea5' },
-  { id: 'guilds', titleZh: '🏛️ 酒馆、商馆与总管', color: '#8a529c' },
-  { id: 'community', titleZh: '❤️ 邻里、四季与传奇', color: '#d45542' },
+  { id: 'fishing', titleZh: '垂钓与图鉴', iconUrl: './assets/icons/achievements/chap_fishing.png', color: '#2b8a80' },
+  { id: 'life', titleZh: '菜地、料理与家园', iconUrl: './assets/icons/achievements/chap_life.png', color: '#5c913b' },
+  { id: 'industry', titleZh: '工坊、干船坞与三礁', iconUrl: './assets/icons/achievements/chap_industry.png', color: '#c86a2c' },
+  { id: 'maritime', titleZh: '舰队、改装与远洋', iconUrl: './assets/icons/achievements/chap_maritime.png', color: '#3b6ea5' },
+  { id: 'guilds', titleZh: '酒馆、商馆与总管', iconUrl: './assets/icons/achievements/chap_guilds.png', color: '#8a529c' },
+  { id: 'community', titleZh: '邻里、四季与传奇', iconUrl: './assets/icons/achievements/chap_community.png', color: '#d45542' },
 ];
 
 function num(v) {

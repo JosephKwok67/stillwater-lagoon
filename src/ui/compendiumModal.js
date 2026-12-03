@@ -7,6 +7,7 @@ import { ACHIEVEMENT_CHAPTERS, evaluateAchievements } from '../data/achievements
 
 export function renderCompendiumAchievementsMarkup(gameStateData, activeChapter = 'ALL') {
   const report = evaluateAchievements(gameStateData);
+  const chapById = Object.fromEntries(ACHIEVEMENT_CHAPTERS.map((c) => [c.id, c]));
   const filtered =
     activeChapter === 'ALL'
       ? report.items
@@ -17,15 +18,22 @@ export function renderCompendiumAchievementsMarkup(gameStateData, activeChapter 
     ...ACHIEVEMENT_CHAPTERS.map((ch) => {
       const chItems = report.items.filter((i) => i.chapter === ch.id);
       const chDone = chItems.filter((i) => i.unlocked).length;
-      return `<button class="comp-chap-btn ${activeChapter === ch.id ? 'active' : ''}" data-comp-chap="${ch.id}" type="button">${ch.titleZh} (${chDone}/${chItems.length})</button>`;
+      const chapIcon = ch.iconUrl
+        ? `<img class="comp-chap-img" src="${ch.iconUrl}" alt="${ch.titleZh}" loading="lazy" />`
+        : '';
+      return `<button class="comp-chap-btn ${activeChapter === ch.id ? 'active' : ''}" data-comp-chap="${ch.id}" type="button">${chapIcon}<span>${ch.titleZh} (${chDone}/${chItems.length})</span></button>`;
     }),
   ].join('');
 
   const cardsHtml = filtered
-    .map(
-      (a) => `
+    .map((a) => {
+      const ch = chapById[a.chapter];
+      const iconHtml = ch?.iconUrl
+        ? `<img class="comp-ach-crest" src="${ch.iconUrl}" alt="${a.titleZh}" loading="lazy" />`
+        : a.icon;
+      return `
       <div class="comp-ach-card ${a.unlocked ? 'is-unlocked' : ''}">
-        <div class="comp-ach-icon">${a.icon}</div>
+        <div class="comp-ach-icon">${iconHtml}</div>
         <div class="comp-ach-body">
           <div class="comp-ach-head">
             <b>${a.titleZh}</b>
@@ -34,8 +42,8 @@ export function renderCompendiumAchievementsMarkup(gameStateData, activeChapter 
           <div class="comp-ach-desc">${a.descZh}</div>
           <div class="comp-ach-bar"><i style="width:${a.pct}%"></i></div>
         </div>
-      </div>`
-    )
+      </div>`;
+    })
     .join('');
 
   return `

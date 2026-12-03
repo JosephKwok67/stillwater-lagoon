@@ -715,6 +715,10 @@ export const DELIVERED_GOODS_ICONS = new Set([
   'far_orchid_tea',
   'far_aurora_amber',
   'far_glacier_kelp',
+  'pm3_truffle_chowder',
+  'pm3_starlight_liqueur',
+  'pm3_mother_of_pearl_spyglass',
+  'pm3_masterwork_rigging',
 ]);
 
 const FAR_GOODS_ICON_MAP = {
@@ -722,6 +726,10 @@ const FAR_GOODS_ICON_MAP = {
   far_orchid_tea: { icon: './assets/icons/goods/oolong_tea.png', nameZh: '海雾兰香乌龙茶' },
   far_aurora_amber: { icon: './assets/icons/goods/aurora_amber.png', nameZh: '极光冰海蜜蜡' },
   far_glacier_kelp: { icon: './assets/icons/goods/kelp_gold.png', nameZh: '寒潮金边海带干' },
+  pm3_truffle_chowder: { icon: './assets/icons/goods/pm3_truffle_chowder.png', nameZh: '金罐海鲜浓汤礼盒' },
+  pm3_starlight_liqueur: { icon: './assets/icons/goods/pm3_starlight_liqueur.png', nameZh: '星露月光莓果酿' },
+  pm3_mother_of_pearl_spyglass: { icon: './assets/icons/goods/pm3_mother_of_pearl_spyglass.png', nameZh: '贝母镶嵌航海镜' },
+  pm3_masterwork_rigging: { icon: './assets/icons/goods/pm3_masterwork_rigging.png', nameZh: '精编远洋抗风索具' },
 };
 
 /**
