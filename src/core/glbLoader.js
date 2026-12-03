@@ -330,10 +330,12 @@ export function loadTreeGlb(url) {
             m.metalness = 0.0;
           }
           if (isFoliage) {
-            // Enable crisp alpha-cutout for spherical-normal Ghibli fluffy leaf-card canopies
+            // Enable crisp alpha-cutout with depthWrite=true (prevents GLTF alphaMode:BLEND from disabling Z-writes!)
             if (m.map || m.alphaTest > 0 || m.transparent) {
-              m.alphaTest = 0.42;
+              m.alphaTest = 0.32;
               m.transparent = false;
+              m.depthWrite = true;
+              m.depthTest = true;
               m.side = THREE.DoubleSide;
             }
             const isDeciduous = /alder/i.test(String(url || ''));
@@ -391,6 +393,13 @@ export function loadTreeGlb(url) {
                   #ifdef DOUBLE_SIDED
                     normal = normalize(vNormal);
                   #endif
+                  `
+                )
+                .replace(
+                  '#include <map_fragment>',
+                  `#include <map_fragment>
+                  // Preserve foliage silhouette coverage across mip levels so distant trees never go bald
+                  diffuseColor.a = clamp(diffuseColor.a * 1.45, 0.0, 1.0);
                   `
                 )
                 .replace(

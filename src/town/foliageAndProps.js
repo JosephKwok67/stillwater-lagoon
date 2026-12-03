@@ -303,10 +303,10 @@ export function buildInstancedTreesAndBushes({
       if (getTerrainSlope(tx, tz) > 0.72) continue;
       sampleIslandSplat(tx, tz, splatTmp);
       if (splatTmp.road > 0.16 || splatTmp.farm > 0.16 || splatTmp.sandRock > 0.58) continue;
-      if (isPointNearIslandStructure(tx, tz, 4.4)) continue;
-      if (getDistanceToIslandRoad(tx, tz) < 2.2) continue;
+      if (isPointNearIslandStructure(tx, tz, 5.6)) continue;
+      if (getDistanceToIslandRoad(tx, tz) < 2.5) continue;
     }
-    if (houseExclusion.some((ex) => Math.hypot(tx - ex.x, tz - ex.z) < ex.r)) continue;
+    if (houseExclusion.some((ex) => Math.hypot(tx - ex.x, tz - ex.z) < ex.r + 1.15)) continue;
     if (LANE_POINTS.some(([lx, lz]) => Math.hypot(tx - lx, tz - lz) < 2.1)) continue;
     // Prevent overlapping tree trunks (keep wider spacing on the big island so canopy rhythm looks lush & airy!)
     const minSpacing = useFullIsland && tz < -40 ? 4.4 : 2.35;
@@ -438,6 +438,7 @@ export function buildInstancedTreesAndBushes({
         const wInst = new THREE.InstancedMesh(asset.woodGeo, asset.woodMat, items.length);
         wInst.castShadow = true;
         wInst.receiveShadow = true;
+        wInst.frustumCulled = false;
         items.forEach((pt, i) => {
           dummy.position.set(pt.x, pt.y, pt.z);
           dummy.rotation.set(0, pt.rotY, 0);
@@ -453,6 +454,7 @@ export function buildInstancedTreesAndBushes({
         const fInst = new THREE.InstancedMesh(asset.foliageGeo, asset.foliageMat, items.length);
         fInst.castShadow = true;
         fInst.receiveShadow = true;
+        fInst.frustumCulled = false;
         items.forEach((pt, i) => {
           dummy.position.set(pt.x, pt.y, pt.z);
           dummy.rotation.set(0, pt.rotY, 0);

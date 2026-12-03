@@ -1,9 +1,5 @@
 import './style.css';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { clamp } from './noise.js';
 import { underwaterSharedUniforms } from './underwaterMaterial.js';
 import { createAtmosphereSystem, WEATHER_PRESETS } from './atmosphere.js';
@@ -104,32 +100,13 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY_PROFILES[active
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.2, 680);
-
-// Ghibli Airy Soft-Bloom Post-Processing (MSAA HalfFloat target -> RenderPass -> subtle creamy Bloom -> AgX OutputPass)
-const bloomRt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
-  type: THREE.HalfFloatType,
-  samples: 4,
-});
-const composer = new EffectComposer(renderer, bloomRt);
-const renderPass = new RenderPass(scene, camera);
-const ghibliBloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.18, // subtle creamy film halation strength
-  0.72, // wide painterly bloom radius
-  0.86  // high threshold: only bright cream walls, sunlit water & lanterns gently bloom
-);
-const outputPass = new OutputPass();
-composer.addPass(renderPass);
-composer.addPass(ghibliBloomPass);
-composer.addPass(outputPass);
-let useGhibliPostFx = activeQualityKey !== 'low';
 
 // Load full 360m × 360m Stillwater Isle 16-bit heightmap, linear splatmap & lot coordinates BEFORE world build!
 const [{ buildTownNpcs }] = await Promise.all([import('./npcs.js'), loadIslandWorldData()]);
@@ -585,10 +562,6 @@ function applyQualityPreset(key, persist = true) {
   const dpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
-  composer.setPixelRatio(dpr);
-  composer.setSize(w, h);
-  useGhibliPostFx = activeQualityKey !== 'low';
-  ghibliBloomPass.strength = activeQualityKey === 'high' ? 0.18 : 0.12;
   water.setRefractionScale(profile.refractionScale);
   water.resize(w, h, dpr);
   atmosphere.setShadowQuality(profile.shadowSize);
@@ -2140,8 +2113,6 @@ function handleResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
-  composer.setPixelRatio(dpr);
-  composer.setSize(w, h);
   water.resize(w, h, dpr);
 }
 window.addEventListener('resize', handleResize);
@@ -2402,14 +2373,10 @@ function renderFrame(dt, elapsed) {
     }
   }
 
-  // 6. Render Optimized Underwater-Only Refraction Pass + Final Frame (AgX + Ghibli Soft Bloom)
+  // 6. Render Optimized Underwater-Only Refraction Pass + Direct Hardware MSAA Final Frame (Crisp 60fps!)
   water.update(elapsed, camera, boat.state);
   water.renderRefractionPass(renderer, scene, camera, refractionHiddenObjects);
-  if (useGhibliPostFx) {
-    composer.render();
-  } else {
-    renderer.render(scene, camera);
-  }
+  renderer.render(scene, camera);
 }
 
 if (import.meta.env.DEV) {

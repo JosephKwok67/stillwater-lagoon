@@ -383,11 +383,11 @@ export function buildLagoonEnvironment(scene) {
   const colDeep = new THREE.Color('#0c4459');
   const colMid = new THREE.Color('#226d70');
   const colShallow = new THREE.Color('#5ca388');
-  const colSand = new THREE.Color('#ece0c0');
-  // Velvet Ghibli meadow hillside beneath the instanced grass (calm, luminous, low-noise green!)
-  const colGrassA = new THREE.Color('#86c954');
-  const colGrassB = new THREE.Color('#6db548');
-  const colCliff = new THREE.Color('#b4b4a8');
+  const colSand = new THREE.Color('#e6d9b4');
+  // Rich sunlit meadow soil-green matching 3D instanced grass roots seamlessly
+  const colGrassA = new THREE.Color('#68ad44');
+  const colGrassB = new THREE.Color('#519338');
+  const colCliff = new THREE.Color('#a6a090');
   const tmpCol = new THREE.Color();
 
   for (let i = 0; i < sbPos.count; i++) {

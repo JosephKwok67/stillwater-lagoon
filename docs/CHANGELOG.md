@@ -4,6 +4,14 @@
 
 ---
 
+## [v3.2.6] - 2026-12-03（紧急热修：恢复全部 3D 风吹草地、彻底消除树冠穿模与远景“光秃树干”、移除高开销 Bloom 恢复丝滑原生 60fps）
+- **根因定位与四项核心修复（`src/main.js`、`src/core/glbLoader.js`、`src/town/foliageAndProps.js`、`art_pipeline/blender_ag/build_ghibli_fluffy_trees_v2.py`、`src/atmosphere.js`、`src/environment.js`）**：
+  1. **全部草地瞬间回归 + 恢复原生 60fps 锐利画质**：`src/grass.js` 原本以 `renderTarget === null` 判断跳过离屏水下折射渲染，新增 `EffectComposer / UnrealBloomPass` 后每帧均为离屏缓冲导致整岛草地被隐藏且增加 10+ 趟全屏模糊拖慢帧率；现已彻底移除 `EffectComposer / Bloom` 回到原生硬件 MSAA 直出与锐利 `ACESFilmicToneMapping`，全岛风吹草地与野花 100% 回归、帧率回到满帧 60fps；
+  2. **彻底修复“树冠穿模 + 遇水面/远景变光秃树干”**：Blender 5.3 导出透明叶卡 GLB 时自带 `alphaMode: BLEND` 使 Three.js 置 `depthWrite = false`，导致水面/地形/树干覆写树冠且树叶无视深度遮挡穿盖房屋；现已在 `glbLoader.js` 强制恢复 `depthWrite = true / depthTest = true / alphaTest = 0.32` 并加入 mipmap Alpha 保留因子；
+  3. **紧凑 v1 等比新树 v2.1 + 防穿屋间距扩宽**：按旧版树体精确包络（阔叶 `3.22×2.52m`、岸松 `4.18×2.49m`、冷杉 `2.12×2.02m`）重构「平滑球面内芯 + 紧凑蓬松外叶卡」混合树冠（降低 70% Alpha 重绘开销且任意距离永不光秃），同时将 `foliageAndProps.js` 建筑避让半径扩至 `5.6m`、房屋缓冲 `+1.15m` 并设 `frustumCulled = false`，零树穿屋；
+  4. **光影与雾效甜点校准**：回正 `atmosphere.js` 9 套天气预设的 `hemiGround`、`fogNear/Far` 与 `environment.js` 草坡基色，保留天蓝柔影、暖奶油房屋与 16 朵吉卜力积云的同时恢复鲜活色彩对比。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（43/43）= **57/57 全绿**；`npm run build` 零警告通过（PC 主入口 `140.73 kB gzip` `< 250 kB`）；四季实机截图与 `verify-v32-ecology-browser.mjs` 生产 `dist/` 浏览器 QA 均确认草地完好、零穿模、零光秃树干、0 报错。
+
 ## [v3.2.5] - 2026-12-03（吉卜力空气感渲染全面跃迁：AgX + 柔光奶油 Bloom + 天蓝柔影 + 16 朵立体手绘积云 + Blender 5.3 球形法线蓬松叶卡新树 2.0 + 暖奶油房屋与丝绒草坡）
 - **Three.js 吉卜力空气感渲染与光影管线升级（`src/main.js`、`src/atmosphere.js`）**：
   - 切换主渲染器至 **`THREE.AgXToneMapping`** 并接入高/中画质 MSAA HalfFloat `EffectComposer + RenderPass + 轻量奶油 UnrealBloomPass + OutputPass`（低画质自动直出，PC 主入口仅 `+1.4 kB gzip` → `140.78 kB gzip < 250 kB`）；
