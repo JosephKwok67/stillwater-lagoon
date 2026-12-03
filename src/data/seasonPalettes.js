@@ -12,19 +12,19 @@ export const SEASON_VISUAL_PALETTES = {
     icon: '🌸',
     accentHex: '#e87fa0',
     grass: {
-      root: '#2f722d',
-      mid: '#57a836',
-      tip: '#9dd64b',
-      sheen: '#dcf282',
-      stem: '#529c36',
+      root: '#559c42',
+      mid: '#7ac250',
+      tip: '#b4e065',
+      sheen: '#e6f799',
+      stem: '#68b04b',
       heart: '#f68db2', // spring sakura-pink wildflower hearts!
     },
-    terrainGrassTint: '#98cc64',
-    terrainGrassMix: 0.14,
-    alderTint: '#f28ca8', // spring cherry-blossom sakura pink remap for deciduous alder!
-    alderMix: 0.44,
-    coniferTint: '#d8f0c8', // fresh spring pine/fir needles
-    wheatTint: '#c8d658', // spring young chartreuse-gold terraces
+    terrainGrassTint: '#a8d96e',
+    terrainGrassMix: 0.16,
+    alderTint: '#ff9ec0', // dreamy vibrant spring cherry-blossom sakura pink for fluffy deciduous alder!
+    alderMix: 0.92,
+    coniferTint: '#e2f5d2', // fresh spring pine/fir needles
+    wheatTint: '#d4e066', // spring young chartreuse-gold terraces
     winterFrost: 0.0,
     particle: {
       kind: 'petal',
@@ -43,19 +43,19 @@ export const SEASON_VISUAL_PALETTES = {
     icon: '🌻',
     accentHex: '#2f9e8c',
     grass: {
-      root: '#266624',
-      mid: '#4b992b',
-      tip: '#8ec939',
-      sheen: '#cde86b',
-      stem: '#48902c',
+      root: '#4b943a',
+      mid: '#6eb848',
+      tip: '#a6d959',
+      sheen: '#dcf084',
+      stem: '#5fa644',
       heart: '#f7c538', // sunlit summer daisy gold
     },
-    terrainGrassTint: '#ffffff', // vibrant baseline Ghibli emerald
+    terrainGrassTint: '#ffffff', // vibrant baseline Ghibli velvet emerald
     terrainGrassMix: 0.0,
-    alderTint: '#e6f5d4', // lush sunlit emerald canopy
+    alderTint: '#eefae0', // lush sunlit emerald canopy
     alderMix: 0.0,
-    coniferTint: '#e2f4da',
-    wheatTint: '#f2c84c', // radiant summer gold
+    coniferTint: '#eaf7e2',
+    wheatTint: '#f5cf58', // radiant summer gold
     winterFrost: 0.0,
     particle: {
       kind: 'firefly',
@@ -74,19 +74,19 @@ export const SEASON_VISUAL_PALETTES = {
     icon: '🍁',
     accentHex: '#d87634',
     grass: {
-      root: '#5e5a24',
-      mid: '#a87d2e',
-      tip: '#e0a943',
-      sheen: '#f6d57a',
-      stem: '#8e6c2b',
+      root: '#7a7538',
+      mid: '#be9444',
+      tip: '#eab95a',
+      sheen: '#fae090',
+      stem: '#a3803c',
       heart: '#e55f44', // warm autumn cosmos coral-red
     },
-    terrainGrassTint: '#d6a446', // warm honey-ochre autumn hillside meadow
-    terrainGrassMix: 0.64,
-    alderTint: '#e86828', // glowing Ghibli maple orange-vermilion!
-    alderMix: 0.80,
-    coniferTint: '#d8cfa6', // rich olive-pine contrast
-    wheatTint: '#f5b43c', // deep harvest amber-gold
+    terrainGrassTint: '#dfb256', // warm honey-ochre autumn hillside meadow
+    terrainGrassMix: 0.62,
+    alderTint: '#f27c34', // glowing Ghibli maple orange-vermilion!
+    alderMix: 0.78,
+    coniferTint: '#e0d8b4', // rich olive-pine contrast
+    wheatTint: '#f7be4a', // deep harvest amber-gold
     winterFrost: 0.0,
     particle: {
       kind: 'leaf',
@@ -105,19 +105,19 @@ export const SEASON_VISUAL_PALETTES = {
     icon: '❄️',
     accentHex: '#5c93c4',
     grass: {
-      root: '#3d635d',
-      mid: '#6c968d',
-      tip: '#b8d3ce',
-      sheen: '#e6f2f5',
-      stem: '#648b84',
+      root: '#6d9492',
+      mid: '#98bdbb',
+      tip: '#d6e9ec',
+      sheen: '#f2f9fc',
+      stem: '#8cb0ad',
       heart: '#eef6fc', // snowy frost flower hearts
     },
-    terrainGrassTint: '#9ec0bc', // cool frosted pastel sage
-    terrainGrassMix: 0.30,
-    alderTint: '#b8d0dc', // frosted silver-birch winter crown
-    alderMix: 0.45,
-    coniferTint: '#b5d4ce', // crisp frosty coastal fir/pine
-    wheatTint: '#d8cfa6', // pale winter wheat stubble
+    terrainGrassTint: '#c2dce0', // luminous frosted winter meadow
+    terrainGrassMix: 0.42,
+    alderTint: '#cfe6f7', // frosted snow-blue winter crown
+    alderMix: 0.56,
+    coniferTint: '#cde6eb', // crisp frosty coastal fir/pine
+    wheatTint: '#e0d9b8', // pale winter wheat stubble
     winterFrost: 0.85,
     particle: {
       kind: 'snow',

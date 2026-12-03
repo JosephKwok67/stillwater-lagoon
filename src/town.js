@@ -59,28 +59,43 @@ export function buildLakesideTown(scene) {
   const woodTex = createWoodPlankTexture();
   const cobbleTex = createCobbleTexture();
 
+  // Codex Ghibli Lookdev Seamless Textures (warm cream plaster, sunlit terracotta shingles, honey wood trim)
+  const ghibliTexLoader = typeof document !== 'undefined' ? new THREE.TextureLoader() : null;
+  const loadGhibliSeamless = (path, rx = 2, ry = 2) => {
+    if (!ghibliTexLoader) return null;
+    const t = ghibliTexLoader.load(path);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const ghibliPlasterTex = loadGhibliSeamless('assets/textures/ghibli/tex_plaster_warm_cream.jpg', 2, 2);
+  const ghibliRoofTex = loadGhibliSeamless('assets/textures/ghibli/tex_roof_shingles_warm.jpg', 2.4, 2.4);
+  const ghibliWoodTrimTex = loadGhibliSeamless('assets/textures/ghibli/tex_wood_trim_warm.jpg', 1.6, 1.6);
+
   const wallMats = {
-    cream: new THREE.MeshStandardMaterial({ map: createStuccoTexture('#f2e8d5'), roughness: 0.86 }),
-    ochre: new THREE.MeshStandardMaterial({ map: createStuccoTexture('#ebd2a0'), roughness: 0.86 }),
-    peach: new THREE.MeshStandardMaterial({ map: createStuccoTexture('#eec8b6'), roughness: 0.86 }),
-    sage: new THREE.MeshStandardMaterial({ map: createStuccoTexture('#d6e0cf'), roughness: 0.86 }),
+    cream: new THREE.MeshStandardMaterial({ map: ghibliPlasterTex || createStuccoTexture('#faf2e3'), color: 0xfffaf0, roughness: 0.86 }),
+    ochre: new THREE.MeshStandardMaterial({ map: ghibliPlasterTex || createStuccoTexture('#f5dfaf'), color: 0xf7e3b8, roughness: 0.86 }),
+    peach: new THREE.MeshStandardMaterial({ map: ghibliPlasterTex || createStuccoTexture('#f7d5c5'), color: 0xfadbd0, roughness: 0.86 }),
+    sage: new THREE.MeshStandardMaterial({ map: ghibliPlasterTex || createStuccoTexture('#e1ebd9'), color: 0xe6f0df, roughness: 0.86 }),
   };
 
   const roofMats = {
-    red: new THREE.MeshStandardMaterial({ map: createRoofTileTexture('#c84d37', '#892f21', '#df6d53'), roughness: 0.78 }),
-    terracotta: new THREE.MeshStandardMaterial({ map: createRoofTileTexture('#cf6f43', '#944726', '#e38c60'), roughness: 0.78 }),
-    slate: new THREE.MeshStandardMaterial({ map: createRoofTileTexture('#4d6b7c', '#314755', '#68899b'), roughness: 0.76 }),
+    red: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#d95b42', '#9c3a28', '#ee7c61'), color: 0xfff0e8, roughness: 0.78 }),
+    terracotta: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#e07e4e', '#a85630', '#f09b6e'), color: 0xffdec4, roughness: 0.78 }),
+    slate: new THREE.MeshStandardMaterial({ map: ghibliRoofTex || createRoofTileTexture('#5a7c8f', '#3d5869', '#779cb0'), color: 0x8cb8cf, roughness: 0.76 }),
   };
 
   const shutterMats = {
-    teal: new THREE.MeshStandardMaterial({ color: 0x3b7b7d, roughness: 0.78 }),
-    blue: new THREE.MeshStandardMaterial({ color: 0x4c6e91, roughness: 0.78 }),
-    green: new THREE.MeshStandardMaterial({ color: 0x527f4e, roughness: 0.78 }),
+    teal: new THREE.MeshStandardMaterial({ color: 0x4c9194, roughness: 0.78 }),
+    blue: new THREE.MeshStandardMaterial({ color: 0x5f85ab, roughness: 0.78 }),
+    green: new THREE.MeshStandardMaterial({ color: 0x679962, roughness: 0.78 }),
   };
 
-  const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb9854c, roughness: 0.82 });
-  const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x6f4a28, roughness: 0.86 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9b9484, roughness: 0.92 });
+  const timberMat = new THREE.MeshStandardMaterial({ map: ghibliWoodTrimTex || woodTex, color: 0xd9a870, roughness: 0.82 });
+  const darkTimberMat = new THREE.MeshStandardMaterial({ map: ghibliWoodTrimTex || undefined, color: 0xa67a4e, roughness: 0.84 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xbcb6a6, roughness: 0.90 });
   const cobbleMat = new THREE.MeshStandardMaterial({
     map: cobbleTex,
     roughness: 0.92,

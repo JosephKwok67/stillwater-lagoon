@@ -4,6 +4,20 @@
 
 ---
 
+## [v3.2.5] - 2026-12-03（吉卜力空气感渲染全面跃迁：AgX + 柔光奶油 Bloom + 天蓝柔影 + 16 朵立体手绘积云 + Blender 5.3 球形法线蓬松叶卡新树 2.0 + 暖奶油房屋与丝绒草坡）
+- **Three.js 吉卜力空气感渲染与光影管线升级（`src/main.js`、`src/atmosphere.js`）**：
+  - 切换主渲染器至 **`THREE.AgXToneMapping`** 并接入高/中画质 MSAA HalfFloat `EffectComposer + RenderPass + 轻量奶油 UnrealBloomPass + OutputPass`（低画质自动直出，PC 主入口仅 `+1.4 kB gzip` → `140.78 kB gzip < 250 kB`）；
+  - 全量重调 9 套天气预设的光照与空气雾：大幅提亮 `hemiGround` 与天蓝补光 `fillLight`（彻底消除树底、屋檐、栈桥发黑发脏的死黑阴影），将 `fogNear` 前移至中远景过渡带（`96m → 345m`），立刻拉开南湾、村镇与北峰的空气纵深；
+  - 接入 Codex 12 张直用吉卜力质感包（`public/assets/textures/ghibli/`，总计仅 **`898 KB`**），并在天空穹顶新增 **16 朵 2×2 手绘蓬松积云环（`cloud_puff_atlas.png`）** 随昼夜晴雨柔光缓慢漂移。
+- **Blender 5.3 球形法线蓬松叶卡新树 2.0（`art_pipeline/blender_ag/build_ghibli_fluffy_trees_v2.py`、`public/assets/models/environment/tree_{alder,pine,fir}.glb`、`src/core/glbLoader.js`）**：
+  - 全面替换初代实心多边形硬块树冠（v1 原版已完整留存 `art_pipeline/staging/tree_v2/rollback/`），基于 Codex 灰白透明叶簇卡（`leaf_card_{broadleaf,pine,fir}.png`）与柔和树皮（`tex_bark_warm.jpg`）重建阔叶/海樱、海滨松、北峰冷杉三套新树；
+  - 逐叶卡写入 **分团球形外放射平滑法线（Spherical Normal Transfer）** + 三阶吉卜力顶点色渐变，在 `glbLoader.js` 中叠加 **双面一致性球面法线 + Fake SSS 柔光透射** 与春夏秋冬动态色板（春樱粉 / 夏嫩绿 / 秋枫橙 / 冬冰蓝雪冠）；不仅彻底消除多边形折痕与黑影，单树面数还**直降 6 倍**（仅 `142–193 KB`），整包 `dist/` 反而净瘦身至 **`91.18 MB`**。
+- **暖奶油建筑材质与丝绒低噪草坡调优（`src/town.js`、`src/environment.js`、`src/data/seasonPalettes.js`、`src/core/glbLoader.js`）**：
+  - 接入 Codex 无缝手绘贴图（`tex_plaster_warm_cream.jpg`、`tex_roof_shingles_warm.jpg`、`tex_wood_trim_warm.jpg`）全面柔化白墙、亮陶瓦与木框色温，并对建筑 GLB 过暗木框/屋檐做温和提亮；
+  - 升级地形与四季草坡为低噪点丝绒黄绿渐变（`colGrassA/B` 与 `seasonPalettes.js` 同步调亮草根暗部），让画面主次更清爽。
+- **工具链同步**：修复 `tools/codex-bridge/run_tripo_pipeline.py` Tripo MCP 嵌套 `upload_grant` 解包与 Windows 管道稳定化并实测通过 `HTTP 200` 上传；归档四档 88 张零重复总工单 [CODEX_ART_PACK_DELUXE_4TIERS.md](art_pipeline/brief/CODEX_ART_PACK_DELUXE_4TIERS.md)。
+- **验证与构建**：`npm run test:economy`（14/14）+ `npm test`（43/43）共计 **57/57 全绿**；`npm run build` 零警告通过（PC 主入口 **`140.78 kB gzip`** `< 250 kB`，`dist/` **`91.18 MB`** `< 120 MB`）；Cycles 棚拍与 `verify-ghibli-lookdev-browser.mjs` 四季实机对照截图 + `verify-v32-ecology-browser.mjs` 生产 `dist/` 浏览器 QA 全部通过。
+
 ## [v3.2.0] - 2026-12-02（`v3.2` 活态海岛生态完整收官：全岛 18/18 生态动物 + 57 实景实例 + 56 尾 GPU 鱼群 · 27/27 全岛实体严格模式全绿 · 26 秒四季 360° 无 UI 1080p 宣传片）
 - **`v3.2` Wave 2 剩余 13 种海陆空生态动物全员建模、绑骨与实装（`art_pipeline/blender_ag/build_v32_wave2_wildlife.py`、`public/assets/models/wildlife/obs_*.glb`、`src/world/livingEcologyDirector.js`、`public/assets/models/manifest.json`、`src/core/assetRegistry.js`）**：
   - 全量补齐 **海洋 5 种**（外海跃水微笑海豚 `obs_dolphin` ×2、深蓝慢游斑点鲸鲨 `obs_whale_shark` ×1、南湾礁石 8 腕连续放样章鱼 `obs_reef_octopus` ×2、潮间棘点海星 `obs_tide_star` ×5、外展花冠彩葵岩簇 `obs_anemone` ×5）与 **陆空牧场 8 种**（浅湾涉水惊飞白鹭 `obs_egret` ×2、睡莲绿头鸭 `obs_duck` ×3、花谷翩飞菜粉蝶 `obs_butterfly` ×8、风车村鸡 `obs_hen` ×3、西谷梯田金铃绵羊 `obs_sheep` ×3、山坡蜂蜜兔 `obs_rabbit` ×3、双峰松林赤狐 `obs_fox` ×2、南湾睡莲鼓囊青蛙 `obs_frog` ×4）；

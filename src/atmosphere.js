@@ -10,65 +10,65 @@ export const WEATHER_PRESETS = {
     label: '晴朗午后',
     elevation: 44,
     azimuth: 34,
-    sunColor: '#fff1d1',
-    sunIntensity: 2.38,
-    hemiSky: '#c6eef5',
-    hemiGround: '#115165',
-    hemiIntensity: 1.2,
-    fillColor: '#81d4e0',
-    fillIntensity: 0.42,
-    skyZenith: '#4ea7c9',
-    skyHorizon: '#cdeee9',
-    sunGlow: '#fff4cb',
-    fogColor: '#84c9d2',
-    fogNear: 195,
-    fogFar: 495,
+    sunColor: '#fff3d6',
+    sunIntensity: 2.18,
+    hemiSky: '#d4f3ff',
+    hemiGround: '#7abdb4',
+    hemiIntensity: 1.52,
+    fillColor: '#9ce0f5',
+    fillIntensity: 0.68,
+    skyZenith: '#4ea8d4',
+    skyHorizon: '#d9f4f2',
+    sunGlow: '#fff6d4',
+    fogColor: '#b8e3ee',
+    fogNear: 96,
+    fogFar: 345,
     cloudShadow: 0.14,
     sparkleBoost: 1.08,
-    exposure: 1.08,
-    nightGlow: 0.22,
+    exposure: 1.06,
+    nightGlow: 0.18,
   },
   morning: {
     label: '清晨微光',
     elevation: 24,
     azimuth: 62,
-    sunColor: '#ffe0b3',
-    sunIntensity: 2.15,
-    hemiSky: '#d9ecf8',
-    hemiGround: '#195c6b',
-    hemiIntensity: 1.08,
-    fillColor: '#9ed6e8',
-    fillIntensity: 0.45,
-    skyZenith: '#62a4cc',
-    skyHorizon: '#f8e6ce',
-    sunGlow: '#ffe5b0',
-    fogColor: '#b9dcd9',
-    fogNear: 175,
-    fogFar: 455,
+    sunColor: '#ffe4bc',
+    sunIntensity: 1.98,
+    hemiSky: '#e0f1fc',
+    hemiGround: '#8ec6bc',
+    hemiIntensity: 1.42,
+    fillColor: '#addcf0',
+    fillIntensity: 0.65,
+    skyZenith: '#67add6',
+    skyHorizon: '#faebd6',
+    sunGlow: '#ffe9bc',
+    fogColor: '#d3e8ec',
+    fogNear: 88,
+    fogFar: 320,
     cloudShadow: 0.10,
     sparkleBoost: 1.18,
-    exposure: 1.06,
-    nightGlow: 0.45,
+    exposure: 1.05,
+    nightGlow: 0.40,
   },
   sunset: {
     label: '黄金日落',
     elevation: 15,
     azimuth: -38,
-    sunColor: '#ff9f5a',
-    sunIntensity: 2.45,
-    hemiSky: '#f7b58c',
-    hemiGround: '#153b54',
-    hemiIntensity: 0.96,
-    fillColor: '#6d9ec8',
-    fillIntensity: 0.36,
-    skyZenith: '#3c5d8a',
-    skyHorizon: '#f8ae76',
-    sunGlow: '#ffd485',
-    fogColor: '#cf9f88',
-    fogNear: 180,
-    fogFar: 460,
+    sunColor: '#ffa866',
+    sunIntensity: 2.28,
+    hemiSky: '#fcc49d',
+    hemiGround: '#9e8b82',
+    hemiIntensity: 1.28,
+    fillColor: '#8eb6dc',
+    fillIntensity: 0.56,
+    skyZenith: '#446796',
+    skyHorizon: '#fab884',
+    sunGlow: '#ffda92',
+    fogColor: '#e6bda0',
+    fogNear: 84,
+    fogFar: 315,
     cloudShadow: 0.12,
-    sparkleBoost: 1.32,
+    sparkleBoost: 1.30,
     exposure: 1.04,
     nightGlow: 1.0,
   },
@@ -76,44 +76,44 @@ export const WEATHER_PRESETS = {
     label: '薄雾微阴',
     elevation: 52,
     azimuth: 18,
-    sunColor: '#dcecf0',
-    sunIntensity: 1.25,
-    hemiSky: '#bed5dc',
-    hemiGround: '#184b58',
-    hemiIntensity: 1.38,
-    fillColor: '#93b9c4',
-    fillIntensity: 0.48,
-    skyZenith: '#7da1b0',
-    skyHorizon: '#c8d9dc',
-    sunGlow: '#edf4f5',
-    fogColor: '#9ebec4',
-    fogNear: 145,
-    fogFar: 395,
-    cloudShadow: 0.28,
+    sunColor: '#e2f0f4',
+    sunIntensity: 1.24,
+    hemiSky: '#cde2ea',
+    hemiGround: '#86b4bc',
+    hemiIntensity: 1.56,
+    fillColor: '#a6cad6',
+    fillIntensity: 0.62,
+    skyZenith: '#83a9ba',
+    skyHorizon: '#d4e4e8',
+    sunGlow: '#f0f6f7',
+    fogColor: '#bed8de',
+    fogNear: 78,
+    fogFar: 285,
+    cloudShadow: 0.26,
     sparkleBoost: 0.55,
-    exposure: 1.02,
-    nightGlow: 0.6,
+    exposure: 1.03,
+    nightGlow: 0.55,
   },
   night: {
     label: '静谧星夜',
     elevation: 36,
     azimuth: -28,
-    sunColor: '#a8cdf8',
-    sunIntensity: 0.96,
-    hemiSky: '#43699e',
-    hemiGround: '#0d2b40',
-    hemiIntensity: 0.78,
-    fillColor: '#5c8bc2',
-    fillIntensity: 0.30,
-    skyZenith: '#0c1d3b',
-    skyHorizon: '#234469',
-    sunGlow: '#d7ebff',
-    fogColor: '#1b3a57',
-    fogNear: 185,
-    fogFar: 470,
+    sunColor: '#b4d6fc',
+    sunIntensity: 0.98,
+    hemiSky: '#527cb3',
+    hemiGround: '#26496b',
+    hemiIntensity: 0.94,
+    fillColor: '#6d9dd4',
+    fillIntensity: 0.38,
+    skyZenith: '#0e2244',
+    skyHorizon: '#2a4f78',
+    sunGlow: '#dcedff',
+    fogColor: '#234768',
+    fogNear: 115,
+    fogFar: 350,
     cloudShadow: 0.08,
     sparkleBoost: 1.24,
-    exposure: 1.02,
+    exposure: 1.04,
     nightGlow: 1.42,
     isNight: true,
   },
@@ -121,45 +121,45 @@ export const WEATHER_PRESETS = {
     label: '顺风朗晴',
     elevation: 49,
     azimuth: 42,
-    sunColor: '#fff6dc',
-    sunIntensity: 2.52,
-    hemiSky: '#bceeff',
-    hemiGround: '#0f566b',
-    hemiIntensity: 1.26,
-    fillColor: '#78d4e8',
-    fillIntensity: 0.45,
-    skyZenith: '#3b98c7',
-    skyHorizon: '#c5f0f2',
-    sunGlow: '#fff7d4',
-    fogColor: '#82cedb',
-    fogNear: 215,
-    fogFar: 520,
+    sunColor: '#fff7e0',
+    sunIntensity: 2.30,
+    hemiSky: '#ccf4ff',
+    hemiGround: '#85c7c2',
+    hemiIntensity: 1.56,
+    fillColor: '#98e2f5',
+    fillIntensity: 0.70,
+    skyZenith: '#3ea0d4',
+    skyHorizon: '#d4f6f8',
+    sunGlow: '#fff8da',
+    fogColor: '#b7e6f0',
+    fogNear: 108,
+    fogFar: 365,
     cloudShadow: 0.11,
-    sparkleBoost: 1.26,
-    exposure: 1.10,
-    nightGlow: 0.18,
+    sparkleBoost: 1.24,
+    exposure: 1.08,
+    nightGlow: 0.16,
   },
   sunshower: {
     label: '晴空太阳雨',
     elevation: 38,
     azimuth: 50,
-    sunColor: '#ffe7b8',
-    sunIntensity: 1.98,
-    hemiSky: '#cde2ea',
-    hemiGround: '#164c58',
-    hemiIntensity: 1.32,
-    fillColor: '#90c7d6',
-    fillIntensity: 0.48,
-    skyZenith: '#5b93b2',
-    skyHorizon: '#d9e6dc',
-    sunGlow: '#ffeeb8',
-    fogColor: '#a2c9cf',
-    fogNear: 125,
-    fogFar: 360,
-    cloudShadow: 0.24,
+    sunColor: '#ffebc2',
+    sunIntensity: 1.88,
+    hemiSky: '#d8ecf2',
+    hemiGround: '#8cb8be',
+    hemiIntensity: 1.52,
+    fillColor: '#a6d6e4',
+    fillIntensity: 0.64,
+    skyZenith: '#629cbb',
+    skyHorizon: '#e2eee4',
+    sunGlow: '#fff1c2',
+    fogColor: '#c2dfe4',
+    fogNear: 76,
+    fogFar: 280,
+    cloudShadow: 0.22,
     sparkleBoost: 1.16,
-    exposure: 1.06,
-    nightGlow: 0.56,
+    exposure: 1.05,
+    nightGlow: 0.52,
     rainIntensity: 1.0,
     rainbowStrength: 1.0,
     wetness: 1.0,
@@ -168,46 +168,46 @@ export const WEATHER_PRESETS = {
     label: '晨海柔雾',
     elevation: 28,
     azimuth: 54,
-    sunColor: '#f8e6cb',
-    sunIntensity: 1.56,
-    hemiSky: '#d4e4e8',
-    hemiGround: '#1a535e',
-    hemiIntensity: 1.34,
-    fillColor: '#a2cbd4',
-    fillIntensity: 0.50,
-    skyZenith: '#7ca7ba',
-    skyHorizon: '#dfe9e6',
-    sunGlow: '#fff1d4',
-    fogColor: '#c2dad8',
-    fogNear: 56,
-    fogFar: 225,
+    sunColor: '#faebd2',
+    sunIntensity: 1.52,
+    hemiSky: '#dcecf0',
+    hemiGround: '#96c0c4',
+    hemiIntensity: 1.54,
+    fillColor: '#b2d8e0',
+    fillIntensity: 0.64,
+    skyZenith: '#82aec2',
+    skyHorizon: '#e6f0ed',
+    sunGlow: '#fff3da',
+    fogColor: '#d0e6e4',
+    fogNear: 46,
+    fogFar: 205,
     cloudShadow: 0.20,
     sparkleBoost: 0.72,
     exposure: 1.04,
-    nightGlow: 0.78,
+    nightGlow: 0.74,
     wetness: 0.35,
   },
   snowfall: {
     label: '海滨柔雪',
     elevation: 32,
     azimuth: 22,
-    sunColor: '#e7f0fb',
-    sunIntensity: 1.48,
-    hemiSky: '#cadbef',
-    hemiGround: '#1e4256',
-    hemiIntensity: 1.32,
-    fillColor: '#9ab7d4',
-    fillIntensity: 0.46,
-    skyZenith: '#6c8eb3',
-    skyHorizon: '#dbe6f2',
-    sunGlow: '#f2f7ff',
-    fogColor: '#b9cde0',
-    fogNear: 95,
-    fogFar: 310,
-    cloudShadow: 0.22,
+    sunColor: '#eef5ff',
+    sunIntensity: 1.56,
+    hemiSky: '#d8e8fa',
+    hemiGround: '#9bbad4',
+    hemiIntensity: 1.56,
+    fillColor: '#b0cce6',
+    fillIntensity: 0.68,
+    skyZenith: '#7298c2',
+    skyHorizon: '#e4eef8',
+    sunGlow: '#f5f9ff',
+    fogColor: '#c9dff0',
+    fogNear: 68,
+    fogFar: 255,
+    cloudShadow: 0.20,
     sparkleBoost: 0.85,
-    exposure: 1.05,
-    nightGlow: 0.92,
+    exposure: 1.06,
+    nightGlow: 0.88,
     snowIntensity: 1.0,
   },
 };
@@ -420,6 +420,52 @@ export function createAtmosphereSystem(scene, renderer) {
   skyDome.renderOrder = -10;
   scene.add(skyDome);
 
+  // Hand-painted 3D Ghibli Cumulus Cloud Puffs (2×2 atlas, drifting gently around upper sky ring)
+  const cloudRing = new THREE.Group();
+  cloudRing.name = 'Ghibli_CumulusCloudRing';
+  const cloudMats = [];
+  const cloudSlots = [];
+  if (typeof document !== 'undefined') {
+    const texLoader = new THREE.TextureLoader();
+    const baseCloudTex = texLoader.load('assets/textures/ghibli/cloud_puff_atlas.png');
+    baseCloudTex.colorSpace = THREE.SRGBColorSpace;
+    for (let i = 0; i < 4; i++) {
+      const t = i === 0 ? baseCloudTex : baseCloudTex.clone();
+      if (i > 0) {
+        t.needsUpdate = true;
+        t.colorSpace = THREE.SRGBColorSpace;
+      }
+      t.repeat.set(0.5, 0.5);
+      t.offset.set((i % 2) * 0.5, i < 2 ? 0.5 : 0.0);
+      const mat = new THREE.SpriteMaterial({
+        map: t,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        fog: false,
+      });
+      cloudMats.push(mat);
+    }
+    const cloudCount = 16;
+    for (let i = 0; i < cloudCount; i++) {
+      const mat = cloudMats[i % 4];
+      const sp = new THREE.Sprite(mat);
+      const angle = (i / cloudCount) * Math.PI * 2 + (i % 3) * 0.14;
+      const radius = 245 + (i % 4) * 26;
+      const height = 56 + ((i * 19) % 44);
+      const scaleW = 54 + (i % 5) * 14;
+      const scaleH = scaleW * 0.52;
+      sp.scale.set(scaleW, scaleH, 1);
+      sp.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+      sp.renderOrder = -6;
+      cloudRing.add(sp);
+      cloudSlots.push({ sprite: sp, baseAngle: angle, radius, height, speed: 0.0045 + (i % 3) * 0.0014 });
+    }
+    scene.add(cloudRing);
+  }
+  const _cloudTintTmp = new THREE.Color();
+
   // Shared shader uniforms that water & terrain materials can read directly
   const sharedUniforms = {
     uSunDir: skyUniforms.uSunDir,
@@ -496,6 +542,16 @@ export function createAtmosphereSystem(scene, renderer) {
     scene.background = new THREE.Color(p.fogColor);
     renderer.toneMappingExposure = p.exposure;
 
+    if (cloudMats.length > 0) {
+      _cloudTintTmp.set('#ffffff').lerp(new THREE.Color(p.sunGlow), p.isNight ? 0.15 : 0.24);
+      if (p.isNight) _cloudTintTmp.multiplyScalar(0.32);
+      const op = p.isNight ? 0.34 : 0.86;
+      for (const cm of cloudMats) {
+        cm.color.copy(_cloudTintTmp);
+        cm.opacity = op;
+      }
+    }
+
     recomputeSunVector();
   }
 
@@ -523,6 +579,20 @@ export function createAtmosphereSystem(scene, renderer) {
     },
     update(elapsedTime, focusTarget) {
       skyUniforms.uTime.value = elapsedTime;
+      if (cloudSlots.length > 0) {
+        if (focusTarget) {
+          cloudRing.position.set(focusTarget.x, 0, focusTarget.z);
+        }
+        for (let i = 0; i < cloudSlots.length; i++) {
+          const c = cloudSlots[i];
+          const a = c.baseAngle + elapsedTime * c.speed;
+          c.sprite.position.set(
+            Math.cos(a) * c.radius,
+            c.height + Math.sin(elapsedTime * 0.25 + i) * 1.4,
+            Math.sin(a) * c.radius
+          );
+        }
+      }
       if (focusTarget) {
         skyDome.position.set(focusTarget.x, 0, focusTarget.z);
         // Quantize shadow target in light-space to exact shadow texel increments while staying on y=0 -> ZERO shadow shimmering!

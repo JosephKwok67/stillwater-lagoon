@@ -22,7 +22,8 @@ export async function fetchAssetManifest() {
 /**
  * Prepares shadows and matte painterly material defaults cleanly on any loaded Blender GLB.
  */
-function configureLoadedModel(root) {
+function configureLoadedModel(root, { isBuilding = false } = {}) {
+  const _hsl = { h: 0, s: 0, l: 0 };
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = true;
@@ -38,8 +39,15 @@ function configureLoadedModel(root) {
             m.depthWrite = false;
             m.roughness = Math.min(m.roughness ?? 0.18, 0.22);
           } else if (!isGlossyEye) {
-            m.roughness = Math.max(m.roughness ?? 0.82, 0.76);
-            m.metalness = Math.min(m.metalness ?? 0.0, 0.08);
+            m.roughness = Math.max(m.roughness ?? 0.82, 0.78);
+            m.metalness = Math.min(m.metalness ?? 0.0, 0.06);
+            // Warm Ghibli lift on overly dark timber/eave/shadow materials on buildings
+            if (isBuilding && m.color) {
+              m.color.getHSL(_hsl);
+              if (_hsl.l < 0.32 && (!m.emissive || m.emissiveIntensity < 0.05)) {
+                m.color.setHSL(_hsl.h, Math.min(_hsl.s, 0.52), Math.min(0.46, _hsl.l + 0.14));
+              }
+            }
           }
         }
       }
@@ -239,7 +247,7 @@ export function loadBuildingGlb(url) {
       url,
       (gltf) => {
         const model = gltf.scene;
-        configureLoadedModel(model);
+        configureLoadedModel(model, { isBuilding: true });
 
         let roofNode = null;
         let doorHinge = null;
@@ -318,10 +326,16 @@ export function loadTreeGlb(url) {
         const prepMat = (rawMat, isFoliage) => {
           const m = (rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff }));
           if (m.isMeshStandardMaterial) {
-            m.roughness = isFoliage ? 0.88 : 0.90;
+            m.roughness = isFoliage ? 0.86 : 0.88;
             m.metalness = 0.0;
           }
           if (isFoliage) {
+            // Enable crisp alpha-cutout for spherical-normal Ghibli fluffy leaf-card canopies
+            if (m.map || m.alphaTest > 0 || m.transparent) {
+              m.alphaTest = 0.42;
+              m.transparent = false;
+              m.side = THREE.DoubleSide;
+            }
             const isDeciduous = /alder/i.test(String(url || ''));
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uTime = meadowUniforms.uTime;
@@ -338,6 +352,7 @@ export function loadTreeGlb(url) {
                   uniform vec2 uWindDir;
                   uniform float uWindStrength;
                   varying float vTreeUpNormal;
+                  varying vec3 vTreeLocalPos;
                   `
                 )
                 .replace(
@@ -350,10 +365,11 @@ export function loadTreeGlb(url) {
                       tPhase = instanceMatrix[3][0] * 0.27 + instanceMatrix[3][2] * 0.31;
                     #endif
                     float gust = sin(uTime * 1.15 + tPhase) * 0.65 + sin(uTime * 2.4 + tPhase * 1.9 + position.x * 1.6) * 0.35;
-                    float amp = 0.065 * uWindStrength * tW * tW;
+                    float amp = 0.075 * uWindStrength * tW * tW;
                     transformed.x += uWindDir.x * gust * amp;
                     transformed.z += uWindDir.y * gust * amp;
-                    vTreeUpNormal = clamp(objectNormal.y, 0.0, 1.0);
+                    vTreeUpNormal = clamp(objectNormal.y, -1.0, 1.0);
+                    vTreeLocalPos = position;
                   }
                   `
                 );
@@ -365,6 +381,16 @@ export function loadTreeGlb(url) {
                   uniform float uSeasonMix;
                   uniform float uWinterFrost;
                   varying float vTreeUpNormal;
+                  varying vec3 vTreeLocalPos;
+                  `
+                )
+                .replace(
+                  '#include <normal_fragment_begin>',
+                  `#include <normal_fragment_begin>
+                  // Keep spherical outward normal consistent even when DoubleSide views a leaf card from behind!
+                  #ifdef DOUBLE_SIDED
+                    normal = normalize(vNormal);
+                  #endif
                   `
                 )
                 .replace(
@@ -372,19 +398,28 @@ export function loadTreeGlb(url) {
                   `#include <color_fragment>
                   if (uSeasonMix > 0.01) {
                     float leafLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                    vec3 remapped = leafLum * uSeasonTint * 2.15;
+                    vec3 remapped = leafLum * uSeasonTint * 1.72;
                     diffuseColor.rgb = mix(diffuseColor.rgb, remapped, uSeasonMix);
                   } else {
                     diffuseColor.rgb *= uSeasonTint;
                   }
                   if (uWinterFrost > 0.01) {
-                    float snowCap = smoothstep(0.42, 0.86, vTreeUpNormal) * uWinterFrost;
-                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.97), snowCap * 0.62);
+                    float snowCap = smoothstep(0.20, 0.78, vTreeUpNormal) * uWinterFrost;
+                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.89, 0.95, 1.0), snowCap * 0.78);
                   }
+                  `
+                )
+                .replace(
+                  '#include <lights_fragment_end>',
+                  `#include <lights_fragment_end>
+                  // Ghibli soft subsurface foliage wrap: lifts shadowed undersides with airy sky-teal & sunlit warmth
+                  float sssTop = smoothstep(-0.35, 0.85, vTreeUpNormal);
+                  vec3 ghibliLift = mix(vec3(0.10, 0.16, 0.19), vec3(0.16, 0.18, 0.09), sssTop);
+                  reflectedLight.indirectDiffuse += diffuseColor.rgb * ghibliLift * 0.85;
                   `
                 );
             };
-            m.customProgramCacheKey = () => `coastal_tree_foliage_sway_v2_${isDeciduous ? 'dec' : 'con'}`;
+            m.customProgramCacheKey = () => `coastal_tree_foliage_ghibli_v3_${isDeciduous ? 'dec' : 'con'}`;
           }
           return m;
         };
