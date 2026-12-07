@@ -132,9 +132,10 @@ export function createIntroFlyover({
     finishCallback = typeof opts.onComplete === 'function' ? opts.onComplete : null;
     savedFov = camera.fov || 35;
 
-    const islandName = gameState?.data?.islandName || '静水泻湖';
+    const rawName = gameState?.data?.islandName || '静水湾';
+    const islandName = rawName === '静水泻湖' ? '静水湾' : rawName;
     if (titleEl) {
-      titleEl.textContent = `钓鱼大冒险 · ${islandName}`;
+      titleEl.textContent = islandName.startsWith('YOIsland') ? islandName : `YOIsland · ${islandName}`;
     }
 
     setHudHidden(true);

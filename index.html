@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>钓鱼大冒险 · 静水泻湖</title>
+    <title>YOIsland · 静水湾</title>
   </head>
   <body>
     <div id="app">
@@ -23,8 +23,8 @@
               <path d="M32 10V14.5" stroke="#6E2E1D" stroke-width="2.4" stroke-linecap="round"/>
             </svg>
           </div>
-          <div class="loading-title">钓鱼大冒险 · 静水泻湖</div>
-          <div class="loading-sub">Stillwater Lagoon · 动物森友会 × 吉卜力水粉海滨世界</div>
+          <div class="loading-title">YOIsland · 静水湾</div>
+          <div class="loading-sub">YourOwnIsland · 开放群岛航海与海岛工坊</div>
           <div class="loading-bar-track">
             <div id="loading-progress-fill" class="loading-bar-fill" style="width: 12%"></div>
           </div>
@@ -76,10 +76,34 @@
             </div>
           </div>
         </div>
+        <!-- YOIsland v4.0 Live Wind & Twice-Daily Tide Compass Pill -->
+        <div id="hud-wind-tide-pill" class="wind-tide-pill" title="实时海风风向、风力倍率与每日两次潮汐水位（驱动风车转力与帆船速度）">
+          <span id="hud-wind-arrow" class="wind-arrow-wrap" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none"><path d="M9 2.2L13.2 14.5L9 11.7L4.8 14.5L9 2.2Z" fill="#2B867C" stroke="#19524C" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          </span>
+          <span id="hud-wind-label" class="wind-tide-text">东北风 1.0×</span>
+          <span class="wind-tide-sep" aria-hidden="true"></span>
+          <span id="hud-tide-label" class="wind-tide-tide">🌊 平潮 +0.0m</span>
+          <span id="hud-sail-trim-pill" class="sail-trim-chip hidden" title="按 Q / R 实时微调船帆角度借风加速">⛵ 0° <kbd class="mini-kbd">Q/R</kbd></span>
+        </div>
       </div>
 
       <!-- Compact storybook top-right navigation & utility bar -->
       <div class="hud-top-right">
+        <button id="btn-open-build" class="pill-btn pill-btn-build" type="button" title="进入 60° 俯视海岛建造模式：铺设竹筒水渠、风车转力、木滑槽与自由田地（快捷键 C）">
+          <span class="hud-svg-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M4.2 14.8L10.5 8.5M12.2 4.2L15.8 7.8L13.3 10.3L9.7 6.7L12.2 4.2Z" fill="#E39B4B" stroke="#6E3E18" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M3.6 15.8L5.4 14L6.8 15.4L5 17.2L3.6 15.8Z" fill="#8D5A34" stroke="#6E3E18" stroke-width="1.3"/></svg>
+          </span>
+          <span class="hud-btn-label">建造</span>
+          <kbd class="mini-kbd kbd-warm">C</kbd>
+        </button>
+        <button id="btn-open-shipyard" class="pill-btn pill-btn-shipyard" type="button" title="打开 0.5m 模块化造船台：自由拼装船体、浮筒、风帆、舵与货箱（快捷键 V）">
+          <span class="hud-svg-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 3.2V12.5M10 4L15.2 11.4H10V4Z" fill="#FAF0DA" stroke="#7A491E" stroke-width="1.4" stroke-linejoin="round"/><path d="M3.2 13H16.8L15 16.4H5L3.2 13Z" fill="#C84B34" stroke="#6E2E1D" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="hud-btn-label">造船台</span>
+          <kbd class="mini-kbd kbd-warm">V</kbd>
+        </button>
         <button id="btn-open-hub" class="pill-btn pill-btn-hub" type="button" title="查看每日委托公告板、放生回响修复泻湖与邻里羁绊（快捷键 J）">
           <span class="hud-svg-icon" aria-hidden="true">
             <svg viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="11" rx="2.2" fill="#E8B978" stroke="#7A491E" stroke-width="1.5"/><path d="M6.5 8H13.5M6.5 11H11.2" stroke="#7A491E" stroke-width="1.5" stroke-linecap="round"/><path d="M6.5 15V17.4M13.5 15V17.4" stroke="#7A491E" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="4" r="1.4" fill="#D45034"/></svg>
@@ -342,8 +366,8 @@
       <!-- v3.0.0 12-Second Skippable Studio Ghibli Aerial Island Flyover Overlay -->
       <div id="intro-flyover-overlay" class="intro-flyover-overlay hidden" role="dialog" aria-label="静水群岛 12 秒环岛航拍">
         <div class="flyover-letterbox flyover-letterbox-top">
-          <div class="flyover-kicker">STILLWATER LAGOON · v3.0 GOLD EDITION</div>
-          <div id="flyover-island-title" class="flyover-island-title">钓鱼大冒险 · 静水泻湖</div>
+          <div class="flyover-kicker">YOISLAND · YOUR OWN ISLAND · v4.0-ALPHA</div>
+          <div id="flyover-island-title" class="flyover-island-title">YOIsland · 静水湾</div>
         </div>
         <div class="flyover-letterbox flyover-letterbox-bottom">
           <div class="flyover-caption-row">
@@ -470,6 +494,23 @@
         </div>
       </div>
 
+      <!-- YOIsland v4.0 Compact 1–5 Hand Tool Bar & Material Pouch (shown while walking outdoors) -->
+      <div id="hand-tool-bar" class="hand-tool-bar hidden" aria-label="随身工具栏 1-5">
+        <div class="htb-tools">
+          <button type="button" class="htb-slot" data-tool-id="axe" title="伐木斧（快捷键 1）：砍伐树木与青竹"><span class="htb-icon">🪓</span><span class="htb-name">斧</span><kbd class="mini-kbd">1</kbd></button>
+          <button type="button" class="htb-slot" data-tool-id="pickaxe" title="采矿镐（快捷键 2）：开采石块与矿脉"><span class="htb-icon">⛏️</span><span class="htb-name">镐</span><kbd class="mini-kbd">2</kbd></button>
+          <button type="button" class="htb-slot" data-tool-id="hoe" title="开垦锄（快捷键 3）：点击平地自由开垦田地"><span class="htb-icon">🌾</span><span class="htb-name">锄</span><kbd class="mini-kbd">3</kbd></button>
+          <button type="button" class="htb-slot" data-tool-id="bucket" title="木水桶（快捷键 4）：盛取山泉淡水浇灌农田"><span class="htb-icon">🪣</span><span class="htb-name">水桶</span><kbd class="mini-kbd">4</kbd></button>
+          <button type="button" class="htb-slot active" data-tool-id="fishing_rod" title="海钓竿（快捷键 5）：海钓与日常漫步"><span class="htb-icon">🎣</span><span class="htb-name">钓竿</span><kbd class="mini-kbd">5</kbd></button>
+        </div>
+        <div id="htb-pouch" class="htb-pouch" title="当前随身建造与造船材料">
+          <span class="htb-mat">🪵<b id="htb-mat-wood">12</b></span>
+          <span class="htb-mat">🪚<b id="htb-mat-plank">16</b></span>
+          <span class="htb-mat">🎋<b id="htb-mat-bamboo">16</b></span>
+          <span class="htb-mat">🪨<b id="htb-mat-stone">12</b></span>
+        </div>
+      </div>
+
       <!-- Bottom-center handcrafted cedar tackle tray & hero bobber telegraph -->
       <div class="hud-bottom-dock">
         <button id="btn-cycle-rod" class="gear-btn gear-slot-card" type="button" title="点击切换已拥有鱼竿">
@@ -516,7 +557,7 @@
         </div>
         <div class="photo-frame-footer">
           <div class="photo-frame-sig">
-            <div id="photo-preview-title" class="photo-preview-title">钓鱼大冒险 · 静水泻湖</div>
+            <div id="photo-preview-title" class="photo-preview-title">YOIsland · 静水湾</div>
             <div id="photo-preview-meta" class="photo-preview-meta"></div>
           </div>
           <div class="photo-frame-wax-wrap">
@@ -543,7 +584,7 @@
           <button class="photo-frame-btn" data-photo-frame="none" type="button">无边框原图</button>
           <label class="photo-sig-label">
             <span>岛名落款</span>
-            <input id="ctrl-photo-island-name" class="photo-sig-input" type="text" maxlength="16" value="静水泻湖" placeholder="输入自定义岛名" />
+            <input id="ctrl-photo-island-name" class="photo-sig-input" type="text" maxlength="16" value="静水湾" placeholder="输入自定义岛名" />
           </label>
         </div>
         <div class="photo-controls-row">
@@ -592,10 +633,10 @@
 
       <!-- Subtle bottom-left control legend (compact 2-row so it never collides with bottom dock) -->
       <div class="title-overlay">
-        <div id="hud-island-title" class="title-main">钓鱼大冒险 · 静水泻湖</div>
+        <div id="hud-island-title" class="title-main">YOIsland · 静水湾</div>
         <div class="title-sub">
-          <span class="legend-line"><kbd>左键点击</kbd> 走动/划船 · <kbd>右键拖动</kbd> 旋转视角 · <kbd>Space</kbd> 抛竿/遛鱼</span>
-          <span class="legend-line"><kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告板 · <kbd>G</kbd> 菜地 · <kbd>H</kbd> 装扮 · <kbd>M</kbd> 地图 · <kbd>T</kbd> 商贸 · <kbd>P</kbd> 4K拍照</span>
+          <span class="legend-line"><kbd>左键</kbd> 走动/开船 · <kbd>右键拖动</kbd> 视角 · <kbd>Space</kbd> 抛竿 · <kbd>Q/R</kbd> 调帆 · <kbd>1-5</kbd> 工具</span>
+          <span class="legend-line"><kbd>C</kbd> 建造 · <kbd>V</kbd> 造船台 · <kbd>E</kbd> 交互 · <kbd>B</kbd> 鱼护 · <kbd>J</kbd> 公告 · <kbd>G</kbd> 菜地 · <kbd>M</kbd> 地图 · <kbd>T</kbd> 商贸</span>
         </div>
       </div>
 
@@ -757,9 +798,19 @@
 
         <div class="panel-divider"></div>
 
+        <div class="section-label">🌐 群岛世界种子、已发现岛屿与船只模式</div>
+        <div class="yoisland-world-meta">
+          <div class="yoi-meta-row"><span>世界种子</span><b id="settings-world-seed">YOISLAND-0000000</b></div>
+          <div class="yoi-meta-row"><span>已发现岛屿</span><b id="settings-discovered-count">1 座</b></div>
+          <div id="settings-discovered-islands" class="yoi-island-tags"></div>
+          <button id="btn-toggle-ship-mode" class="weather-btn yoi-ship-mode-btn" type="button">⛵ 当前：经典手划船（点击切换模块化船只）</button>
+        </div>
+
+        <div class="panel-divider"></div>
+
         <div class="section-label">🏝️ 岛屿署名、跨设备存档与航拍</div>
         <div class="island-name-row">
-          <input id="ctrl-island-name" class="island-name-input" type="text" maxlength="16" value="静水泻湖" placeholder="为你的海岛命名" />
+          <input id="ctrl-island-name" class="island-name-input" type="text" maxlength="16" value="静水湾" placeholder="为你的海岛命名" />
           <button id="btn-save-island-name" class="weather-btn island-name-save-btn" type="button">保存岛名</button>
         </div>
         <button id="btn-replay-flyover" class="weather-btn flyover-replay-btn" type="button">🎬 重温 12 秒吉卜力环岛航拍</button>

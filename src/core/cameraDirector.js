@@ -25,6 +25,8 @@ export function createCameraDirector({
     watchSpeciesId: null,
     focusNpcId: null,
     target: new THREE.Vector3(-0.35, 0, 0.1),
+    buildTarget: new THREE.Vector3(0, 0, 0),
+    shipyardTarget: null,
     distance: initialMode === 'walking' ? 22.8 : 32.5,
     targetDistance: initialMode === 'walking' ? 22.8 : 32.5,
     pitchDeg: initialMode === 'walking' ? 48 : 50,
@@ -37,6 +39,19 @@ export function createCameraDirector({
     lastX: 0,
     lastY: 0,
   };
+
+  const buildPanKeys = { w: false, s: false, a: false, d: false };
+  const onBuildPanKey = (down) => (e) => {
+    if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return;
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') buildPanKeys.w = down;
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') buildPanKeys.s = down;
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') buildPanKeys.a = down;
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') buildPanKeys.d = down;
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', onBuildPanKey(true));
+    window.addEventListener('keyup', onBuildPanKey(false));
+  }
 
   function updateImmediate() {
     if (Math.abs(camera.fov - camState.fov) > 0.01) {
@@ -70,7 +85,26 @@ export function createCameraDirector({
       else btnTown.textContent = label;
     };
 
-    if (mode === 'town') {
+    if (mode === 'build') {
+      camState.targetDistance = 26.0;
+      camState.targetPitchDeg = 60;
+      camState.targetFov = 24;
+      if (extraId && typeof extraId === 'object' && Number.isFinite(extraId.x)) {
+        camState.buildTarget.set(extraId.x, extraId.y ?? 0, extraId.z ?? 0);
+      } else {
+        camState.buildTarget.copy(camState.target);
+      }
+      setTownLabel('看岸边小镇');
+    } else if (mode === 'shipyard') {
+      camState.targetDistance = 22.0;
+      camState.targetPitchDeg = 60;
+      camState.targetFov = 26;
+      camState.shipyardTarget =
+        extraId && typeof extraId === 'object' && Number.isFinite(extraId.x)
+          ? new THREE.Vector3(extraId.x, extraId.y ?? 0, extraId.z ?? 0)
+          : null;
+      setTownLabel('看岸边小镇');
+    } else if (mode === 'town') {
       camState.targetDistance = 56.0;
       camState.targetPitchDeg = 18;
       camState.targetYawDeg = 22;
@@ -116,8 +150,15 @@ export function createCameraDirector({
     'wheel',
     (e) => {
       e.preventDefault();
-      const minDist = camState.mode === 'aquarium' ? 1.85 : camState.mode === 'indoor' ? 9.5 : 12.0;
-      const maxDist = camState.mode === 'photo' ? 78.0 : 58.0;
+      const minDist =
+        camState.mode === 'aquarium'
+          ? 1.85
+          : camState.mode === 'indoor'
+            ? 9.5
+            : camState.mode === 'build' || camState.mode === 'shipyard'
+              ? 10.0
+              : 12.0;
+      const maxDist = camState.mode === 'photo' ? 78.0 : camState.mode === 'build' ? 64.0 : 58.0;
       camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.022, minDist, maxDist);
     },
     { passive: false }
@@ -166,6 +207,33 @@ export function createCameraDirector({
       desiredTargetX = camState.photoTarget.x;
       desiredTargetY = camState.photoTarget.y;
       desiredTargetZ = camState.photoTarget.z;
+    } else if (camState.mode === 'build') {
+      const panForward = (buildPanKeys.w ? 1 : 0) - (buildPanKeys.s ? 1 : 0);
+      const panRight = (buildPanKeys.d ? 1 : 0) - (buildPanKeys.a ? 1 : 0);
+      if (panForward !== 0 || panRight !== 0) {
+        const yawRad = THREE.MathUtils.degToRad(camState.yawDeg);
+        const fwdX = -Math.sin(yawRad);
+        const fwdZ = -Math.cos(yawRad);
+        const rightX = Math.cos(yawRad);
+        const rightZ = -Math.sin(yawRad);
+        const panSpeed = clamp(camState.distance * 0.65, 10, 28) * dt;
+        const len = Math.hypot(panForward, panRight) || 1;
+        camState.buildTarget.x += ((fwdX * panForward + rightX * panRight) / len) * panSpeed;
+        camState.buildTarget.z += ((fwdZ * panForward + rightZ * panRight) / len) * panSpeed;
+      }
+      desiredTargetX = camState.buildTarget.x;
+      desiredTargetY = camState.buildTarget.y;
+      desiredTargetZ = camState.buildTarget.z;
+    } else if (camState.mode === 'shipyard') {
+      if (camState.shipyardTarget) {
+        desiredTargetX = camState.shipyardTarget.x;
+        desiredTargetY = camState.shipyardTarget.y;
+        desiredTargetZ = camState.shipyardTarget.z;
+      } else {
+        desiredTargetX = boat.state.pos.x;
+        desiredTargetY = 0.25;
+        desiredTargetZ = boat.state.pos.z;
+      }
     } else if (camState.mode === 'town') {
       desiredTargetX = town.homeViewTarget.x;
       desiredTargetY = town.homeViewTarget.y;
@@ -213,6 +281,8 @@ export function createCameraDirector({
       camState.mode !== 'town' &&
       camState.mode !== 'fish' &&
       camState.mode !== 'aquarium' &&
+      camState.mode !== 'build' &&
+      camState.mode !== 'shipyard' &&
       ['charging', 'casting', 'waiting', 'bite', 'fighting'].includes(fishingSystem.state.phase)
     ) {
       const focusPt =
@@ -272,12 +342,36 @@ export function createCameraDirector({
     }
   }
 
+  function panBuildTarget(dx, dz) {
+    camState.buildTarget.x += Number(dx) || 0;
+    camState.buildTarget.z += Number(dz) || 0;
+  }
+
+  function shiftOrigin(dx, dz) {
+    camState.target.x -= dx;
+    camState.target.z -= dz;
+    camState.buildTarget.x -= dx;
+    camState.buildTarget.z -= dz;
+    if (camState.shipyardTarget) {
+      camState.shipyardTarget.x -= dx;
+      camState.shipyardTarget.z -= dz;
+    }
+    if (camState.photoTarget) {
+      camState.photoTarget.x -= dx;
+      camState.photoTarget.z -= dz;
+    }
+    camera.position.x -= dx;
+    camera.position.z -= dz;
+  }
+
   return {
     state: camState,
     setMode,
     getSnapshot,
     enterPhotoPose,
     exitPhotoPose,
+    panBuildTarget,
+    shiftOrigin,
     updateImmediate,
     update,
   };

@@ -30,6 +30,18 @@ export default defineConfig({
             return 'app-economy-panel';
           }
           if (id.endsWith('/src/ui/homeDecorModal.js') || id.endsWith('/src/ui/homeDecorModal.css')) return 'app-home-decor';
+          if (id.endsWith('/src/sandbox/buildModeUI.js') || id.endsWith('/src/sandbox/buildModeUI.css')) return 'app-build-mode-ui';
+          if (id.endsWith('/src/ships/shipyardUI.js') || id.endsWith('/src/ships/shipyardUI.css')) return 'app-shipyard-ui';
+          if (id.includes('/src/ships/')) return 'app-ships';
+          if (
+            id.includes('/src/world/chunks/') ||
+            id.endsWith('/src/world/worldSeed.js') ||
+            id.endsWith('/src/world/FloatingOrigin.js') ||
+            id.includes('/src/save/')
+          ) {
+            return 'app-world-chunks';
+          }
+          if (id.includes('/src/sandbox/') || id.includes('/src/sim/')) return 'app-sandbox-sim';
           if (id.endsWith('/src/ui/compendiumModal.js') || id.endsWith('/src/data/achievementsCatalog.js')) return 'app-compendium';
           if (id.endsWith('/src/ui/farmModal.js')) return 'app-farm-panel';
           if (

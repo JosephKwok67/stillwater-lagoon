@@ -4,6 +4,21 @@
 
 ---
 
+## [v4.0.0-alpha] - 2026-12-07（YOIsland / YourOwnIsland v4.0-alpha 正式启航：三圈开放群岛流式世界 · 1m 自由建造与 4Hz 物理机关模拟 · 0.5m 模块化造船台与实机风帆航行）
+- **品牌焕新与 GDD v4.0 正式定案（`docs/GDD_V4_TIDECRAFT.md`、`src/save/migrateV9toV10.js`、`src/core/gameState.js`、`index.html`、`src/core/introFlyover.js`）**：
+  - 正式升级为 **《YOIsland（YourOwnIsland）》**，保留「**静水湾**」作为起点海湾与 100% 既有渔村、35 鱼生态、四港商贸与 18/18 活态生态资产；
+  - 实装纯函数无损、100% 幂等 `migrateSaveV9ToV10` 迁移管线（`v40SchemaVersion: 10`，向下完全兼容 `v1..v9` 与全部既有测试），自动将 12 格向阳菜地平滑映射至 1m 自由田地坐标并初始化群岛世界种子、建造材料袋与初始木筏蓝图。
+- **M0 + M4 三圈开放群岛流式海域、浮点原点重定位与 IndexedDB 差分存档（`src/world/worldSeed.js`、`src/world/FloatingOrigin.js`、`src/world/chunks/`、`src/save/idbStore.js`、`src/boat.js`、`src/core/clickToMove.js`）**：
+  - 解除旧版 `172m`/`171m` 海域半径硬锁，支持 3000m+ 开放群岛自由航行；以 `CHUNK_SIZE = 128m` 居中分块保护核心 3×3 静水湾，并在外海维持 5×5 动态区块窗口（Web Worker 异步生成 + `FloatingOrigin` 512m 零漂移重定位 + 水面无缝跟随）；
+  - 确定性生成 5 座中圈主题岛（首期精雕 **松涛木岛 `pinewave_isle`**（南/东南灯塔 450–600m 视线内）与 **白崖矿岛 `whitecliff_isle`**，配 5 座歇脚小礁与外海随机礁屿），支持岛屿发现记录、资源点采集与 `+3` 天自然再生及 IndexedDB 四库双槽防损存档。
+- **M1 + M2 1m 自由建造、手持工具采集、9 大机关与 4Hz 物理模拟及游戏时钟睡眠追赶（`src/sandbox/`、`src/sim/`、`src/core/sleepSequence.js`、`src/core/cameraDirector.js`）**：
+  - 顶部 HUD 新增按需懒加载 **`建造 (C)`** 面板（`buildModeUI.js/.css`，`60°` 俯视镜头 + WASD 平移 + `R` 旋转 + `Tab` 切层 + 左键放置/右键 100% 返还拆除 + 悬停格点水位/转力/作物/木箱实时检测），打开时自动隐去常规 HUD 零遮挡；步行户外新增 **`1–5` 手持工具栏**（伐木斧/采矿镐/开垦锄/木水桶/海钓竿）；
+  - 上线 `tides.js`（每日两次 ±0.6m 潮汐与天气联动风向向量，同步至左上角实时风向潮汐罗盘）、`waterSim.js`（0–8 级水位、竹筒水渠零衰减导流、木水闸强流冲收成熟作物、淡水润田禁用海水）、`powerNet.js`（风车/传动轴/风力水泵/推杆拨板转力网）、`itemTransport.js`（木滑槽滚动、48 格收集木箱与码头停泊船只直装）与 `SimScheduler.js`（固定 4Hz 调度，并在 `sleepSequence.js` 睡醒前严格按 `gameClock` 实际睡眠跨度计算夜间入箱产出，绝不硬编码）。
+- **M3 0.5m 模块化自由造船台与实机风帆物理（`src/ships/`、`src/boat.js`）**：
+  - 顶部 HUD 新增按需懒加载 **`造船台 (V)`** 面板（`shipyardUI.js/.css`），支持 Lv1(4×8)/Lv2(6×12)/Lv3(8×20) 双层 0.5m 船台网格、全部 8 种船只模块、实时吃水比 `d = M/B` 与超载/倾斜预警、蓝图保存与 `YOISLAND_SHIP:` 分享码；
+  - `boat.js` 支持在经典手绘木船与自定义模块化舰船间一键切换，接入 `stepModularShip` 浮力/吃水/风角效率与 **`Q / R` 实时调帆角**（严守零热键冲突：`C` 建造、`V` 造船台、`B` 鱼护、`E` 交互、`Q/R` 调帆、`1–5` 工具），保持原生硬件 MSAA 直出（**零 `EffectComposer`**）。
+- **验证与构建**：`npm test` **77/77 PASS**（含 `v40_migration`、`v40_modular_ships`、`v40_sandbox_sim`、`v40_world_chunks` 与 `v40_integration_smoke`）；`npm run test:economy` **14/14 PASS**；`npm run build` + `check-build-budget.mjs` 通过（PC 主入口 **`149.7 kB gzip < 250 kB`**，`app-build-mode-ui` 与 `app-shipyard-ui` 严格按需懒加载零预载）；`verify-v32-ecology-browser.mjs`（18/18 物种 / 57 实例 / 0 报错）与 `1440×900` 实机三景（主界面 / `C` 建造模式 / `V` 造船台）视觉验收全绿。
+
 ## [v3.3.0] - 2026-12-03（45° 对角长焦 2.5D 微缩 3D 视角 + 全场景鼠标左键点击走动/划船 + 90 张 Codex Deluxe 豪华水彩资产全量实装）
 - **45° 对角长焦 2.5D 微缩 3D 镜头（`src/core/cameraDirector.js`、`src/main.js`、`src/grass.js`）**：
   - 保留 **100% 完整真实 3D 世界**（全部可推门步入小屋、二阶海景玻璃阳光房、10 尾活体生态鱼缸、9 位绑骨角色与 18 种生态动物），将默认主镜头升级为 **`23°` 长焦近等距视角**（默认偏航 `38°` 对角、俯角 `48°/50°`、跟随距离 `22.8m` 步行 / `32.5m` 划船 / `16.4m` 室内），木栈桥与房屋透视线笔直整齐、立显动物森友会 × 织梦岛式治愈微缩模型质感；

@@ -3,6 +3,8 @@ import { clamp } from './noise.js';
 import { getWorldElevation } from './terrain.js';
 import { isIslandDataReady } from './world/islandData.js';
 import { createWoodPlankTexture } from './textures.js';
+import { evaluateShipStats, createShipState, stepModularShip } from './ships/shipPhysics.js';
+import { createModularShipMesh } from './ships/shipRender.js';
 
 /**
  * Computes half-beam width of the cozy wooden rowboat at longitudinal coordinate u ∈ [0, 1]
@@ -501,6 +503,12 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
     fishingActive: false,
     moorTargetPos: null,
     moorTargetYaw: null,
+    isModularShip: false,
+    sailTrimDeg: 0,
+    sailEfficiency: 0,
+    optimalTrimDeg: 0,
+    modularDesign: null,
+    modularStats: null,
   };
 
   boatRoot.scale.setScalar(0.88);
@@ -508,13 +516,21 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
   boatRoot.rotation.y = state.yaw;
   scene.add(boatRoot);
 
-  // Keyboard input state (WASD + Arrow keys)
+  // Keyboard input state (WASD + Arrow keys + Q/R Sail Trim)
   const keys = {
     forward: false,
     backward: false,
     left: false,
     right: false,
+    trimLeft: false,
+    trimRight: false,
   };
+
+  let openSeaSampler = null;
+  let modularShipController = null;
+  let ownsModularController = false;
+  let modularShipState = null;
+  let modularCargoMass = 0;
 
   const sailTarget = {
     active: false,
@@ -541,6 +557,8 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
   }
 
   const onKey = (down) => (e) => {
+    const tag = e.target?.tagName;
+    if (down && (tag === 'INPUT' || tag === 'TEXTAREA')) return;
     const code = e.code;
     if (code === 'KeyW' || code === 'ArrowUp') {
       keys.forward = down;
@@ -558,9 +576,13 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       keys.right = down;
       if (down) clearSailTarget();
     }
+    if (code === 'KeyQ') keys.trimLeft = down;
+    if (code === 'KeyR') keys.trimRight = down;
   };
-  window.addEventListener('keydown', onKey(true));
-  window.addEventListener('keyup', onKey(false));
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', onKey(true));
+    window.addEventListener('keyup', onKey(false));
+  }
 
   let wasRowing = false;
   let leftInWater = false;
@@ -577,8 +599,154 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
   return {
     root: boatRoot,
-    seatMount,
+    get seatMount() {
+      return modularShipController ? modularShipController.seatMount : seatMount;
+    },
     state,
+
+    setOpenSeaSampler(fn) {
+      openSeaSampler = typeof fn === 'function' ? fn : null;
+    },
+
+    shiftOrigin(dx, dz) {
+      state.pos.x -= dx;
+      state.pos.z -= dz;
+      if (modularShipState) {
+        modularShipState.x -= dx;
+        modularShipState.z -= dz;
+        if (modularShipState.waypoint) {
+          modularShipState.waypoint.x -= dx;
+          modularShipState.waypoint.z -= dz;
+        }
+      }
+      if (sailTarget.active) {
+        sailTarget.pos.x -= dx;
+        sailTarget.pos.z -= dz;
+      }
+      if (state.moorTargetPos) {
+        state.moorTargetPos.x -= dx;
+        state.moorTargetPos.z -= dz;
+      }
+      boatRoot.position.x -= dx;
+      boatRoot.position.z -= dz;
+    },
+
+    attachModularShip(shipDesign, shipMeshController = null, { cargoMass = 0 } = {}) {
+      if (!shipDesign) return { ok: false, reason: 'missing_design' };
+      const stats = evaluateShipStats(shipDesign, cargoMass);
+      if (!stats.canLaunch) {
+        return { ok: false, reason: stats.launchBlockReasons[0] || 'cannot_launch', stats };
+      }
+
+      if (modularShipController) {
+        boatRoot.remove(modularShipController.group);
+        if (ownsModularController) modularShipController.dispose();
+        modularShipController = null;
+        ownsModularController = false;
+      }
+
+      if (shipMeshController) {
+        modularShipController = shipMeshController;
+        ownsModularController = false;
+      } else {
+        modularShipController = createModularShipMesh(shipDesign, { woodTexture: woodTex });
+        ownsModularController = true;
+      }
+
+      modularCargoMass = Math.max(0, Number(cargoMass) || 0);
+      state.isModularShip = true;
+      state.modularDesign = shipDesign;
+      state.modularStats = stats;
+
+      boatVisual.visible = false;
+      boatRoot.scale.setScalar(1.0);
+      boatRoot.add(modularShipController.group);
+
+      if (playerAvatar && state.occupied) {
+        modularShipController.seatMount.add(playerAvatar.root);
+        playerAvatar.root.position.set(0, 0, 0);
+        playerAvatar.root.rotation.set(0, 0, 0);
+      }
+
+      modularShipState = createShipState({
+        x: state.pos.x,
+        z: state.pos.z,
+        yaw: state.yaw,
+        speed: state.speed,
+        sailTrimDeg: state.sailTrimDeg || 0,
+      });
+      state.sailTrimDeg = modularShipState.sailTrimDeg;
+      return { ok: true, stats, controller: modularShipController };
+    },
+
+    detachModularShip() {
+      if (!modularShipController) return false;
+      boatRoot.remove(modularShipController.group);
+      if (ownsModularController) modularShipController.dispose();
+      modularShipController = null;
+      ownsModularController = false;
+      modularShipState = null;
+
+      state.isModularShip = false;
+      state.modularDesign = null;
+      state.modularStats = null;
+      state.sailTrimDeg = 0;
+      state.sailEfficiency = 0;
+      boatVisual.visible = true;
+      boatRoot.scale.setScalar(0.88);
+
+      if (playerAvatar && state.occupied) {
+        seatMount.add(playerAvatar.root);
+        playerAvatar.root.position.set(0, 0, 0);
+        playerAvatar.root.rotation.set(0, 0, 0);
+      }
+      return true;
+    },
+
+    setCargoMass(cargoMass = 0) {
+      modularCargoMass = Math.max(0, Number(cargoMass) || 0);
+      if (state.modularDesign) {
+        state.modularStats = evaluateShipStats(state.modularDesign, modularCargoMass);
+      }
+      return state.modularStats;
+    },
+
+    setCargoFill(usedOrRatio = 0, totalCapacity = null) {
+      modularShipController?.setCargoFill?.(usedOrRatio, totalCapacity);
+    },
+
+    getCargoDropWorldPos(targetVec = new THREE.Vector3(), boxIndex = 0) {
+      if (modularShipController) {
+        return modularShipController.getCargoDropWorldPos(targetVec, boxIndex);
+      }
+      targetVec.set(state.pos.x, 0.45, state.pos.z);
+      return targetVec;
+    },
+
+    getDockCargoAnchor(boxIndex = 0) {
+      if (modularShipController) {
+        return modularShipController.getDockCargoAnchor(boxIndex);
+      }
+      return {
+        wx: state.pos.x,
+        wy: 0.45,
+        wz: state.pos.z,
+        radius: 1.8,
+      };
+    },
+
+    getModularShipInfo() {
+      return {
+        active: Boolean(modularShipController),
+        design: state.modularDesign,
+        stats: state.modularStats,
+        sailTrimDeg: modularShipState?.sailTrimDeg ?? state.sailTrimDeg,
+        sailEfficiency: state.sailEfficiency,
+        optimalTrimDeg: state.optimalTrimDeg,
+        draftRatio: state.modularStats?.draftRatio ?? 0.5,
+        heelDeg: modularShipState?.heelDeg ?? 0,
+      };
+    },
 
     setVirtualInput(steer = 0, throttle = 0) {
       virtualInput.steer = clamp(steer, -1, 1);
@@ -595,6 +763,9 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
     setHullPaint(hullHex = 0xc84b34, trimHex = 0xf1e5ce) {
       if (redHullMat) redHullMat.color.setHex(hullHex);
       if (creamTrimMat) creamTrimMat.color.setHex(trimHex);
+      if (modularShipController) {
+        modularShipController.setHullPaint(hullHex, trimHex);
+      }
       if (glbBoatRoot) {
         const tint = new THREE.Color(hullHex);
         // Subtle painterly hue tint on outer painted strakes of the GLB rowboat while preserving wood grain
@@ -683,11 +854,13 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
     clearKeys() {
       keys.forward = keys.backward = keys.left = keys.right = false;
+      keys.trimLeft = keys.trimRight = false;
       clearSailTarget();
     },
 
-    update(dt, elapsedTime, colliders, addRipple, nightGlow = 0.25, controlsEnabled = true) {
+    update(dt, elapsedTime, colliders, addRipple, nightGlow = 0.25, controlsEnabled = true, windEnv = null) {
       const clampedDt = Math.min(dt, 0.05);
+      const sampleElev = openSeaSampler || getWorldElevation;
 
       const canRow = state.occupied && controlsEnabled && !state.fishingActive;
       const keyThrottle = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
@@ -695,6 +868,98 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
       const manualThrottle = clamp(keyThrottle + virtualInput.throttle, -1, 1);
       const manualSteer = clamp(keySteer + virtualInput.steer, -1, 1);
       const hasManual = Math.abs(manualThrottle) > 0.08 || Math.abs(manualSteer) > 0.08;
+
+      // ---- Modular Ship Mode (YOIsland M3) ----
+      if (modularShipController && modularShipState && state.modularStats) {
+        // Re-sync if external warp/teleport mutated boat.state.pos directly
+        if (Math.hypot(modularShipState.x - state.pos.x, modularShipState.z - state.pos.z) > 0.5) {
+          modularShipState.x = state.pos.x;
+          modularShipState.z = state.pos.z;
+          modularShipState.yaw = state.yaw;
+          modularShipState.speed = 0;
+          modularShipState.angVel = 0;
+        }
+
+        if (!state.occupied && state.moorTargetPos) {
+          state.pos.x = THREE.MathUtils.lerp(state.pos.x, state.moorTargetPos.x, clamp(clampedDt * 3.8, 0, 1));
+          state.pos.z = THREE.MathUtils.lerp(state.pos.z, state.moorTargetPos.z, clamp(clampedDt * 3.8, 0, 1));
+          if (state.moorTargetYaw !== null) {
+            let diff = state.moorTargetYaw - state.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            state.yaw += diff * clamp(clampedDt * 3.8, 0, 1);
+          }
+          state.speed *= Math.exp(-4.0 * clampedDt);
+          state.angVel *= Math.exp(-4.0 * clampedDt);
+          modularShipState.x = state.pos.x;
+          modularShipState.z = state.pos.z;
+          modularShipState.yaw = state.yaw;
+          modularShipState.speed = state.speed;
+          modularShipState.angVel = state.angVel;
+          modularShipState.waypoint = null;
+        } else {
+          const stepRes = stepModularShip(
+            modularShipState,
+            state.modularStats,
+            {
+              throttle: canRow ? manualThrottle : 0,
+              steer: canRow ? manualSteer : 0,
+              trimLeft: canRow && keys.trimLeft,
+              trimRight: canRow && keys.trimRight,
+              waypoint: canRow && !hasManual && sailTarget.active ? { x: sailTarget.pos.x, z: sailTarget.pos.z } : null,
+              clearWaypoint: !canRow || (!sailTarget.active && hasManual),
+              anchored: !canRow,
+            },
+            {
+              ...(windEnv || {}),
+              colliders,
+              getElevation: sampleElev,
+            },
+            clampedDt
+          );
+          if (stepRes.arrived) clearSailTarget();
+          state.pos.x = modularShipState.x;
+          state.pos.z = modularShipState.z;
+          state.yaw = modularShipState.yaw;
+          state.speed = modularShipState.speed;
+          state.angVel = modularShipState.angVel;
+          state.rowPhase = modularShipState.rowPhase;
+          state.sailTrimDeg = modularShipState.sailTrimDeg;
+          state.sailEfficiency = stepRes.sailEfficiency;
+          state.optimalTrimDeg = stepRes.optimalTrimDeg;
+        }
+
+        boatRoot.position.set(state.pos.x, 0, state.pos.z);
+        boatRoot.rotation.y = state.yaw;
+
+        const modActiveInput = canRow && (hasManual || sailTarget.active);
+        const modRowEffort = modActiveInput && state.modularStats.oarThrust > 0 ? 1 : 0;
+        modularShipController.applyVisualMotion(
+          elapsedTime,
+          state.speed,
+          modularShipState.heelDeg,
+          state.modularStats.draftRatio,
+          modularShipState.sailTrimDeg,
+          {
+            rudderAngleDeg: modularShipState.rudderAngleDeg,
+            rowPhase: state.rowPhase,
+            rowEffort: modRowEffort,
+            nightGlow,
+          }
+        );
+        boatRoot.updateMatrixWorld(true);
+
+        if (playerAvatar && state.occupied && !state.fishingActive && controlsEnabled) {
+          playerAvatar.updateAnimation('Sit_Row', clampedDt, elapsedTime, {
+            rowPhase: state.rowPhase,
+            rowEffort: modRowEffort,
+            steer: manualSteer,
+            leftPower: modRowEffort,
+            rightPower: modRowEffort,
+          });
+        }
+        return;
+      }
 
       let throttle = 0;
       let steer = 0;
@@ -761,23 +1026,26 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
         state.pos.x += fwdX * state.speed * clampedDt;
         state.pos.z += fwdZ * state.speed * clampedDt;
 
-        // Keep inside navigable ocean bounds (radius 172m on v2.0 Full Island for 360° circumnavigation!)
-        const maxSeaR = fullIsland ? 172.0 : 44.0;
-        const distFromOrigin = Math.hypot(state.pos.x, state.pos.z);
-        if (distFromOrigin > maxSeaR) {
-          const nx = state.pos.x / distFromOrigin;
-          const nz = state.pos.z / distFromOrigin;
-          state.pos.x = nx * maxSeaR;
-          state.pos.z = nz * maxSeaR;
-          state.speed *= 0.85;
+        // Keep inside navigable ocean bounds ONLY when open-sea ChunkManager is inactive (legacy fallback);
+        // when open-sea ChunkManager is active, allow unlimited 3000m+ archipelago sailing!
+        if (!openSeaSampler) {
+          const maxSeaR = fullIsland ? 172.0 : 44.0;
+          const distFromOrigin = Math.hypot(state.pos.x, state.pos.z);
+          if (distFromOrigin > maxSeaR) {
+            const nx = state.pos.x / distFromOrigin;
+            const nz = state.pos.z / distFromOrigin;
+            state.pos.x = nx * maxSeaR;
+            state.pos.z = nz * maxSeaR;
+            state.speed *= 0.85;
+          }
         }
 
-        // Smooth coastline & sandy beach collision via terrain elevation gradient
-        const elev = getWorldElevation(state.pos.x, state.pos.z);
+        // Smooth coastline & sandy beach collision via terrain elevation gradient (core + outer islands!)
+        const elev = sampleElev(state.pos.x, state.pos.z);
         if (elev > -0.34) {
           const eps = 0.35;
-          const gx = getWorldElevation(state.pos.x + eps, state.pos.z) - getWorldElevation(state.pos.x - eps, state.pos.z);
-          const gz = getWorldElevation(state.pos.x, state.pos.z + eps) - getWorldElevation(state.pos.x, state.pos.z - eps);
+          const gx = sampleElev(state.pos.x + eps, state.pos.z) - sampleElev(state.pos.x - eps, state.pos.z);
+          const gz = sampleElev(state.pos.x, state.pos.z + eps) - sampleElev(state.pos.x, state.pos.z - eps);
           const gLen = Math.hypot(gx, gz) || 1;
           const push = (elev + 0.34) * 1.15 + 0.04;
           state.pos.x -= (gx / gLen) * push;

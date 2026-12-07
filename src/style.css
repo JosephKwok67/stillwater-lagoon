@@ -1098,7 +1098,10 @@ body,
   top: 16px;
   right: 16px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
+  max-width: calc(100vw - 440px);
   gap: 5px;
   z-index: 20;
 }
@@ -5111,4 +5114,208 @@ body.touch-ui-active .tutorial-guide {
   color: #FFFDF6;
   font-size: 10px;
   font-weight: 700;
+}
+
+/* ---- YOIsland v4.0 Wind & Tide Compass Pill ---- */
+.wind-tide-pill {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(254, 249, 238, 0.96) 0%, rgba(243, 229, 200, 0.96) 100%);
+  border: 2px solid #8A5934;
+  box-shadow: 0 3px 0 #6D4223, 0 6px 14px rgba(10, 28, 36, 0.24);
+  color: #3A2414;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wind-arrow-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #E4F4F0;
+  border: 1.5px solid #2A7E75;
+  transition: transform 0.35s ease;
+  flex-shrink: 0;
+}
+
+.wind-arrow-wrap svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.wind-tide-sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(138, 89, 52, 0.36);
+}
+
+.wind-tide-tide {
+  color: #1D5E6B;
+  font-weight: 800;
+}
+
+.sail-trim-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #FFF6DF;
+  border: 1px solid #C89B54;
+  color: #6B3D16;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sail-trim-chip.hidden {
+  display: none;
+}
+
+.pill-btn-build {
+  background: linear-gradient(180deg, #FFF7E4 0%, #F4DCA8 100%);
+  border-color: #9C632C;
+}
+
+.pill-btn-shipyard {
+  background: linear-gradient(180deg, #EAF8F5 0%, #CEEBE4 100%);
+  border-color: #2A7E75;
+}
+
+/* ---- YOIsland v4.0 Compact 1–5 Outdoor Hand Tool Bar ---- */
+.hand-tool-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 11px 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(254, 249, 238, 0.96) 0%, rgba(242, 226, 195, 0.96) 100%);
+  border: 2px solid #8A5934;
+  box-shadow: 0 3px 0 #6D4223, 0 8px 20px rgba(10, 28, 36, 0.28);
+}
+
+.hand-tool-bar.hidden {
+  display: none;
+}
+
+.htb-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.htb-slot {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #CCA670;
+  background: #FFFDF7;
+  color: #4D2D15;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.htb-slot:hover {
+  background: #FDF2DA;
+}
+
+.htb-slot.active {
+  border-color: #247A70;
+  background: linear-gradient(180deg, #E5F8F3 0%, #C8ECE3 100%);
+  color: #16554E;
+  box-shadow: 0 0 0 2px rgba(36, 122, 112, 0.22);
+}
+
+.htb-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.htb-pouch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 1.5px solid rgba(138, 89, 52, 0.28);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5A381B;
+  font-variant-numeric: tabular-nums;
+}
+
+.htb-mat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---- YOIsland v4.0 Settings World Seed & Discovered Islands ---- */
+.yoisland-world-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #FBF2DD;
+  border: 1.5px solid #D9BA86;
+  font-size: 11.5px;
+  color: #4D3018;
+}
+
+.yoi-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yoi-island-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.yoi-island-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #E5F5F0;
+  border: 1px solid #5AA89C;
+  color: #1C5C54;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.yoi-ship-mode-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* ---- YOIsland v4.0 Clean Build Mode Overlay Isolation ---- */
+body.yoi-build-mode-active .hud-top-left,
+body.yoi-build-mode-active .hud-top-right,
+body.yoi-build-mode-active .hud-bottom-dock,
+body.yoi-build-mode-active .title-overlay,
+body.yoi-build-mode-active #hand-tool-bar {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }

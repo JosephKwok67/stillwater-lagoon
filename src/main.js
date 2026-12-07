@@ -40,6 +40,17 @@ import { getWaterZoneAt, getSpeciesEcology } from './data/speciesEcology.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAmbientBed } from './audio/ambientBed.js';
 import { attachSfxListeners } from './audio/sfxMap.js';
+import { getWorldElevation } from './terrain.js';
+import { FloatingOrigin } from './world/FloatingOrigin.js';
+import { formatSeedShareString } from './world/worldSeed.js';
+import { createChunkManager } from './world/chunks/ChunkManager.js';
+import { createIdbStore } from './save/idbStore.js';
+import { createBuildGrid } from './sandbox/buildGrid.js';
+import { createBuildModeRenderer } from './sandbox/buildModeRenderer.js';
+import { HAND_TOOLS, getToolSpec } from './sandbox/partRegistry.js';
+import { harvestResourceNode } from './sandbox/gatheringSystem.js';
+import { getEnvironmentAt } from './sim/tides.js';
+import { createSimScheduler } from './sim/SimScheduler.js';
 import {
   BAIT_CATALOG,
   PORTRAITS,
@@ -109,7 +120,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(DEFAULT_DIORAMA_FOV, window.innerWidth / window.innerHeight, 0.25, 760);
+const camera = new THREE.PerspectiveCamera(DEFAULT_DIORAMA_FOV, window.innerWidth / window.innerHeight, 0.25, 960);
 
 // Load full 360m × 360m Stillwater Isle 16-bit heightmap, linear splatmap & lot coordinates BEFORE world build!
 const [{ buildTownNpcs }] = await Promise.all([import('./npcs.js'), loadIslandWorldData()]);
@@ -117,12 +128,17 @@ const [{ buildTownNpcs }] = await Promise.all([import('./npcs.js'), loadIslandWo
 // ---------------------------------------------------------------------------
 // 3. World, Enterable Town, Meadow, 3 Town NPCs, Ecosystem, Avatar, Boat & Water
 // ---------------------------------------------------------------------------
+// Wrap core 3x3 Stillwater Bay world in a dedicated root so FloatingOrigin rebases cleanly at 512m+
+const coreWorldGroup = new THREE.Group();
+coreWorldGroup.name = 'CoreStillwaterWorld';
+scene.add(coreWorldGroup);
+
 const atmosphere = createAtmosphereSystem(scene, renderer);
-const environment = buildLagoonEnvironment(scene);
-const town = buildLakesideTown(scene);
-const meadow = buildMeadowGrass(scene, { town });
-const townNpcs = buildTownNpcs(scene, town);
-const ecosystem = buildAquaticEcosystem(scene);
+const environment = buildLagoonEnvironment(coreWorldGroup);
+const town = buildLakesideTown(coreWorldGroup);
+const meadow = buildMeadowGrass(coreWorldGroup, { town });
+const townNpcs = buildTownNpcs(coreWorldGroup, town);
+const ecosystem = buildAquaticEcosystem(coreWorldGroup);
 const companion = buildSwimmingCompanion(scene);
 
 const playerAvatar = createPlayerAvatar();
@@ -130,6 +146,139 @@ playerAvatar.setRodStyle(gameState.data.equipment.rodId);
 
 const boat = createPlayableBoat(scene, playerAvatar, gameState.data.boatPose);
 const water = createLagoonWater(scene, renderer, atmosphere);
+
+// ---------------------------------------------------------------------------
+// 3B. YOIsland v4.0 Open-Sea Chunks, Floating Origin, IndexedDB & 4Hz Contraption Sim
+// ---------------------------------------------------------------------------
+const floatingOrigin = new FloatingOrigin({ threshold: 512, snapToChunk: true });
+floatingOrigin.addRoot(coreWorldGroup);
+
+const idbStore = createIdbStore();
+idbStore.open().catch((err) => console.warn('[YOIsland] IndexedDB open fallback:', err));
+
+const chunkManager = createChunkManager({
+  scene,
+  worldSeed: gameState.getWorldSeed(),
+  floatingOrigin,
+  idbStore,
+  coreElevationSampler: getWorldElevation,
+  currentDay: gameState.data.day,
+  initialDiscovered: gameState.getDiscoveredIslands(),
+});
+
+// Enable unlimited open-sea navigation (removes 172m boundary clamp!) + outer-island shoreline collision
+boat.setOpenSeaSampler((lx, lz) => {
+  const w = floatingOrigin.toWorld(lx, lz);
+  return chunkManager.getWorldElevationAt(w.x, w.z);
+});
+
+const buildGrid = createBuildGrid();
+// Hydrate migrated legacy tilled farm plots into 1m sparse build grid
+if (Array.isArray(gameState.data.sandbox?.initialTilledPlots)) {
+  for (const p of gameState.data.sandbox.initialTilledPlots) {
+    if (!p || !Number.isFinite(p.wx) || !Number.isFinite(p.wz)) continue;
+    buildGrid.placePart(p.wx, Number.isFinite(p.wy) ? p.wy : 1, p.wz, 'tilled_soil', {
+      replace: true,
+      state: {
+        soilState: p.soilState || 'tilled',
+        cropId: p.cropId || null,
+        growthDays: p.growthDays || 0,
+        growthStage: p.growthStage || 0,
+        plantedDay: p.plantedDay ?? null,
+        lastWateredDay: p.lastWateredDay ?? null,
+        fertilized: Boolean(p.fertilized),
+      },
+    });
+  }
+}
+
+let dockedShipCargoCount = 0;
+const simScheduler = createSimScheduler({
+  buildGrid,
+  getGroundHeight: (wx, wz) => Math.floor(chunkManager.getWorldElevationAt(wx, wz)),
+  onDockCargoDeposit: (_wx, _wy, _wz, payload) => {
+    if (!payload?.itemId || !payload?.count) return false;
+    gameState.addSandboxMaterial(payload.itemId, payload.count);
+    dockedShipCargoCount += payload.count;
+    const cap = boat.getModularShipInfo().stats?.cargoCapacity || 12;
+    boat.setCargoFill(dockedShipCargoCount, cap);
+    return { accepted: true };
+  },
+});
+
+const buildModeRenderer = createBuildModeRenderer({
+  scene,
+  buildGrid,
+  waterSim: simScheduler.waterSim,
+  powerNet: simScheduler.powerNet,
+  itemTransport: simScheduler.itemTransport,
+});
+floatingOrigin.addRoot(buildModeRenderer.root);
+
+// Persist dirty buildGrid chunk diffs safely into IndexedDB (preserving harvestedNodes!)
+const buildDiffSaveTimers = new Map();
+function persistBuildChunkDiff(ck) {
+  if (!ck || !idbStore) return;
+  if (buildDiffSaveTimers.has(ck)) window.clearTimeout(buildDiffSaveTimers.get(ck));
+  const timer = window.setTimeout(async () => {
+    buildDiffSaveTimers.delete(ck);
+    try {
+      const [cxStr, czStr] = String(ck).split(',');
+      const cx = Number(cxStr);
+      const cz = Number(czStr);
+      const serialized = buildGrid.serializeChunkDiff(cx, cz);
+      const existing = (await idbStore.loadChunkDiff(ck)) || { chunkKey: ck, cx, cz };
+      const buildCellsObj = {};
+      for (const c of serialized.cells) {
+        buildCellsObj[`${c.lx},${c.wy},${c.lz}`] = true;
+      }
+      await idbStore.saveChunkDiff(ck, {
+        ...existing,
+        chunkKey: ck,
+        cx,
+        cz,
+        buildCells: buildCellsObj,
+        buildDiff: serialized.cells.length > 0 ? serialized : null,
+      });
+    } catch (err) {
+      console.warn('[YOIsland] Save build chunk diff skipped:', err);
+    }
+  }, 450);
+  buildDiffSaveTimers.set(ck, timer);
+}
+
+// Restore persisted outer-chunk diffs, discovered islands & buildGrid contraptions
+chunkManager
+  .hydrateFromStore()
+  .then(() => {
+    for (const isl of chunkManager.getDiscoveredIslands()) {
+      gameState.markDiscoveredIsland(isl.id);
+    }
+    syncWorldSeedAndIslandsUI?.();
+  })
+  .catch(() => {});
+
+idbStore
+  .loadAllChunkDiffs()
+  .then((diffs) => {
+    let loadedAny = false;
+    for (const rec of diffs || []) {
+      if (rec?.buildDiff && Array.isArray(rec.buildDiff.cells) && rec.buildDiff.cells.length > 0) {
+        buildGrid.loadChunkDiff(rec.buildDiff.cx, rec.buildDiff.cz, rec.buildDiff);
+        loadedAny = true;
+      }
+    }
+    if (loadedAny) buildModeRenderer.syncGridInstances(true);
+  })
+  .catch(() => {});
+
+// Restore player's launched modular ship if enabled in v10 save
+if (gameState.isUsingModularShip()) {
+  const attached = boat.attachModularShip(gameState.getActiveShipBlueprint());
+  if (!attached.ok) {
+    gameState.setUseModularShip(false);
+  }
+}
 
 const playerController = createPlayerController({
   scene,
@@ -188,7 +337,7 @@ atmosphere.applyPreset(gameState.data.weather);
 const seasonalFX = createSeasonalAtmosphereEffects(scene);
 const lightPool = createPointLightPool(scene, { maxActive: QUALITY_PROFILES[activeQualityKey].maxLights });
 // v3.2 Living Island Ecology Director (strictly observational obs_* fish schools + Wave-1 wildlife; visible in water refraction!)
-const livingEcology = createLivingEcologyDirector(scene, { enabled: true, density: activeQualityKey });
+const livingEcology = createLivingEcologyDirector(coreWorldGroup, { enabled: true, density: activeQualityKey });
 window.__LIVING_ECOLOGY__ = livingEcology;
 const refractionHiddenObjects = [town.inlandVisualGroup, townNpcs.root, seasonalFX.root];
 
@@ -711,17 +860,19 @@ const cameraDirector = createCameraDirector({
 const sleepSequence = createLazyPanel(async () => {
   const { createSleepSequence } = await import('./core/sleepSequence.js');
   const sequence = createSleepSequence({
-  camera,
-  town,
-  playerAvatar,
-  playerController,
-  atmosphere,
-  gameState,
-  gameClock,
-  syncWeatherUI,
-  onWakeMorning: (forecast) => {
-    dayCycleModals?.openMorningPostcard(forecast);
-  },
+    camera,
+    town,
+    playerAvatar,
+    playerController,
+    atmosphere,
+    gameState,
+    gameClock,
+    simScheduler,
+    showToast,
+    syncWeatherUI,
+    onWakeMorning: (forecast) => {
+      dayCycleModals?.openMorningPostcard(forecast);
+    },
   });
   return { open: sequence.start, close() {}, isOpen: sequence.isActive, update: sequence.update };
 }, (error) => panelError(error));
@@ -787,6 +938,101 @@ const homeDecorModal = createLazyPanel(async () => (await import('./ui/homeDecor
   economyEngine: gameplaySystems.economy,
   showToast,
 }), panelError);
+
+// Lazy-loaded YOIsland v4.0 Build Mode UI (`C` key / top-right `建造 C`)
+const buildModeUI = createLazyPanel(async () => (await import('./sandbox/buildModeUI.js')).createBuildModeUI({
+  canvas,
+  camera,
+  cameraDirector,
+  gameState,
+  buildGrid,
+  buildModeRenderer,
+  simScheduler,
+  floatingOrigin,
+  getElevationAt: (lx, lz) => {
+    const w = floatingOrigin.toWorld(lx, lz);
+    const coreE = Math.abs(w.x) <= 192 && Math.abs(w.z) <= 192 ? town.getWalkableElevation(lx, lz) : null;
+    return coreE !== null ? coreE : chunkManager.getWorldElevationAt(w.x, w.z);
+  },
+  playerController,
+  boat,
+  showToast,
+  onChunkModified: persistBuildChunkDiff,
+  onOpenChanged: () => syncHandToolBarVisibility(),
+}), panelError);
+
+// Lazy-loaded YOIsland v4.0 Modular Shipyard UI (`V` key / top-right `造船台 V`)
+let preShipyardCamMode = 'boat';
+const shipyardUI = createLazyPanel(async () => {
+  const { createShipyardUI } = await import('./ships/shipyardUI.js');
+  const ui = createShipyardUI({
+    getInventory: () => gameState.getSandboxMaterials(),
+    onConsumeMaterials: (costMap) => gameState.consumeSandboxMaterials(costMap),
+    onRefundMaterials: (refundMap) => gameState.refundSandboxMaterials(refundMap),
+    initialDesign: gameState.getActiveShipBlueprint(),
+    tier: gameState.getShipyardTier(),
+    getSavedBlueprints: () => gameState.getShipBlueprints(),
+    onSaveBlueprint: (bp) => gameState.saveShipBlueprint(bp),
+    onLaunchShip: ({ blueprint }) => {
+      gameState.setActiveShipBlueprint(blueprint, { useModular: true });
+      const res = boat.attachModularShip(blueprint);
+      if (res.ok) {
+        dockedShipCargoCount = 0;
+        syncShipModeButtonUI();
+        syncWindTideHud(true);
+      }
+    },
+    showToast,
+  });
+  return {
+    open(opts = {}) {
+      const curMode = cameraDirector.state.mode;
+      if (curMode !== 'shipyard' && curMode !== 'build') preShipyardCamMode = curMode;
+      cameraDirector.setMode('shipyard');
+      ui.open({
+        design: gameState.getActiveShipBlueprint(),
+        tier: gameState.getShipyardTier(),
+        ...opts,
+      });
+      const dlg = document.getElementById('yoisland-shipyard-dialog');
+      if (dlg && !dlg.dataset.camRestoreBound) {
+        dlg.dataset.camRestoreBound = '1';
+        dlg.addEventListener('close', () => {
+          if (cameraDirector.state.mode === 'shipyard') {
+            cameraDirector.setMode(preShipyardCamMode);
+          }
+        });
+      }
+    },
+    close() {
+      ui.close();
+      if (cameraDirector.state.mode === 'shipyard') {
+        cameraDirector.setMode(preShipyardCamMode);
+      }
+    },
+    isOpen: () => ui.isOpen(),
+  };
+}, panelError);
+
+// Synchronize all world/actor/camera coordinates smoothly on FloatingOrigin 512m rebase
+floatingOrigin.onRebase(({ dx, dz }) => {
+  boat.shiftOrigin(dx, dz);
+  playerController.walkerState.pos.x -= dx;
+  playerController.walkerState.pos.z -= dz;
+  if (gameState.data.playerMode === 'walking') {
+    playerAvatar.root.position.x -= dx;
+    playerAvatar.root.position.z -= dz;
+  }
+  cameraDirector.shiftOrigin(dx, dz);
+  if (companion?.pos) {
+    companion.pos.x -= dx;
+    companion.pos.z -= dz;
+  }
+  if (companion?.root) {
+    companion.root.position.x -= dx;
+    companion.root.position.z -= dz;
+  }
+});
 
 const ecoBadgeDotEl = document.getElementById('economy-badge-dot');
 function syncEconomyBadgeDot() {
@@ -861,7 +1107,7 @@ const kitchen = createLazyPanel(async () => {
 }, panelError);
 
 let plazaDecor;
-const coralReef = buildUnderwaterCoralReef(scene);
+const coralReef = buildUnderwaterCoralReef(coreWorldGroup);
 gameplaySystems.longTermEcology = createLongTermEcologySystem({ gameState, eventBus });
 const syncCoralReefVisuals = () => coralReef.syncStage(gameplaySystems.longTermEcology.getCoralStage());
 syncCoralReefVisuals();
@@ -921,15 +1167,119 @@ const isBusyModalOrSeq = () =>
   homeDecorModal.isOpen() ||
   islandMinimap.isOpen() ||
   economyModal.isOpen() ||
+  buildModeUI.isOpen() ||
+  shipyardUI.isOpen() ||
   photoMode.isOpen() ||
   introFlyover.isOpen() ||
   kitchen.isOpen() ||
   Boolean(plazaDecor?.isOpen()) ||
   sleepSequence.isOpen();
 
+function handleOutdoorHandToolClick({ localPos }) {
+  const activeTool = gameState.getActiveTool();
+  if (!activeTool || activeTool === 'fishing_rod') return false;
+
+  const pPos = playerController.walkerState.pos;
+  const distToPlayer = Math.hypot(localPos.x - pPos.x, localPos.z - pPos.z);
+  const wPos = floatingOrigin.toWorld(localPos.x, localPos.z);
+  const gx = Math.floor(wPos.x);
+  const gy = Math.max(0, Math.round(localPos.y));
+  const gz = Math.floor(wPos.z);
+
+  if (activeTool === 'axe' || activeTool === 'pickaxe') {
+    const nearby = chunkManager.getNearbyResources(wPos.x, wPos.z, 4.2, gameState.data.day);
+    if (nearby.length > 0 && distToPlayer <= 6.5) {
+      const targetNode = nearby[0];
+      const check = harvestResourceNode(targetNode, {
+        toolId: activeTool,
+        currentDay: gameState.data.day,
+      });
+      if (!check.ok) {
+        if (check.reason === 'wrong_tool') {
+          showToast({
+            text: `需要用「${check.requiredToolNameZh}」才能采集「${targetNode.nameZh}」哦！`,
+            portrait: 'player',
+            mood: 'neutral',
+          });
+          return true;
+        }
+        return false;
+      }
+      const res = chunkManager.harvestResourceNode(targetNode.chunkKey, targetNode.id, gameState.data.day);
+      if (res.ok) {
+        for (const d of check.drops) {
+          gameState.addSandboxMaterial(d.itemId, d.count);
+        }
+        playerAvatar.triggerInteractPulse();
+        const dropStr = check.drops.map((d) => `${d.nameZh}×${d.count}`).join('、');
+        showToast({
+          text: `${getToolSpec(activeTool)?.icon || ''} 采集【${targetNode.nameZh}】获得 ${dropStr}（3 天后再生）！`,
+          portrait: 'player',
+          mood: 'happy',
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (activeTool === 'hoe') {
+    if (distToPlayer > 5.2) return false;
+    if (localPos.y < 0.15) {
+      showToast({ text: '只能在干燥的平地草坡上自由开垦田地哦！', portrait: 'player', mood: 'neutral' });
+      return true;
+    }
+    const res = buildGrid.tillSoil(gx, gy, gz);
+    if (res.ok) {
+      buildModeRenderer.syncGridInstances(true);
+      persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
+      playerAvatar.triggerInteractPulse();
+      showToast({
+        text: res.alreadyTilled
+          ? `🌾 (${gx}, ${gz}) 已经是翻松的自由田地啦！`
+          : `🌾 已在 (${gx}, ${gz}) 自由开垦一块 1m 田地！按 C 可接竹筒水渠自动润田。`,
+        portrait: 'player',
+        mood: 'happy',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  if (activeTool === 'bucket') {
+    if (distToPlayer > 5.2) return false;
+    const cell = buildGrid.getPart(gx, gy, gz, 'ground');
+    if (cell && cell.partId === 'tilled_soil') {
+      const res = buildGrid.waterSoil(gx, gy, gz, { waterType: 'freshwater', day: gameState.data.day });
+      if (res.ok) {
+        buildModeRenderer.syncGridInstances(true);
+        persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
+        playerAvatar.triggerInteractPulse();
+        showToast({ text: `💧 已用山泉淡水润湿 (${gx}, ${gz}) 田地！`, portrait: 'player', mood: 'happy' });
+        return true;
+      }
+    }
+    if (localPos.y <= 0.18) {
+      gameState.addSandboxMaterial('water_sea', 1);
+      playerAvatar.triggerInteractPulse();
+      showToast({ text: '🪣 盛起一桶碧蓝海水（提示：海水不能浇田，需山泉淡水哦）！', portrait: 'player', mood: 'neutral' });
+      return true;
+    }
+    return false;
+  }
+
+  return false;
+}
+
 import('./town/plazaDecor.js').then(({ createPlazaDecor }) => {
-  plazaDecor = createPlazaDecor({ town, gameState, eventBus, interactionSystem, showToast,
-    canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq() });
+  plazaDecor = createPlazaDecor({
+    town,
+    gameState,
+    eventBus,
+    interactionSystem,
+    showToast,
+    canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
+  });
 }).catch(panelError);
 
 const clickToMove = createClickToMoveController({
@@ -943,6 +1293,14 @@ const clickToMove = createClickToMoveController({
   playerController,
   cameraDirector,
   isBlocked: () => loadingCurtain.isVisible() || isBusyModalOrSeq(),
+  getElevationAt: (lx, lz) => {
+    const w = floatingOrigin.toWorld(lx, lz);
+    if (Math.abs(w.x) <= 192 && Math.abs(w.z) <= 192) {
+      return town.getWalkableElevation(lx, lz);
+    }
+    return chunkManager.getWorldElevationAt(w.x, w.z);
+  },
+  onHandToolClick: handleOutdoorHandToolClick,
 });
 
 const touchControls = createTouchControls({
@@ -1018,9 +1376,227 @@ document.getElementById('btn-open-economy')?.addEventListener('click', () => {
     farmModal.close();
     homeDecorModal.close();
     islandMinimap.close();
+    buildModeUI.close();
+    shipyardUI.close();
     economyModal.open('market');
   }
 });
+
+function closeOtherPanelsForV40() {
+  uiModals.closeSidePanels();
+  v1HubModals.closeHub();
+  v1HubModals.closeEcologyCard();
+  dayCycleModals.close();
+  farmModal.close();
+  homeDecorModal.close();
+  islandMinimap.close();
+  economyModal.close();
+  kitchen.close();
+  plazaDecor?.close();
+}
+
+function toggleBuildMode() {
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen() || cameraDirector.state.mode === 'aquarium') return;
+  if (buildModeUI.isOpen()) {
+    buildModeUI.close();
+  } else {
+    closeOtherPanelsForV40();
+    shipyardUI.close();
+    buildModeUI.open();
+  }
+}
+
+function toggleShipyard() {
+  if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen() || cameraDirector.state.mode === 'aquarium') return;
+  if (shipyardUI.isOpen()) {
+    shipyardUI.close();
+  } else {
+    closeOtherPanelsForV40();
+    buildModeUI.close();
+    shipyardUI.open();
+  }
+}
+
+document.getElementById('btn-open-build')?.addEventListener('click', toggleBuildMode);
+document.getElementById('btn-open-shipyard')?.addEventListener('click', toggleShipyard);
+
+// Compact 1–5 Hand Tool Bar + Material Pouch UI sync
+const handToolBarEl = document.getElementById('hand-tool-bar');
+const htbWoodEl = document.getElementById('htb-mat-wood');
+const htbPlankEl = document.getElementById('htb-mat-plank');
+const htbBambooEl = document.getElementById('htb-mat-bamboo');
+const htbStoneEl = document.getElementById('htb-mat-stone');
+
+function syncHandToolBarVisibility() {
+  if (!handToolBarEl) return;
+  const showBar =
+    gameState.data.playerMode === 'walking' &&
+    !gameState.data.insideBuildingId &&
+    !isBusyModalOrSeq() &&
+    !loadingCurtain.isVisible() &&
+    cameraDirector.state.mode !== 'aquarium';
+  handToolBarEl.classList.toggle('hidden', !showBar);
+}
+
+function syncHandToolBarUI() {
+  if (!handToolBarEl) return;
+  const activeId = gameState.getActiveTool();
+  handToolBarEl.querySelectorAll('[data-tool-id]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.toolId === activeId);
+  });
+  const mats = gameState.getSandboxMaterials();
+  if (htbWoodEl) htbWoodEl.textContent = String(mats.wood_log || 0);
+  if (htbPlankEl) htbPlankEl.textContent = String(mats.wood_plank || 0);
+  if (htbBambooEl) htbBambooEl.textContent = String(mats.bamboo || 0);
+  if (htbStoneEl) htbStoneEl.textContent = String(mats.stone || 0);
+  syncHandToolBarVisibility();
+}
+
+function selectHandTool(toolId, notify = false) {
+  const spec = getToolSpec(toolId);
+  if (!spec) return;
+  gameState.setActiveTool(spec.id);
+  syncHandToolBarUI();
+  if (notify && gameState.data.playerMode === 'walking' && !gameState.data.insideBuildingId) {
+    showToast({ text: `${spec.icon} 已切换手持工具：【${spec.nameZh}】`, portrait: 'player', mood: 'neutral' });
+  }
+}
+
+handToolBarEl?.querySelectorAll('[data-tool-id]').forEach((btn) => {
+  btn.addEventListener('click', () => selectHandTool(btn.dataset.toolId, true));
+});
+eventBus.on('sandbox:materialsChanged', syncHandToolBarUI);
+eventBus.on('sandbox:toolChanged', syncHandToolBarUI);
+eventBus.on('player:modeChanged', syncHandToolBarUI);
+eventBus.on('building:occupancyChanged', syncHandToolBarUI);
+syncHandToolBarUI();
+
+// Live Wind & Tide Compass Pill + Settings World Seed / Discovered Islands / Ship Mode UI
+const hudWindArrowEl = document.getElementById('hud-wind-arrow');
+const hudWindLabelEl = document.getElementById('hud-wind-label');
+const hudTideLabelEl = document.getElementById('hud-tide-label');
+const hudSailTrimPillEl = document.getElementById('hud-sail-trim-pill');
+const settingsWorldSeedEl = document.getElementById('settings-world-seed');
+const settingsDiscoveredCountEl = document.getElementById('settings-discovered-count');
+const settingsDiscoveredIslandsEl = document.getElementById('settings-discovered-islands');
+const btnToggleShipMode = document.getElementById('btn-toggle-ship-mode');
+
+const ISLAND_NAME_ZH_MAP = {
+  stillwater_bay: '静水湾',
+  pinewave_isle: '松涛木岛',
+  whitecliff_isle: '白崖矿岛',
+  coral_port: '珊瑚香料港',
+  volcano_isle: '火山热泉岛',
+  aurora_isle: '极光冰岛',
+};
+
+const TIDE_PHASE_ZH = {
+  rising: '涨潮',
+  falling: '退潮',
+  high_slack: '满潮',
+  low_slack: '低潮',
+};
+
+function syncWorldSeedAndIslandsUI() {
+  const seedNum = gameState.getWorldSeed();
+  if (settingsWorldSeedEl) {
+    settingsWorldSeedEl.textContent = `${formatSeedShareString(seedNum)} (#${seedNum})`;
+  }
+  const chunkDiscovered = chunkManager.getDiscoveredIslands();
+  const discoveredById = new Map(chunkDiscovered.map((d) => [d.id, d]));
+  const ids = Array.from(new Set([...gameState.getDiscoveredIslands(), ...discoveredById.keys()]));
+  if (settingsDiscoveredCountEl) {
+    settingsDiscoveredCountEl.textContent = `${ids.length} 座`;
+  }
+  if (settingsDiscoveredIslandsEl) {
+    settingsDiscoveredIslandsEl.innerHTML = ids
+      .map((id) => {
+        const rec = discoveredById.get(id);
+        const label = rec?.nameZh || ISLAND_NAME_ZH_MAP[id] || id;
+        return `<span class="yoi-island-tag">🏝️ ${label}</span>`;
+      })
+      .join('');
+  }
+}
+
+function syncShipModeButtonUI() {
+  if (!btnToggleShipMode) return;
+  const info = boat.getModularShipInfo();
+  if (info.active) {
+    const nm = info.design?.name || '自定义帆船';
+    btnToggleShipMode.textContent = `🚢 当前：模块化【${nm}】（点击切回经典木船）`;
+  } else {
+    btnToggleShipMode.textContent = '⛵ 当前：经典手划船（点击切换造船台船只）';
+  }
+}
+
+btnToggleShipMode?.addEventListener('click', () => {
+  if (boat.getModularShipInfo().active) {
+    boat.detachModularShip();
+    gameState.setUseModularShip(false);
+    showToast({ text: '🚣 已切回经典手绘木船！', portrait: 'player', mood: 'happy' });
+  } else {
+    const bp = gameState.getActiveShipBlueprint();
+    const res = boat.attachModularShip(bp);
+    if (res.ok) {
+      gameState.setUseModularShip(true);
+      showToast({
+        text: `🚢 已下水模块化船只【${bp.name || '静水初航木筏'}】！（有风帆时按 Q/R 调帆角）`,
+        portrait: 'player',
+        mood: 'happy',
+      });
+    } else {
+      showToast({ text: `⛔ 当前蓝图无法下水：${res.reason}，按 V 打开造船台调整吧！`, portrait: 'player', mood: 'neutral' });
+    }
+  }
+  syncShipModeButtonUI();
+  syncWindTideHud(true);
+});
+
+let latestEnvSnapshot = getEnvironmentAt({
+  minuteOfDay: gameState.data.clock?.minuteOfDay ?? 450,
+  day: gameState.data.day,
+  weatherKey: gameClock.getTodayCalendarContext().calendarWeather,
+  seasonId: gameClock.getTodayCalendarContext().seasonId,
+});
+
+function syncWindTideHud(force = false) {
+  const cal = gameClock.getTodayCalendarContext();
+  const clk = gameClock.getState();
+  latestEnvSnapshot = getEnvironmentAt({
+    minuteOfDay: clk.minuteOfDay,
+    day: clk.day,
+    weatherKey: cal.calendarWeather || 'sunny',
+    seasonId: cal.seasonId,
+  });
+
+  if (hudWindArrowEl) {
+    hudWindArrowEl.style.transform = `rotate(${Math.round(latestEnvSnapshot.wind.directionDeg)}deg)`;
+  }
+  if (hudWindLabelEl) {
+    const dirShort = latestEnvSnapshot.wind.compassLabel.split(' ')[0];
+    hudWindLabelEl.textContent = `${dirShort} ${latestEnvSnapshot.wind.multiplier.toFixed(1)}×`;
+  }
+  if (hudTideLabelEl) {
+    const t = latestEnvSnapshot.tide;
+    const sign = t.tideHeight >= 0 ? '+' : '';
+    hudTideLabelEl.textContent = `🌊 ${TIDE_PHASE_ZH[t.phase] || '平潮'} ${sign}${t.tideHeight.toFixed(1)}m`;
+  }
+  if (hudSailTrimPillEl) {
+    const modInfo = boat.getModularShipInfo();
+    const showSail = modInfo.active && (modInfo.stats?.sailArea || 0) > 0 && gameState.data.playerMode !== 'walking';
+    hudSailTrimPillEl.classList.toggle('hidden', !showSail);
+    if (showSail || force) {
+      const deg = Math.round(modInfo.sailTrimDeg || 0);
+      hudSailTrimPillEl.innerHTML = `⛵ ${deg >= 0 ? '+' : ''}${deg}° <kbd class="mini-kbd">Q/R</kbd>`;
+    }
+  }
+}
+syncWorldSeedAndIslandsUI();
+syncShipModeButtonUI();
+syncWindTideHud(true);
+eventBus.on('world:islandDiscovered', syncWorldSeedAndIslandsUI);
+eventBus.on('ships:changed', syncShipModeButtonUI);
 
 const farmBadgeDot = document.getElementById('farm-badge-dot');
 function syncFarmBadge() {
@@ -1605,10 +2181,13 @@ document.getElementById('btn-warp-home')?.addEventListener('click', () => {
   v1HubModals.closeEcologyCard();
   farmModal.close();
   homeDecorModal.close();
+  buildModeUI.close();
+  shipyardUI.close();
   uiModals.closeShop();
   uiModals.closeAquariumView();
   kitchen.close();
   plazaDecor?.close();
+  floatingOrigin.reset();
   playerController.warpToHomeDock();
   cameraDirector.setMode(gameState.data.playerMode === 'walking' ? 'walking' : 'boat');
 });
@@ -1662,6 +2241,19 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyT') {
       economyModal.close();
     }
+    return;
+  }
+
+  if (shipyardUI.isOpen()) {
+    if (e.code === 'Escape' || e.code === 'KeyV') {
+      e.preventDefault();
+      shipyardUI.close();
+    }
+    return;
+  }
+
+  if (buildModeUI.isOpen()) {
+    // Capture listener in buildModeUI handles R / Tab / C / Escape cleanly
     return;
   }
 
@@ -1742,6 +2334,35 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') {
     if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
     document.getElementById('btn-open-basket')?.click();
+    return;
+  }
+
+  if (e.code === 'KeyC') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    e.preventDefault();
+    toggleBuildMode();
+    return;
+  }
+
+  if (e.code === 'KeyV') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    e.preventDefault();
+    toggleShipyard();
+    return;
+  }
+
+  if (
+    e.code === 'Digit1' ||
+    e.code === 'Digit2' ||
+    e.code === 'Digit3' ||
+    e.code === 'Digit4' ||
+    e.code === 'Digit5'
+  ) {
+    if (cameraDirector.state.mode !== 'aquarium' && !fishingSystem.isActive()) {
+      const idx = Number(e.code.slice(5)) - 1;
+      const tool = HAND_TOOLS[idx];
+      if (tool) selectHandTool(tool.id, true);
+    }
     return;
   }
 
@@ -1883,9 +2504,16 @@ seasonPreviewButtons.forEach((btn) => {
   });
 });
 
-eventBus.on('day:started', () => {
+eventBus.on('day:started', ({ day, calendarContext } = {}) => {
   syncSeasonVisuals(false);
   town.syncReefForageVisuals?.(gameState.getReefCollectedMap());
+  buildGrid.advanceCropDay({
+    day: day || gameState.data.day,
+    seasonId: calendarContext?.seasonId || 'spring',
+    calendarWeather: calendarContext?.calendarWeather || 'sunny',
+  });
+  chunkManager.advanceDay(day || gameState.data.day);
+  buildModeRenderer.syncGridInstances(true);
 });
 eventBus.on('world:seasonPreviewChanged', () => syncSeasonVisuals(false));
 
@@ -2005,12 +2633,14 @@ const btnApplySaveImport = document.getElementById('btn-apply-save-import');
 const saveIoStatusEl = document.getElementById('save-io-status');
 
 function syncIslandNameUI() {
-  const name = gameState.data.islandName || '静水泻湖';
-  if (hudIslandTitleEl) hudIslandTitleEl.textContent = `钓鱼大冒险 · ${name}`;
+  const rawName = gameState.data.islandName || '静水湾';
+  const displayName = rawName === '静水泻湖' ? '静水湾' : rawName;
+  const fullTitle = displayName.startsWith('YOIsland') ? displayName : `YOIsland · ${displayName}`;
+  if (hudIslandTitleEl) hudIslandTitleEl.textContent = fullTitle;
   if (islandNameInputEl && document.activeElement !== islandNameInputEl) {
-    islandNameInputEl.value = name;
+    islandNameInputEl.value = displayName;
   }
-  document.title = `钓鱼大冒险 · ${name}`;
+  document.title = fullTitle;
 }
 syncIslandNameUI();
 eventBus.on('island:renamed', syncIslandNameUI);
@@ -2125,6 +2755,9 @@ btnApplySaveImport?.addEventListener('click', () => {
   // Sync all live visuals & subsystems seamlessly without requiring a hard page reload!
   syncIslandNameUI();
   syncHudState();
+  syncWorldSeedAndIslandsUI();
+  syncHandToolBarUI();
+  syncShipModeButtonUI();
   syncSeasonVisuals(true);
   if (WEATHER_PRESETS[gameState.data.weather]) {
     atmosphere.applyPreset(gameState.data.weather);
@@ -2213,6 +2846,9 @@ let savePoseTimer = 0;
 let oarAudioTimer = 0;
 let stepAudioTimer = 0;
 let depthHudTimer = 0;
+let chunkSyncTimer = 0;
+let dockCargoReceiverRegistered = false;
+let lastKnownDiscoveredCount = chunkManager.getDiscoveredIslands().length;
 
 let cinemaState = null;
 
@@ -2230,6 +2866,8 @@ function renderFrame(dt, elapsed) {
     homeDecorModal.isOpen() ||
     islandMinimap.isOpen() ||
     economyModal.isOpen() ||
+    buildModeUI.isOpen() ||
+    shipyardUI.isOpen() ||
     photoMode.isOpen() ||
     introFlyover.isOpen() ||
     kitchen.isOpen() ||
@@ -2243,6 +2881,7 @@ function renderFrame(dt, elapsed) {
       dayCycleModals.isOpen() ||
       v1HubModals.isAnyOpen() ||
       farmModal.isOpen() ||
+      shipyardUI.isOpen() ||
       fishingSystem.state.phase === 'modal'
   );
   const activeVisualSeason = getActiveVisualSeasonId();
@@ -2264,14 +2903,15 @@ function renderFrame(dt, elapsed) {
   underwaterSharedUniforms.uWinterFrost.value += (_terrainFrostTarget - underwaterSharedUniforms.uWinterFrost.value) * terrainLerp;
   underwaterSharedUniforms.uWetness.value += ((atmosphere.state.wetness || 0) - underwaterSharedUniforms.uWetness.value) * terrainLerp;
 
-  // 1. Update Boat, Land Walking (or Bed Sleeping Animation), Fishing & Dialogue
+  // 1. Update Boat (classic rowboat OR M3 modular ship with live wind & Q/R trim), Walking, Fishing & Dialogue
   boat.update(
     dt,
     elapsed,
     allWaterColliders,
     water.addRipple,
     atmosphere.state.nightGlow,
-    !inputLocked && !fishingActive
+    !inputLocked && !fishingActive,
+    latestEnvSnapshot
   );
 
   // Rhythmic procedural oar-stroke & soft footstep audio triggers (zero allocations!)
@@ -2350,6 +2990,79 @@ function renderFrame(dt, elapsed) {
   ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
   livingEcology.update(dt, elapsed, actorPosTmp, boat.state.pos);
 
+  // 3B. YOIsland v4.0 Open-Sea Chunk Streaming, 4Hz Contraption Simulation, Dock Cargo Receiver & Build Renderer
+  const actorWorld = floatingOrigin.toWorld(actorPosTmp.x, actorPosTmp.z);
+  const worldDistFromHome = Math.hypot(actorWorld.x, actorWorld.z);
+  if (worldDistFromHome < 220 && (floatingOrigin.originX !== 0 || floatingOrigin.originZ !== 0)) {
+    floatingOrigin.rebaseTo(0, 0);
+  }
+
+  chunkSyncTimer -= dt;
+  if (chunkSyncTimer <= 0) {
+    chunkSyncTimer = 0.25;
+    chunkManager.update(actorWorld.x, actorWorld.z, gameState.data.day);
+    const curDiscovered = chunkManager.getDiscoveredIslands();
+    if (curDiscovered.length > lastKnownDiscoveredCount) {
+      for (const isl of curDiscovered) {
+        if (gameState.markDiscoveredIsland(isl.id)) {
+          showToast({
+            text: `🧭 发现新岛屿：【${isl.nameZh}】！已记录至航海图与设置。`,
+            portrait: 'npc_lighthouse',
+            mood: 'happy',
+          });
+        }
+      }
+      lastKnownDiscoveredCount = curDiscovered.length;
+      syncWorldSeedAndIslandsUI();
+    }
+    syncWindTideHud(false);
+    syncHandToolBarVisibility();
+
+    // Sync moored boat cargo anchor with M2 itemTransport dock chute receiver
+    if (!boat.state.occupied) {
+      const localAnchor = boat.getDockCargoAnchor();
+      const worldAnchor = floatingOrigin.toWorld(localAnchor.wx, localAnchor.wz);
+      simScheduler.itemTransport.registerDockCargoReceiver({
+        id: 'player_ship',
+        wx: worldAnchor.x,
+        wy: localAnchor.wy,
+        wz: worldAnchor.z,
+        radius: localAnchor.radius,
+        onDeposit: (_nx, _ny, _nz, payload) => {
+          if (!payload?.itemId || !payload?.count) return false;
+          gameState.addSandboxMaterial(payload.itemId, payload.count);
+          dockedShipCargoCount += payload.count;
+          const cap = boat.getModularShipInfo().stats?.cargoCapacity || 12;
+          boat.setCargoFill(dockedShipCargoCount, cap);
+          return { accepted: true };
+        },
+      });
+      dockCargoReceiverRegistered = true;
+    } else if (dockCargoReceiverRegistered) {
+      simScheduler.itemTransport.unregisterDockCargoReceiver('player_ship');
+      dockCargoReceiverRegistered = false;
+    }
+  }
+
+  // Keep expansive ocean surface following the boat cleanly across 3000m+ voyages
+  if (Math.abs(actorPosTmp.x) > 96 || Math.abs(actorPosTmp.z) > 96) {
+    water.waterMesh.position.x = Math.round(actorPosTmp.x / 64) * 64;
+    water.waterMesh.position.z = Math.round(actorPosTmp.z / 64) * 64;
+  } else if (water.waterMesh.position.x !== 0 || water.waterMesh.position.z !== 0) {
+    water.waterMesh.position.x = 0;
+    water.waterMesh.position.z = 0;
+  }
+
+  // Fixed 4Hz water / wind-power / item-transport contraption simulation & InstancedMesh renderer
+  simScheduler.setPlayerPosition(actorWorld.x, actorWorld.z);
+  simScheduler.update(dt, {
+    minuteOfDay: latestEnvSnapshot.minuteOfDay,
+    day: latestEnvSnapshot.day,
+    weatherKey: latestEnvSnapshot.weatherKey,
+    seasonId: latestEnvSnapshot.seasonId,
+  });
+  buildModeRenderer.update(dt, elapsed, { windSpeed: latestEnvSnapshot.wind.multiplier });
+
   // Live ecological depth zone HUD indicator (4 Hz, zero allocations!)
   depthHudTimer -= dt;
   if (depthHudTimer <= 0 && hudDepthBadgeEl) {
@@ -2375,7 +3088,8 @@ function renderFrame(dt, elapsed) {
   savePoseTimer += dt;
   if (savePoseTimer > 2.5 && !isWalking) {
     savePoseTimer = 0;
-    gameState.updateBoatPose(boat.state.pos.x, boat.state.pos.z, boat.state.yaw);
+    const wBoat = floatingOrigin.toWorld(boat.state.pos.x, boat.state.pos.z);
+    gameState.updateBoatPose(wBoat.x, wBoat.z, boat.state.yaw);
   }
 
   // 4. Smart Camera Director (or 12s Ghibli Aerial Flyover / DEV Cinema Orbit), Atmosphere & Wind Meadow
@@ -2468,6 +3182,21 @@ function renderFrame(dt, elapsed) {
   water.renderRefractionPass(renderer, scene, camera, refractionHiddenObjects);
   renderer.render(scene, camera);
 }
+
+// Read-only / QA diagnostic bridge for YOIsland v4.0 integration checks
+window.__YOISLAND__ = {
+  version: '4.0-alpha',
+  getChunkStats: () => chunkManager.getStats(),
+  getSimStats: () => simScheduler.getStats(),
+  getRenderStats: () => buildModeRenderer.getRenderStats(),
+  getShipInfo: () => boat.getModularShipInfo(),
+  getCameraMode: () => cameraDirector.state.mode,
+  getEnvironment: () => latestEnvSnapshot,
+  getWorldSeed: () => gameState.getWorldSeed(),
+  getDiscoveredIslands: () => gameState.getDiscoveredIslands(),
+  openBuildMode: () => toggleBuildMode(),
+  openShipyard: () => toggleShipyard(),
+};
 
 if (import.meta.env.DEV) {
   cinemaState = {

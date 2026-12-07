@@ -10,6 +10,14 @@ import { createDefaultHomeState, SUNROOM_UPGRADE_SPEC } from '../data/homeDecorC
 import { DRIFTWOOD_BOTTLE_STORIES } from '../data/outerReefsCatalog.js';
 import { migrateEconomyToV9 } from '../economy/core/migrationV9.js';
 import {
+  migrateSaveV9ToV10,
+  SCHEMA_VERSION_V10,
+  S1_STARTER_TOOLS,
+  S1_S2_UNLOCKED_PARTS,
+  MIGRATION_STARTER_MATERIALS,
+  STARTER_RAFT_BLUEPRINT,
+} from '../save/migrateV9toV10.js';
+import {
   DEFAULT_ISLAND_NAME,
   sanitizeIslandName,
   encodeSaveCode,
@@ -18,6 +26,7 @@ import {
 
 const SAVE_KEY = 'stillwater_fishing_adventure_save_v1';
 export const CURRENT_SAVE_VERSION = 9;
+export const V10_SCHEMA_VERSION = SCHEMA_VERSION_V10;
 export const MAX_BASKET_FISH = 60;
 
 const NPC_IDS = [
@@ -61,9 +70,11 @@ function createEmptyDailyLog(day = 1) {
 }
 
 function createDefaultState() {
+  const seed = generateWorldSeed();
   return {
     version: CURRENT_SAVE_VERSION,
-    worldSeed: generateWorldSeed(),
+    v40SchemaVersion: SCHEMA_VERSION_V10,
+    worldSeed: seed,
     islandName: DEFAULT_ISLAND_NAME,
     introTourSeen: false,
     day: 1,
@@ -154,6 +165,24 @@ function createDefaultState() {
     plazaDecor: {},
     world: {
       visualSeasonOverride: 'auto', // 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' (visual preview only)
+      seed,
+      chunkSize: 128,
+      starterVillage: 'stillwater_bay',
+      discoveredIslands: ['stillwater_bay'],
+    },
+    ships: {
+      activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT),
+      blueprints: [],
+      shipyardTier: 1,
+      useModularShip: false,
+    },
+    sandbox: {
+      gridGranularity: 1,
+      initialTilledPlots: [],
+      unlockedTools: [...S1_STARTER_TOOLS],
+      unlockedParts: [...S1_S2_UNLOCKED_PARTS],
+      materials: { ...MIGRATION_STARTER_MATERIALS },
+      activeToolId: 'fishing_rod',
     },
     festivals: {
       claimedBadges: [],
@@ -405,6 +434,7 @@ function migrateSaveData(parsed) {
   const validSeasonOverrides = new Set(['auto', 'spring', 'summer', 'autumn', 'winter']);
   const rawSeasonOverride = parsed.world?.visualSeasonOverride;
   data.world = {
+    ...(parsed.world && typeof parsed.world === 'object' ? parsed.world : {}),
     visualSeasonOverride: validSeasonOverrides.has(rawSeasonOverride) ? rawSeasonOverride : 'auto',
   };
   data.festivals = {
@@ -416,6 +446,28 @@ function migrateSaveData(parsed) {
         ? { ...parsed.festivals.participatedDays }
         : {},
   };
+
+  // v9 -> v10 (YOIsland v4.0-alpha): lossless open-sea world, modular ships & 1m sandbox slice migration
+  const alreadyV10 =
+    rawVersion >= SCHEMA_VERSION_V10 || Number(parsed.v40SchemaVersion) >= SCHEMA_VERSION_V10;
+  const v10Migrated = migrateSaveV9ToV10({
+    ...data,
+    version: alreadyV10 ? SCHEMA_VERSION_V10 : rawVersion,
+  });
+  data.worldSeed = v10Migrated.worldSeed;
+  data.world = v10Migrated.world;
+  data.ships = {
+    useModularShip: Boolean(parsed.ships?.useModularShip),
+    ...v10Migrated.ships,
+  };
+  data.sandbox = {
+    activeToolId:
+      typeof parsed.sandbox?.activeToolId === 'string' && parsed.sandbox.activeToolId
+        ? parsed.sandbox.activeToolId
+        : 'fishing_rod',
+    ...v10Migrated.sandbox,
+  };
+  data.v40SchemaVersion = SCHEMA_VERSION_V10;
 
   // Always resume cleanly in sailing or walking (never stuck mid-cast or mid-aquarium modal)
   if (data.playerMode !== 'sailing' && data.playerMode !== 'walking') {
@@ -438,8 +490,9 @@ export function createGameState(eventBus) {
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return false;
       const oldVer = Number(parsed.version) || 1;
+      const oldV40 = Number(parsed.v40SchemaVersion) || 0;
       state = migrateSaveData(parsed);
-      if (oldVer < CURRENT_SAVE_VERSION) {
+      if (oldVer < CURRENT_SAVE_VERSION || oldV40 < SCHEMA_VERSION_V10) {
         saveNow();
       }
       return true;
@@ -1046,6 +1099,185 @@ export function createGameState(eventBus) {
       eventBus.emit('state:changed', state);
       saveNow();
       return { ok: true, coinsAwarded, echoAwarded, goodsAwarded, bottleStory };
+    },
+
+    // ---- YOIsland v4.0-alpha Sandbox Materials, World & Modular Ship Helpers ----
+
+    getSandboxMaterials() {
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (!state.sandbox.materials || typeof state.sandbox.materials !== 'object') {
+        state.sandbox.materials = {};
+      }
+      return { ...state.sandbox.materials };
+    },
+
+    getMaterialCount(matId) {
+      return Math.max(0, Math.trunc(Number(state.sandbox?.materials?.[matId]) || 0));
+    },
+
+    addSandboxMaterial(matId, delta, opts = {}) {
+      if (!matId || !Number.isFinite(Number(delta))) return 0;
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (!state.sandbox.materials || typeof state.sandbox.materials !== 'object') {
+        state.sandbox.materials = {};
+      }
+      const next = Math.max(0, Math.trunc((Number(state.sandbox.materials[matId]) || 0) + Number(delta)));
+      state.sandbox.materials[matId] = next;
+      if (!opts.silent) {
+        eventBus.emit('sandbox:materialsChanged', state.sandbox.materials);
+        eventBus.emit('state:changed', state);
+        scheduleSave();
+      }
+      return next;
+    },
+
+    consumeSandboxMaterials(costInput) {
+      const entries = Array.isArray(costInput)
+        ? costInput.map((r) => [r.itemId, Math.max(0, Math.trunc(Number(r.count) || 0))])
+        : Object.entries(costInput || {}).map(([k, v]) => [k, Math.max(0, Math.trunc(Number(v) || 0))]);
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (!state.sandbox.materials) state.sandbox.materials = {};
+      for (const [matId, need] of entries) {
+        if (need <= 0) continue;
+        if ((Number(state.sandbox.materials[matId]) || 0) < need) return false;
+      }
+      for (const [matId, need] of entries) {
+        if (need <= 0) continue;
+        state.sandbox.materials[matId] = Math.max(0, (Number(state.sandbox.materials[matId]) || 0) - need);
+      }
+      eventBus.emit('sandbox:materialsChanged', state.sandbox.materials);
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return true;
+    },
+
+    refundSandboxMaterials(refundInput) {
+      const entries = Array.isArray(refundInput)
+        ? refundInput.map((r) => [r.itemId, Math.max(0, Math.trunc(Number(r.count) || 0))])
+        : Object.entries(refundInput || {}).map(([k, v]) => [k, Math.max(0, Math.trunc(Number(v) || 0))]);
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (!state.sandbox.materials) state.sandbox.materials = {};
+      let refundedAny = false;
+      for (const [matId, qty] of entries) {
+        if (qty <= 0) continue;
+        state.sandbox.materials[matId] = (Number(state.sandbox.materials[matId]) || 0) + qty;
+        refundedAny = true;
+      }
+      if (refundedAny) {
+        eventBus.emit('sandbox:materialsChanged', state.sandbox.materials);
+        eventBus.emit('state:changed', state);
+        scheduleSave();
+      }
+      return refundedAny;
+    },
+
+    getActiveTool() {
+      return state.sandbox?.activeToolId || 'fishing_rod';
+    },
+
+    setActiveTool(toolId) {
+      if (!toolId) return 'fishing_rod';
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (state.sandbox.activeToolId === toolId) return toolId;
+      state.sandbox.activeToolId = toolId;
+      eventBus.emit('sandbox:toolChanged', { toolId });
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return toolId;
+    },
+
+    getWorldSeed() {
+      return Number(state.world?.seed ?? state.worldSeed) || 20260401;
+    },
+
+    getDiscoveredIslands() {
+      const list = state.world?.discoveredIslands;
+      return Array.isArray(list) && list.length > 0 ? [...list] : ['stillwater_bay'];
+    },
+
+    markDiscoveredIsland(islandId) {
+      if (!islandId || typeof islandId !== 'string') return false;
+      if (!state.world) state.world = { visualSeasonOverride: 'auto', discoveredIslands: ['stillwater_bay'] };
+      if (!Array.isArray(state.world.discoveredIslands)) {
+        state.world.discoveredIslands = ['stillwater_bay'];
+      }
+      if (state.world.discoveredIslands.includes(islandId)) return false;
+      state.world.discoveredIslands.push(islandId);
+      eventBus.emit('world:islandDiscovered', { islandId, discoveredIslands: [...state.world.discoveredIslands] });
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return true;
+    },
+
+    getActiveShipBlueprint() {
+      return state.ships?.activeBlueprint
+        ? structuredClone(state.ships.activeBlueprint)
+        : structuredClone(STARTER_RAFT_BLUEPRINT);
+    },
+
+    setActiveShipBlueprint(blueprint, { useModular = true } = {}) {
+      if (!blueprint || typeof blueprint !== 'object') return false;
+      if (!state.ships) {
+        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: 1 };
+      }
+      state.ships.activeBlueprint = structuredClone(blueprint);
+      state.ships.useModularShip = Boolean(useModular);
+      eventBus.emit('ships:changed', state.ships);
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return true;
+    },
+
+    isUsingModularShip() {
+      return Boolean(state.ships?.useModularShip);
+    },
+
+    setUseModularShip(enabled) {
+      if (!state.ships) {
+        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: 1 };
+      }
+      state.ships.useModularShip = Boolean(enabled);
+      eventBus.emit('ships:changed', state.ships);
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return state.ships.useModularShip;
+    },
+
+    getShipBlueprints() {
+      return Array.isArray(state.ships?.blueprints) ? structuredClone(state.ships.blueprints) : [];
+    },
+
+    saveShipBlueprint(blueprint) {
+      if (!blueprint || typeof blueprint !== 'object') return false;
+      if (!state.ships) {
+        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: 1 };
+      }
+      if (!Array.isArray(state.ships.blueprints)) state.ships.blueprints = [];
+      const copy = structuredClone(blueprint);
+      const idx = state.ships.blueprints.findIndex((bp) => bp && bp.name === copy.name);
+      if (idx >= 0) state.ships.blueprints[idx] = copy;
+      else state.ships.blueprints.push(copy);
+      eventBus.emit('ships:changed', state.ships);
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return true;
+    },
+
+    getShipyardTier() {
+      return Math.max(1, Math.min(3, Math.trunc(Number(state.ships?.shipyardTier) || 1)));
+    },
+
+    setShipyardTier(tier) {
+      const next = Math.max(1, Math.min(3, Math.trunc(Number(tier) || 1)));
+      if (!state.ships) {
+        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: next };
+      } else {
+        state.ships.shipyardTier = next;
+      }
+      eventBus.emit('ships:changed', state.ships);
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return next;
     },
   };
 }

@@ -20,6 +20,8 @@ export function createClickToMoveController({
   playerController,
   cameraDirector,
   isBlocked,
+  getElevationAt = null,
+  onHandToolClick = null,
 }) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -77,17 +79,25 @@ export function createClickToMoveController({
   let markerPulseAge = 0;
   let markerMode = 'land'; // 'land' | 'water'
 
+  function sampleWalkableHeight(x, z) {
+    if (typeof getElevationAt === 'function') {
+      const h = getElevationAt(x, z);
+      if (Number.isFinite(h)) return h;
+    }
+    return town.getWalkableElevation(x, z);
+  }
+
   function raymarchWalkableSurface(ray, out) {
-    // Fast analytical raymarch against town.getWalkableElevation(x, z), ignoring trees & roofs!
+    // Fast analytical raymarch against walkable surface elevation, ignoring trees & roofs!
     const maxT = 135;
     const step = 0.72;
     let prevT = 0.5;
     ray.at(prevT, rayPtA);
-    let prevDiff = rayPtA.y - town.getWalkableElevation(rayPtA.x, rayPtA.z);
+    let prevDiff = rayPtA.y - sampleWalkableHeight(rayPtA.x, rayPtA.z);
 
     for (let t = prevT + step; t <= maxT; t += step) {
       ray.at(t, rayPtB);
-      const h = town.getWalkableElevation(rayPtB.x, rayPtB.z);
+      const h = sampleWalkableHeight(rayPtB.x, rayPtB.z);
       const diff = rayPtB.y - h;
       if (diff <= 0 && prevDiff > 0) {
         // 8-iteration binary refinement -> < 3mm vertical accuracy on piers, stairs & slopes
@@ -96,12 +106,12 @@ export function createClickToMoveController({
         for (let i = 0; i < 8; i++) {
           const mid = (lo + hi) * 0.5;
           ray.at(mid, out);
-          const mh = town.getWalkableElevation(out.x, out.z);
+          const mh = sampleWalkableHeight(out.x, out.z);
           if (out.y - mh > 0) lo = mid;
           else hi = mid;
         }
         ray.at((lo + hi) * 0.5, out);
-        out.y = town.getWalkableElevation(out.x, out.z);
+        out.y = sampleWalkableHeight(out.x, out.z);
         return true;
       }
       prevT = t;
@@ -129,7 +139,15 @@ export function createClickToMoveController({
   function handleCanvasClickAt(clientX, clientY, isContinuousHold = false) {
     if (isBlocked && isBlocked()) return;
     const mode = cameraDirector.state.mode;
-    if (mode === 'aquarium' || mode === 'photo' || mode === 'dialogue') return;
+    if (
+      mode === 'aquarium' ||
+      mode === 'photo' ||
+      mode === 'dialogue' ||
+      mode === 'build' ||
+      mode === 'shipyard'
+    ) {
+      return;
+    }
 
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -158,6 +176,15 @@ export function createClickToMoveController({
         hit = raymarchWalkableSurface(raycaster.ray, hitTmp);
       }
       if (!hit) return;
+
+      // Hands-on outdoor tool action (axe / pickaxe / hoe / bucket) on discrete left-click
+      if (!insideId && !isContinuousHold && typeof onHandToolClick === 'function') {
+        const handled = onHandToolClick({
+          localPos: hitTmp,
+          ray: raycaster.ray,
+        });
+        if (handled) return;
+      }
 
       // Smart convenience: clicking right onto the moored boat walks right to the dock edge beside it!
       if (!insideId && boat?.state?.pos) {
@@ -190,13 +217,16 @@ export function createClickToMoveController({
       playerController.setMoveTarget(hitTmp, shouldRun);
       showMarker(hitTmp.x, hitTmp.y, hitTmp.z, 'land');
     } else {
-      // Sailing mode: intersect y = 0 water plane directly
+      // Sailing mode: intersect y = 0 water plane directly across the open infinite sea!
       if (!raycaster.ray.intersectPlane(waterPlane, hitTmp)) return;
-      const maxR = 171;
-      const r = Math.hypot(hitTmp.x, hitTmp.z);
-      if (r > maxR) {
-        hitTmp.x = (hitTmp.x / r) * maxR;
-        hitTmp.z = (hitTmp.z / r) * maxR;
+      // Guard only against extreme horizon grazing clicks relative to current boat position (no 171m world clamp!)
+      const relX = hitTmp.x - boat.state.pos.x;
+      const relZ = hitTmp.z - boat.state.pos.z;
+      const relDist = Math.hypot(relX, relZ);
+      const maxClickLeg = 420;
+      if (relDist > maxClickLeg) {
+        hitTmp.x = boat.state.pos.x + (relX / relDist) * maxClickLeg;
+        hitTmp.z = boat.state.pos.z + (relZ / relDist) * maxClickLeg;
       }
 
       // Smart convenience: clicking near a wooden dock gently aims for its mooring spot!
@@ -228,7 +258,15 @@ export function createClickToMoveController({
     if (e.button !== 0) return;
     if (isBlocked && isBlocked()) return;
     const mode = cameraDirector.state.mode;
-    if (mode === 'aquarium' || mode === 'photo' || mode === 'dialogue') return;
+    if (
+      mode === 'aquarium' ||
+      mode === 'photo' ||
+      mode === 'dialogue' ||
+      mode === 'build' ||
+      mode === 'shipyard'
+    ) {
+      return;
+    }
     pointerDown = true;
     lastDragDispatch = performance.now();
     handleCanvasClickAt(e.clientX, e.clientY, false);

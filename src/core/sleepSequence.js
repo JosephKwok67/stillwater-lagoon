@@ -13,12 +13,14 @@ export function createSleepSequence({
   atmosphere,
   gameState,
   gameClock,
+  simScheduler = null,
+  showToast = null,
   syncWeatherUI,
   onWakeMorning,
 }) {
-  const sleepZzzEl = document.getElementById('sleep-zzz');
-  const sleepOverlayEl = document.getElementById('sleep-overlay');
-  const sleepOverlayTextEl = document.getElementById('sleep-overlay-text');
+  const sleepZzzEl = typeof document !== 'undefined' ? document.getElementById('sleep-zzz') : null;
+  const sleepOverlayEl = typeof document !== 'undefined' ? document.getElementById('sleep-overlay') : null;
+  const sleepOverlayTextEl = typeof document !== 'undefined' ? document.getElementById('sleep-overlay-text') : null;
 
   const sleepSeq = {
     active: false,
@@ -29,6 +31,7 @@ export function createSleepSequence({
     wakePos: new THREE.Vector3(),
     bedYaw: 0,
     nextForecast: null,
+    sleepSimResult: null,
   };
 
   const zzzProj = new THREE.Vector3();
@@ -39,6 +42,7 @@ export function createSleepSequence({
     sleepSeq.elapsed = 0;
     sleepSeq.swappedDay = false;
     sleepSeq.nextForecast = null;
+    sleepSeq.sleepSimResult = null;
     sleepSeq.startPos.copy(playerController.walkerState.pos);
     sleepSeq.bedPos.copy(town.playerHome.worldAnchors.bedLie);
     sleepSeq.wakePos.copy(town.playerHome.worldAnchors.bedWake);
@@ -91,11 +95,20 @@ export function createSleepSequence({
 
       if (t >= 0.85 && t < 1.82) {
         sleepOverlayEl?.classList.remove('hidden');
-        requestAnimationFrame(() => sleepOverlayEl?.classList.add('visible'));
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => sleepOverlayEl?.classList.add('visible'));
+        }
       }
 
       if (t >= 1.38 && !sleepSeq.swappedDay) {
         sleepSeq.swappedDay = true;
+        // Run exact game-clock driven overnight contraption catch-up BEFORE resetting clock to 07:00 (420)
+        if (simScheduler && typeof simScheduler.simulateSleepElapsed === 'function') {
+          sleepSeq.sleepSimResult = simScheduler.simulateSleepElapsed({
+            gameClock,
+            endMinuteOfDay: 420,
+          });
+        }
         if (gameClock) {
           const res = gameClock.advanceToNextMorning();
           sleepSeq.nextForecast = res.forecast;
@@ -135,8 +148,17 @@ export function createSleepSequence({
     playerController.walkerState.yaw = sleepSeq.bedYaw + Math.PI * 0.35;
     playerAvatar.root.position.copy(sleepSeq.wakePos);
 
+    if (sleepSeq.sleepSimResult && sleepSeq.sleepSimResult.totalDeposited > 0 && showToast) {
+      const hrs = sleepSeq.sleepSimResult.elapsedGameHours.toFixed(1);
+      showToast({
+        text: `🌙 酣睡 ${hrs} 小时 · 岛上机关已自动收集 ${sleepSeq.sleepSimResult.totalDeposited} 件物资入箱！`,
+        portrait: 'player',
+        mood: 'happy',
+      });
+    }
+
     if (onWakeMorning) {
-      onWakeMorning(sleepSeq.nextForecast);
+      onWakeMorning(sleepSeq.nextForecast, sleepSeq.sleepSimResult);
     }
     return false;
   }
@@ -145,5 +167,6 @@ export function createSleepSequence({
     start,
     update,
     isActive: () => sleepSeq.active,
+    getLastSleepSimResult: () => sleepSeq.sleepSimResult,
   };
 }
