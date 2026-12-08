@@ -61,6 +61,7 @@ export const MATERIALS = Object.freeze([
   { id: 'copper_ore', nameZh: '铜矿石', category: 'mineral', colorHex: 0xc87444, mass: 1.6, origin: 'whitecliff_isle' },
   { id: 'copper_nail', nameZh: '铜钉', category: 'metal', colorHex: 0xd9844e, mass: 0.5, origin: 'whitecliff_isle' },
   { id: 'tin_ore', nameZh: '锡矿石', category: 'mineral', colorHex: 0xaab4bd, mass: 1.5, origin: 'whitecliff_isle' },
+  { id: 'brass_gear', nameZh: '黄铜齿轮', category: 'metal', colorHex: 0xe0b34c, mass: 0.9, origin: 'whitecliff_isle' },
   { id: 'quartz', nameZh: '石英', category: 'mineral', colorHex: 0xe6edf2, mass: 1.1, origin: 'whitecliff_isle' },
   { id: 'magnetite', nameZh: '磁石', category: 'mineral', colorHex: 0x4b5563, mass: 1.8, origin: 'whitecliff_isle' },
   { id: 'obsidian', nameZh: '黑曜石', category: 'mineral', colorHex: 0x3b2f38, mass: 2.0, origin: 'volcano_isle' },
@@ -79,6 +80,11 @@ export const MATERIALS = Object.freeze([
   { id: 'crop_tomato', nameZh: '向阳樱桃番茄', category: 'crop', colorHex: 0xe34a38, mass: 0.3, origin: 'farm' },
   { id: 'crop_moonberry', nameZh: '星露月光莓', category: 'crop', colorHex: 0x7089f2, mass: 0.3, origin: 'farm' },
   { id: 'crop_flax', nameZh: '海风亚麻', category: 'crop', colorHex: 0xb8c978, mass: 0.3, origin: 'farm' },
+  { id: 'seed_flax', nameZh: '海风亚麻种子', category: 'seed', colorHex: 0xc2d67c, mass: 0.05, origin: 'stillwater_bay' },
+  { id: 'seed_wheat', nameZh: '黄金麦种子', category: 'seed', colorHex: 0xe8c456, mass: 0.05, origin: 'stillwater_bay' },
+  { id: 'seed_radish', nameZh: '甜萝卜种子', category: 'seed', colorHex: 0xf0ddd2, mass: 0.05, origin: 'stillwater_bay' },
+  { id: 'seed_tomato', nameZh: '樱桃番茄种子', category: 'seed', colorHex: 0xe36252, mass: 0.05, origin: 'stillwater_bay' },
+  { id: 'seed_moonberry', nameZh: '月光莓种子', category: 'seed', colorHex: 0x8fa3f7, mass: 0.05, origin: 'stillwater_bay' },
 ]);
 
 export const MATERIAL_MAP = new Map(MATERIALS.map((m) => [m.id, m]));

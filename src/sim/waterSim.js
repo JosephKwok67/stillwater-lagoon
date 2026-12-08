@@ -127,6 +127,55 @@ export function createWaterSim({ buildGrid, powerNet = null, onCropFlushed = nul
     return { ok: true, activeSec: part.state.activeSec };
   }
 
+  function setPumpLift(wx, wy, wz, liftLayers) {
+    const part = buildGrid.getPart(wx, wy, wz, 'body');
+    if (!part || (part.partId !== 'hand_pump' && part.partId !== 'wind_pump')) {
+      return { ok: false, reason: 'not_pump' };
+    }
+    const maxLift = part.partId === 'wind_pump' ? 4 : 2;
+    const nextLift = clampInt(liftLayers, 0, maxLift);
+    part.state.liftLayers = nextLift;
+    markCellDirty(keyFromWorld(wx, wy, wz));
+    return { ok: true, liftLayers: nextLift, maxLift };
+  }
+
+  function setPumpWaterType(wx, wy, wz, waterType) {
+    const part = buildGrid.getPart(wx, wy, wz, 'body');
+    if (!part || (part.partId !== 'hand_pump' && part.partId !== 'wind_pump')) {
+      return { ok: false, reason: 'not_pump' };
+    }
+    const nextType = waterType === 'seawater' ? 'seawater' : 'freshwater';
+    part.state.waterType = nextType;
+    markCellDirty(keyFromWorld(wx, wy, wz));
+    return { ok: true, waterType: nextType };
+  }
+
+  function exportWaterSources() {
+    return Array.from(naturalSources.values()).map((s) => ({
+      wx: s.wx,
+      wy: s.wy,
+      wz: s.wz,
+      waterType: s.waterType,
+      level: s.level,
+      outputDir: s.outputDir,
+    }));
+  }
+
+  function loadWaterSources(list = []) {
+    if (!Array.isArray(list)) return 0;
+    let added = 0;
+    for (const s of list) {
+      if (!s || !Number.isFinite(s.wx) || !Number.isFinite(s.wz)) continue;
+      addWaterSource(s.wx, Number.isFinite(s.wy) ? s.wy : 1, s.wz, {
+        waterType: s.waterType,
+        level: s.level,
+        outputDir: s.outputDir,
+      });
+      added += 1;
+    }
+    return added;
+  }
+
   function getWaterAt(wx, wy, wz) {
     return waterCells.get(keyFromWorld(wx, wy, wz)) || null;
   }
@@ -740,6 +789,10 @@ export function createWaterSim({ buildGrid, powerNet = null, onCropFlushed = nul
     setSluiceOpen,
     toggleSluice,
     crankHandPump,
+    setPumpLift,
+    setPumpWaterType,
+    exportWaterSources,
+    loadWaterSources,
     markCellDirty,
     getWaterAt,
     getActiveCells: () => Array.from(waterCells.values()),

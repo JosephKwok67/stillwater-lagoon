@@ -722,6 +722,73 @@ export function createBuildGrid({ onCellChanged = null } = {}) {
     return { ok: true, loadedCount: total };
   }
 
+  const WALKABLE_GROUND_PARTS = new Set(['wood_pier_tile', 'stone_foundation', 'shipyard_pad', 'tilled_soil']);
+  const INTERACTIVE_BODY_PARTS = new Set(['collect_chest', 'wood_sluice', 'hand_pump', 'wind_pump']);
+
+  /**
+   * Returns walkable deck elevation (top surface Y) if player built a pier/foundation/pad at world (wx, wz).
+   */
+  function getWalkableDeckElevationAt(wx, wz) {
+    const gx = Math.floor(Number(wx) || 0);
+    const gz = Math.floor(Number(wz) || 0);
+    let bestY = null;
+    for (let gy = 0; gy <= 6; gy++) {
+      const cell = getCell(gx, gy, gz);
+      if (!cell?.ground) continue;
+      const pid = cell.ground.partId;
+      if (!WALKABLE_GROUND_PARTS.has(pid)) continue;
+      if (pid === 'tilled_soil') continue; // tilled soil uses underlying terrain height
+      const topY =
+        pid === 'wood_pier_tile'
+          ? Math.max(0.46, gy + 0.44)
+          : pid === 'shipyard_pad'
+            ? Math.max(0.42, gy + 0.36)
+            : gy + 0.32;
+      if (bestY === null || topY > bestY) bestY = topY;
+    }
+    return bestY;
+  }
+
+  /**
+   * Finds nearest interactive contraption / chest / sluice / pump / shipyard / tilled_soil within radius.
+   */
+  function findNearestInteractiveCell(wx, wz, radius = 2.8) {
+    const cx0 = Number(wx) || 0;
+    const cz0 = Number(wz) || 0;
+    const r = Math.max(0.5, Number(radius) || 2.8);
+    const minX = Math.floor(cx0 - r);
+    const maxX = Math.ceil(cx0 + r);
+    const minZ = Math.floor(cz0 - r);
+    const maxZ = Math.ceil(cz0 + r);
+    let best = null;
+    let bestScore = Infinity;
+
+    for (let gx = minX; gx <= maxX; gx++) {
+      for (let gz = minZ; gz <= maxZ; gz++) {
+        const dist = Math.hypot(gx + 0.5 - cx0, gz + 0.5 - cz0);
+        if (dist > r) continue;
+        for (let gy = 0; gy <= 6; gy++) {
+          const cell = getCell(gx, gy, gz);
+          if (!cell) continue;
+          if (cell.body && INTERACTIVE_BODY_PARTS.has(cell.body.partId)) {
+            const score = dist; // Body contraptions take priority over ground
+            if (score < bestScore) {
+              bestScore = score;
+              best = { cell, layer: 'body', part: cell.body, dist };
+            }
+          } else if (cell.ground && (cell.ground.partId === 'shipyard_pad' || cell.ground.partId === 'tilled_soil')) {
+            const score = dist + (cell.ground.partId === 'tilled_soil' ? 0.45 : 0.15);
+            if (score < bestScore) {
+              bestScore = score;
+              best = { cell, layer: 'ground', part: cell.ground, dist };
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
   return {
     CHUNK_SIZE,
     keyFromWorld,
@@ -752,6 +819,8 @@ export function createBuildGrid({ onCellChanged = null } = {}) {
     getTilledPlots,
     getCellsInChunk,
     getCellsByPartId,
+    getWalkableDeckElevationAt,
+    findNearestInteractiveCell,
     serializeChunkDiff,
     loadChunkDiff,
     serializeAllChunks,

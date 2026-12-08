@@ -21,6 +21,8 @@ import {
   CARGO_SHIP_BLUEPRINT,
   getShipyardTierSpec,
 } from './shipModules.js';
+import { SHIPYARD_UPGRADE_COSTS } from '../sandbox/craftingRecipes.js';
+import { getMaterialSpec } from '../sandbox/partRegistry.js';
 import {
   createShipGrid,
   computeCostDiff,
@@ -62,6 +64,11 @@ function formatMatLabel(matId) {
  */
 export function createShipyardUI({
   getInventory = () => ({}),
+  getCoins = () => 0,
+  getCargoSummary = null,
+  onUnloadCargo = null,
+  onUpgradeTier = null,
+  onOpenCrafting = null,
   onConsumeMaterials = () => true,
   onRefundMaterials = () => {},
   onLaunchShip = () => {},
@@ -373,11 +380,26 @@ export function createShipyardUI({
     if (!dlg) return;
 
     const tierSpec = getShipyardTierSpec(grid.tier);
-    const stats = evaluateShipStats(grid, cargoMass);
+    const liveCargo = typeof getCargoSummary === 'function' ? getCargoSummary(evaluateShipStats(grid, 0).cargoCapacity) : null;
+    const effectiveCargoMass = liveCargo ? liveCargo.totalMass : cargoMass;
+    const stats = evaluateShipStats(grid, effectiveCargoMass);
     const costDiff = computeCostDiff(launchedDesign, grid.toBlueprint());
     const inventory = readInventory();
+    const coins = Number(typeof getCoins === 'function' ? getCoins() : 0) || 0;
     const shortfalls = checkInventoryShortfalls(costDiff.consume, inventory);
     const savedList = getSavedList();
+
+    const nextTierSpec = SHIPYARD_UPGRADE_COSTS[grid.tier + 1] || null;
+    let upgradeBtnHtml = '';
+    if (nextTierSpec && typeof onUpgradeTier === 'function') {
+      const matStr = nextTierSpec.materials
+        .map((m) => `${getMaterialSpec(m.itemId)?.nameZh || m.itemId}×${m.count}`)
+        .join(' ');
+      const canUp =
+        coins >= nextTierSpec.coins &&
+        nextTierSpec.materials.every((m) => (Number(inventory[m.itemId]) || 0) >= m.count);
+      upgradeBtnHtml = `<button type="button" class="sy-pill-btn ${canUp ? 'active' : ''}" data-action="upgrade-tier" title="需：${escapeHtml(matStr)} + ${nextTierSpec.coins} 贝币">⬆️ 升级 Lv.${nextTierSpec.tier} (${escapeHtml(matStr)} · 🪙${nextTierSpec.coins})</button>`;
+    }
 
     const draftPct = Number.isFinite(stats.draftRatio)
       ? Math.min(100, Math.round(stats.draftRatio * 100))
@@ -487,6 +509,8 @@ export function createShipyardUI({
             <span class="sy-title">⚓ YOIsland 造船台</span>
             <span class="sy-tier-badge">${escapeHtml(tierSpec.nameZh)} · ${tierSpec.width}×${tierSpec.length} (0.5m)</span>
             <input type="text" class="sy-name-input" data-role="ship-name" maxlength="20" value="${escapeHtml(grid.name)}" placeholder="为爱船起名…" />
+            ${upgradeBtnHtml}
+            ${typeof onOpenCrafting === 'function' ? '<button type="button" class="sy-pill-btn" data-action="open-crafting">🪚 工坊加工</button>' : ''}
           </div>
           <button type="button" class="sy-close-btn" data-action="close" aria-label="关闭造船台">×</button>
         </header>
@@ -573,8 +597,8 @@ export function createShipyardUI({
                 <div class="sy-stat-v ${stats.heelPenaltyActive ? 'alert' : ''}">${stats.lateralImbalanceDeg >= 0 ? '+' : ''}${stats.lateralImbalanceDeg.toFixed(1)}°</div>
               </div>
               <div class="sy-stat-box">
-                <div class="sy-stat-k">货箱容量</div>
-                <div class="sy-stat-v">📦 ${stats.cargoCapacity} 格</div>
+                <div class="sy-stat-k">货箱实载 / 容量</div>
+                <div class="sy-stat-v">📦 ${liveCargo ? `${liveCargo.usedSlots}/${stats.cargoCapacity}` : `${stats.cargoCapacity}`} 格${liveCargo && liveCargo.totalMass > 0 ? ` (${liveCargo.totalMass.toFixed(1)}t)` : ''}</div>
               </div>
               <div class="sy-stat-box">
                 <div class="sy-stat-k">帆面积 / 划桨</div>
@@ -587,6 +611,7 @@ export function createShipyardUI({
             </div>
 
             <div class="sy-cost-summary">${costLines.join('<br/>')}</div>
+            ${liveCargo && liveCargo.totalItems > 0 && typeof onUnloadCargo === 'function' ? `<button type="button" class="sy-pill-btn" style="width:100%;margin-bottom:6px;" data-action="unload-cargo">📥 一键卸下船舱货物至背包（共 ${liveCargo.totalItems} 件 · ${liveCargo.totalMass.toFixed(1)}t）</button>` : ''}
 
             <button type="button" class="sy-launch-btn" data-action="launch" ${canPressLaunch ? '' : 'disabled'}>
               ${stats.canLaunch ? (shortfalls.length > 0 ? '材料不足，无法下水' : '🚢 确认建造并下水启航') : '⛔ 太重或结构异常，无法下水'}
@@ -656,6 +681,32 @@ export function createShipyardUI({
       });
     });
 
+    dlg.querySelector('[data-action="upgrade-tier"]')?.addEventListener('click', () => {
+      if (typeof onUpgradeTier !== 'function') return;
+      const res = onUpgradeTier(grid.tier + 1);
+      if (res?.ok) {
+        currentTier = res.tier;
+        grid = createShipGrid({ ...grid.toBlueprint(), tier: currentTier });
+        toast(`🎉 造船台已升级至 Lv.${currentTier}（${getShipyardTierSpec(currentTier).nameZh}）！`, 'happy');
+      } else {
+        toast('⛔ 升级造船台材料或贝币不足，请先采集硬木/铜钉/黄铜齿轮！', 'warn');
+      }
+      render();
+    });
+
+    dlg.querySelector('[data-action="open-crafting"]')?.addEventListener('click', () => {
+      onOpenCrafting?.('workbench');
+    });
+
+    dlg.querySelector('[data-action="unload-cargo"]')?.addEventListener('click', () => {
+      if (typeof onUnloadCargo !== 'function') return;
+      const res = onUnloadCargo();
+      if (res?.ok) {
+        toast(`📥 已卸下船舱 ${res.totalItems} 件货物至海岛材料包，船体更轻快了！`, 'happy');
+      }
+      render();
+    });
+
     dlg.querySelectorAll('[data-template]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.template;
@@ -666,6 +717,11 @@ export function createShipyardUI({
         };
         const preset = map[key];
         if (!preset) return;
+        if (preset.tier > currentTier && !freeBuild) {
+          toast(`🔒 【${preset.name}】需要 Lv.${preset.tier} 造船台（当前 Lv.${currentTier}），点击顶部升级按钮解锁！`, 'warn');
+          render();
+          return;
+        }
         const neededTier = Math.max(currentTier, preset.tier);
         grid = createShipGrid({ ...preset, tier: neededTier });
         currentTier = neededTier;

@@ -4,6 +4,19 @@
 
 ---
 
+## [v4.0.0-beta] - 2026-12-08（YOIsland v4.0-beta 第一部分核心玩法全闭环 + 全域空气墙彻底根治 + 1440×900 实机 QA 零报错）
+- **全域“空气墙”与碰撞系统根治（`src/main.js`、`src/town.js`、`src/town/islandLandmarks.js`、`src/environment.js`、`src/boat.js`、`src/core/playerController.js`、`src/core/clickToMove.js`）**：
+  - **外海幽灵礁石空气墙彻底清除**：为 `allWaterColliders`（苔藓小岛、栈桥桩柱、双桅商船）绑定 `_worldX / _worldZ` 并在 `FloatingOrigin` 每次 512m 重定位时执行 `syncCoreWaterCollidersToOrigin()`，返航距静水湾 `< 220m` 自动平滑归零原点；修复 `getWaterZoneAt`、`town.getWalkableElevation` 与全部静水湾专属 `[E]` 交互点的世界坐标与范围判定；
+  - **陆地/门框/斜坡/自建栈桥全通透**：移除推开木门后残留的突兀门框挡板碰撞；收紧山坡民居、7 座地标与苔藓小岛的过胖圆形包围盒；放宽坡度截断阈值（`0.92 → 1.55`）并收紧船体与岸线防卡参数；接入 `town.setExtraWalkableSampler`，让玩家自建的 `木栈桥地板 / 石地基 / 造船台基座` 跨海面与护岸 100% 丝滑可行走；将 `town.resolveLandCollisions` 严格限定在静水湾核心区内，绝不污染外海岛屿。
+- **第一部分核心玩法全闭环（6 大系统实装）**：
+  1. **静水湾 38 处原生可采集再生资源（`src/sandbox/coreResources.js`、`src/sandbox/gatheringSystem.js`）**：在静水湾林坡、竹畔、礁岩与花坡布设 38 处原生松树、翠竹丛、海岸巨石与野生海风亚麻丛（4 Draw Call GPU 实例化，采后写入 `0,0` 差分存档并随换日自然再生）；补齐外岛 8 类生态采集点定义，并支持步行 `[E]` 或手持工具直接采集。
+  2. **外海群岛真实靠岸登岛、徒步与采集（`src/world/chunks/ChunkManager.js`、`src/core/playerController.js`、`src/main.js`）**：实装外岛木码头（松涛木岛 / 白崖矿岛）与任意无人岛干沙滩自动探测靠岸 `[E]`，登岛后可在外岛地面与木码头自由徒步、直接砍树采矿与拜访白崖铁匠「老铜」，返回船边按 `[E]` 登船返航。
+  3. **完整手工作坊加工与锻造链（`src/sandbox/craftingRecipes.js`、`src/sandbox/craftingModal.js/.css`、`src/sandbox/partRegistry.js`、`src/save/migrateV9toV10.js`）**：新增按需懒加载工坊加工台（`K` 键 / 工具栏 / 建造模式 / 老周工坊工作台 / 白崖老铜锻炉直达，仅 `1.77 kB gzip`），覆盖木工台（木板/纤维绳/帆布/铁钉/自由田种子袋）、海风纺车与白崖铁匠老铜（铜钉/黄铜齿轮 `brass_gear`）；移除建造模式无限刷材按钮，改为一次性「🎁 老周开局赠礼」。
+  4. **自由田地完整周期、收集箱取出、天然山泉、水泵扬程与水陆校验（`src/sandbox/buildGrid.js`、`src/sandbox/buildModeRenderer.js`、`src/sandbox/buildModeUI.js`、`src/sim/waterSim.js`、`src/sim/itemTransport.js`）**：实装 `tilled_soil` 播种/3D 幼苗与成熟显示/收获全周期；收集木箱支持建造模式与步行 `[E]` 一键取出；静水湾固定生成 2 处永久天然淡水山泉（移除调试刷泉按钮）；风力/手摇水泵支持 `+0..+4` 扬程调整与海/淡水自动识别；建造模式放置零件严格校验水陆地形并支持 WASD 镜头平移联动网格中心。
+  5. **实船物理货舱与造船台三阶成长（`src/core/gameState.js`、`src/ships/shipyardUI.js`、`src/main.js`）**：实装真实船舱库存 `ships.cargo`（严格受船上货箱格数上限约束，真实载重 `cargoMass` 实时影响吃水比 `d = M/B` 与航速，支持船边 `[E]` 与造船台一键卸货）；造船台开放合法材料驱动的 **Lv1 (4×8) → Lv2 (6×12) → Lv3 (8×20)** 阶梯升级与对应模板解锁。
+  6. **实机 Chrome QA 捕获并根治的 3 处隐藏体验问题（`src/main.js`、`src/style.css`）**：修复 4 项动态 `[E]` 交互因 `interactionSystem` 先调 `canInteract()` 导致缓存为空的触发 Bug；修复建造模式 Toast 遮挡顶栏、步行模式新手手账气泡重叠 `1–5` 手持工具栏，以及左下角快捷键图例过宽触碰底栏的 UI 排版问题。
+- **验证与构建**：`npm test` **82/82 PASS**（新增 `tests/v40_part1_loop.test.mjs` 5 项全闭环单元测试）；`npm run test:economy` **14/14 PASS**；`npm run build` + `check-build-budget.mjs` 通过（PC 主入口 **`156.05 kB gzip < 250 kB`**）；`verify-v32-ecology-browser.mjs`（18/18 物种 / 57 实例 / 0 报错）与 `1440×900` 实机 7 项全流程 Chrome QA（含 920m 原点重定位、工坊加工、建造模式、造船台升级、松涛木岛实机登岛步行 2.58m 与外岛/静水湾双端采集，存证渲染位于 `docs/renders/v40_part1_qa/`）全部 **0 报错通过**。
+
 ## [v4.0.0-alpha] - 2026-12-07（YOIsland / YourOwnIsland v4.0-alpha 正式启航：三圈开放群岛流式世界 · 1m 自由建造与 4Hz 物理机关模拟 · 0.5m 模块化造船台与实机风帆航行）
 - **品牌焕新与 GDD v4.0 正式定案（`docs/GDD_V4_TIDECRAFT.md`、`src/save/migrateV9toV10.js`、`src/core/gameState.js`、`index.html`、`src/core/introFlyover.js`）**：
   - 正式升级为 **《YOIsland（YourOwnIsland）》**，保留「**静水湾**」作为起点海湾与 100% 既有渔村、35 鱼生态、四港商贸与 18/18 活态生态资产；

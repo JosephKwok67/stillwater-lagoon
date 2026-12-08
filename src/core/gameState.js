@@ -17,6 +17,8 @@ import {
   MIGRATION_STARTER_MATERIALS,
   STARTER_RAFT_BLUEPRINT,
 } from '../save/migrateV9toV10.js';
+import { getMaterialSpec } from '../sandbox/partRegistry.js';
+import { SHIPYARD_UPGRADE_COSTS } from '../sandbox/craftingRecipes.js';
 import {
   DEFAULT_ISLAND_NAME,
   sanitizeIslandName,
@@ -175,14 +177,17 @@ function createDefaultState() {
       blueprints: [],
       shipyardTier: 1,
       useModularShip: false,
+      cargo: [],
     },
     sandbox: {
       gridGranularity: 1,
       initialTilledPlots: [],
       unlockedTools: [...S1_STARTER_TOOLS],
       unlockedParts: [...S1_S2_UNLOCKED_PARTS],
-      materials: { ...MIGRATION_STARTER_MATERIALS },
+      materials: { ...MIGRATION_STARTER_MATERIALS, seed_flax: 4, seed_wheat: 4 },
       activeToolId: 'fishing_rod',
+      activeSeedId: 'seed_flax',
+      starterGiftClaimed: false,
     },
     festivals: {
       claimedBadges: [],
@@ -1270,7 +1275,7 @@ export function createGameState(eventBus) {
     setShipyardTier(tier) {
       const next = Math.max(1, Math.min(3, Math.trunc(Number(tier) || 1)));
       if (!state.ships) {
-        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: next };
+        state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: next, cargo: [] };
       } else {
         state.ships.shipyardTier = next;
       }
@@ -1278,6 +1283,148 @@ export function createGameState(eventBus) {
       eventBus.emit('state:changed', state);
       scheduleSave();
       return next;
+    },
+
+    hasClaimedStarterGift() {
+      return Boolean(state.sandbox?.starterGiftClaimed);
+    },
+
+    claimStarterGift(giftMaterials = {}) {
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      if (state.sandbox.starterGiftClaimed) return false;
+      state.sandbox.starterGiftClaimed = true;
+      if (!state.sandbox.materials) state.sandbox.materials = {};
+      for (const [k, v] of Object.entries(giftMaterials || {})) {
+        const qty = Math.max(0, Math.trunc(Number(v) || 0));
+        if (qty > 0) state.sandbox.materials[k] = (Number(state.sandbox.materials[k]) || 0) + qty;
+      }
+      eventBus.emit('sandbox:materialsChanged', state.sandbox.materials);
+      eventBus.emit('state:changed', state);
+      saveNow();
+      return true;
+    },
+
+    getActiveSeedId() {
+      return state.sandbox?.activeSeedId || 'seed_flax';
+    },
+
+    setActiveSeedId(seedId) {
+      if (!seedId) return 'seed_flax';
+      if (!state.sandbox) state.sandbox = { materials: {} };
+      state.sandbox.activeSeedId = seedId;
+      eventBus.emit('sandbox:seedChanged', { seedId });
+      eventBus.emit('state:changed', state);
+      scheduleSave();
+      return seedId;
+    },
+
+    getShipCargo() {
+      if (!state.ships) state.ships = { activeBlueprint: structuredClone(STARTER_RAFT_BLUEPRINT), blueprints: [], shipyardTier: 1, cargo: [] };
+      if (!Array.isArray(state.ships.cargo)) state.ships.cargo = [];
+      return state.ships.cargo;
+    },
+
+    getShipCargoSummary(maxSlots = 12) {
+      const slots = this.getShipCargo();
+      const cap = Math.max(0, Math.trunc(Number(maxSlots) || 0));
+      let totalItems = 0;
+      let totalMass = 0;
+      for (const s of slots) {
+        if (!s?.itemId || !(s.count > 0)) continue;
+        totalItems += s.count;
+        const unitMass = Number(getMaterialSpec(s.itemId)?.mass) || 0.5;
+        totalMass += s.count * unitMass * 0.25;
+      }
+      return {
+        usedSlots: slots.length,
+        maxSlots: cap,
+        totalItems,
+        totalMass: Math.round(totalMass * 100) / 100,
+        isFull: cap <= 0 || (slots.length >= cap && slots.every((s) => s.count >= 64)),
+        slots: slots.map((s) => ({ itemId: s.itemId, count: s.count })),
+      };
+    },
+
+    depositShipCargo(itemId, count = 1, maxSlots = 12) {
+      const cap = Math.max(0, Math.trunc(Number(maxSlots) || 0));
+      const qty = Math.max(0, Math.trunc(Number(count) || 0));
+      if (!itemId || qty <= 0 || cap <= 0) {
+        return { accepted: false, deposited: 0, remaining: qty, usedSlots: this.getShipCargo().length, totalMass: this.getShipCargoSummary(cap).totalMass };
+      }
+      const slots = this.getShipCargo();
+      const stackLimit = 64;
+      let remaining = qty;
+      let deposited = 0;
+      for (const s of slots) {
+        if (remaining <= 0) break;
+        if (s.itemId === itemId && s.count < stackLimit) {
+          const add = Math.min(remaining, stackLimit - s.count);
+          s.count += add;
+          deposited += add;
+          remaining -= add;
+        }
+      }
+      while (remaining > 0 && slots.length < cap) {
+        const add = Math.min(remaining, stackLimit);
+        slots.push({ itemId, count: add });
+        deposited += add;
+        remaining -= add;
+      }
+      if (deposited > 0) {
+        eventBus.emit('ships:cargoChanged', this.getShipCargoSummary(cap));
+        eventBus.emit('state:changed', state);
+        scheduleSave();
+      }
+      const summary = this.getShipCargoSummary(cap);
+      return {
+        accepted: deposited > 0,
+        deposited,
+        remaining,
+        usedSlots: summary.usedSlots,
+        totalMass: summary.totalMass,
+      };
+    },
+
+    unloadShipCargoToPouch() {
+      const slots = this.getShipCargo();
+      if (!slots.length) return { ok: false, items: [], totalItems: 0 };
+      const merged = new Map();
+      let totalItems = 0;
+      for (const s of slots) {
+        if (!s?.itemId || !(s.count > 0)) continue;
+        merged.set(s.itemId, (merged.get(s.itemId) || 0) + s.count);
+        totalItems += s.count;
+      }
+      state.ships.cargo = [];
+      const items = Array.from(merged.entries()).map(([itemId, count]) => ({ itemId, count }));
+      this.refundSandboxMaterials(items);
+      eventBus.emit('ships:cargoChanged', this.getShipCargoSummary(0));
+      saveNow();
+      return { ok: totalItems > 0, items, totalItems };
+    },
+
+    upgradeShipyardTier(targetTier = null) {
+      const cur = this.getShipyardTier();
+      const next = targetTier ? Math.trunc(Number(targetTier)) : cur + 1;
+      if (next <= cur || next > 3) return { ok: false, reason: 'max_or_invalid_tier', tier: cur };
+      const spec = SHIPYARD_UPGRADE_COSTS[next];
+      if (!spec) return { ok: false, reason: 'missing_upgrade_spec', tier: cur };
+      if ((Number(state.coins) || 0) < spec.coins) {
+        return { ok: false, reason: 'insufficient_coins', needCoins: spec.coins, tier: cur };
+      }
+      const mats = this.getSandboxMaterials();
+      for (const m of spec.materials) {
+        if ((Number(mats[m.itemId]) || 0) < m.count) {
+          return { ok: false, reason: 'insufficient_materials', missingItemId: m.itemId, tier: cur };
+        }
+      }
+      if (!this.consumeSandboxMaterials(spec.materials)) {
+        return { ok: false, reason: 'consume_failed', tier: cur };
+      }
+      state.coins = Math.max(0, (Number(state.coins) || 0) - spec.coins);
+      this.setShipyardTier(next);
+      saveNow();
+      return { ok: true, tier: next, spec };
     },
   };
 }

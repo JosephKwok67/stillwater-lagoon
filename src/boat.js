@@ -558,7 +558,7 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
   const onKey = (down) => (e) => {
     const tag = e.target?.tagName;
-    if (down && (tag === 'INPUT' || tag === 'TEXTAREA')) return;
+    if (down && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable)) return;
     const code = e.code;
     if (code === 'KeyW' || code === 'ArrowUp') {
       keys.forward = down;
@@ -1042,15 +1042,15 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
 
         // Smooth coastline & sandy beach collision via terrain elevation gradient (core + outer islands!)
         const elev = sampleElev(state.pos.x, state.pos.z);
-        if (elev > -0.34) {
+        if (elev > -0.20) {
           const eps = 0.35;
           const gx = sampleElev(state.pos.x + eps, state.pos.z) - sampleElev(state.pos.x - eps, state.pos.z);
           const gz = sampleElev(state.pos.x, state.pos.z + eps) - sampleElev(state.pos.x, state.pos.z - eps);
           const gLen = Math.hypot(gx, gz) || 1;
-          const push = (elev + 0.34) * 1.15 + 0.04;
+          const push = (elev + 0.20) * 1.12 + 0.03;
           state.pos.x -= (gx / gLen) * push;
           state.pos.z -= (gz / gLen) * push;
-          state.speed *= 0.62;
+          state.speed *= 0.65;
         }
 
         // Soft bouncy collision against emergent mossy islets & wooden town pier pilings
@@ -1058,13 +1058,13 @@ export function createPlayableBoat(scene, playerAvatar = null, initialPose = nul
           const dx = state.pos.x - c.x;
           const dz = state.pos.z - c.z;
           const d = Math.hypot(dx, dz);
-          const minDist = c.radius + 0.88;
+          const minDist = c.radius + 0.54;
           if (d < minDist && d > 0.001) {
             const nx = dx / d;
             const nz = dz / d;
             state.pos.x = c.x + nx * minDist;
             state.pos.z = c.z + nz * minDist;
-            state.speed *= 0.65;
+            state.speed *= 0.68;
           }
         }
 

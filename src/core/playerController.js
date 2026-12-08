@@ -14,6 +14,9 @@ export function createPlayerController({
   companion,
   gameState,
   eventBus,
+  floatingOrigin = null,
+  isWorldWalkable = null,
+  getWorldWalkElevation = null,
 }) {
   const walkerState = {
     pos: new THREE.Vector3(3.6, 0.5, -13.5),
@@ -64,6 +67,10 @@ export function createPlayerController({
   }
 
   const onKey = (down) => (e) => {
+    const tag = e.target?.tagName;
+    if (down && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable)) {
+      return;
+    }
     const c = e.code;
     if (c === 'KeyW' || c === 'ArrowUp') {
       keys.w = down;
@@ -101,7 +108,47 @@ export function createPlayerController({
     if (Math.hypot(virtualInput.x, virtualInput.z) > 0.05) clearMoveTarget();
   }
 
-  function disembarkAtDock(dock) {
+  function checkWalkableLocal(lx, lz) {
+    if (typeof isWorldWalkable === 'function') {
+      return Boolean(isWorldWalkable(lx, lz));
+    }
+    return town.isWalkableLand(lx, lz);
+  }
+
+  function sampleWalkYLocal(lx, lz) {
+    if (typeof getWorldWalkElevation === 'function') {
+      const h = getWorldWalkElevation(lx, lz);
+      if (Number.isFinite(h)) return h;
+    }
+    return town.getWalkableElevation(lx, lz);
+  }
+
+  function isInCoreTown(lx, lz) {
+    const wx = lx + (floatingOrigin?.originX || 0);
+    const wz = lz + (floatingOrigin?.originZ || 0);
+    return Math.abs(wx) <= 192 && Math.abs(wz) <= 192;
+  }
+
+  function shiftOrigin(dx, dz) {
+    walkerState.pos.x -= dx;
+    walkerState.pos.z -= dz;
+    if (clickMove.active) {
+      clickMove.target.x -= dx;
+      clickMove.target.z -= dz;
+    }
+    if (transition.active) {
+      transition.startPos.x -= dx;
+      transition.startPos.z -= dz;
+      transition.endPos.x -= dx;
+      transition.endPos.z -= dz;
+    }
+    if (gameState.data.playerMode === 'walking' || transition.active) {
+      playerAvatar.root.position.x -= dx;
+      playerAvatar.root.position.z -= dz;
+    }
+  }
+
+  function disembarkAtDock(dock, { toastText = null } = {}) {
     if (transition.active) return;
     clearMoveTarget();
 
@@ -109,12 +156,22 @@ export function createPlayerController({
     playerAvatar.root.getWorldPosition(worldPos);
     const startYaw = boat.state.yaw + Math.PI / 2;
 
+    // Home docks store Stillwater-origin coords; outer/world docks pass already-local coords (`isLocal = true`)
+    const ox = dock.isLocal ? 0 : (floatingOrigin?.originX || 0);
+    const oz = dock.isLocal ? 0 : (floatingOrigin?.originZ || 0);
+    const moorLocal = new THREE.Vector3(dock.boatMoorPos.x - ox, 0, dock.boatMoorPos.z - oz);
+    const disembarkLocal = new THREE.Vector3(
+      dock.disembarkPos.x - ox,
+      dock.disembarkPos.y,
+      dock.disembarkPos.z - oz
+    );
+
     scene.add(playerAvatar.root);
     playerAvatar.root.position.copy(worldPos);
     playerAvatar.root.rotation.set(0, startYaw, 0);
 
     boat.setOccupied(false);
-    boat.moorAt(dock.boatMoorPos, dock.boatMoorYaw);
+    boat.moorAt(moorLocal, dock.boatMoorYaw);
     gameState.data.mooredDockId = dock.id;
 
     transition.active = true;
@@ -122,20 +179,24 @@ export function createPlayerController({
     transition.elapsed = 0;
     transition.duration = 0.42;
     transition.startPos.copy(worldPos);
-    transition.endPos.copy(dock.disembarkPos);
+    transition.endPos.copy(disembarkLocal);
     transition.startYaw = startYaw;
     transition.endYaw = Math.PI;
 
-    walkerState.pos.copy(dock.disembarkPos);
+    walkerState.pos.copy(disembarkLocal);
     walkerState.yaw = Math.PI;
     gameState.setPlayerMode('walking');
 
     if (companion) {
-      companion.teleportNear(dock.disembarkPos.x + 0.55, dock.disembarkPos.y, dock.disembarkPos.z + 0.35, true);
+      companion.teleportNear(disembarkLocal.x + 0.55, disembarkLocal.y, disembarkLocal.z + 0.35, true);
     }
 
     eventBus.emit('ui:toast', {
-      text: `已停靠「${dock.nameZh}」，左键点击地面漫步小镇 · 右键拖动旋转视角 · 靠近房门按 E 推门进屋`,
+      text:
+        toastText ||
+        (dock.isOuterIsland
+          ? `🏝️ 已登岛「${dock.nameZh}」！按 1 斧头 / 2 镐头点击树木矿脉采集，回到船边按 E 登船返航。`
+          : `已停靠「${dock.nameZh}」，左键点击地面漫步小镇 · 右键拖动旋转视角 · 靠近房门按 E 推门进屋`),
       portrait: 'dog',
       mood: 'happy',
     });
@@ -245,6 +306,7 @@ export function createPlayerController({
     walkerState,
     isTransitioning: () => transition.active,
     disembarkAtDock,
+    shiftOrigin,
     boardBoat,
     warpToHomeDock,
     teleportWalkerTo,
@@ -351,16 +413,28 @@ export function createPlayerController({
         const tryX = walkerState.pos.x + moveX * step;
         const tryZ = walkerState.pos.z + moveZ * step;
 
-        if (town.isWalkableLand(tryX, tryZ)) {
+        if (checkWalkableLocal(tryX, tryZ)) {
           walkerState.pos.x = tryX;
           walkerState.pos.z = tryZ;
-        } else if (town.isWalkableLand(tryX, walkerState.pos.z)) {
+        } else if (checkWalkableLocal(tryX, walkerState.pos.z)) {
           walkerState.pos.x = tryX;
-        } else if (town.isWalkableLand(walkerState.pos.x, tryZ)) {
+        } else if (checkWalkableLocal(walkerState.pos.x, tryZ)) {
           walkerState.pos.z = tryZ;
         }
 
-        town.resolveLandCollisions(walkerState.pos, 0.27, extraColliders);
+        if (isInCoreTown(walkerState.pos.x, walkerState.pos.z)) {
+          const ox = floatingOrigin?.originX || 0;
+          const oz = floatingOrigin?.originZ || 0;
+          if (ox === 0 && oz === 0) {
+            town.resolveLandCollisions(walkerState.pos, 0.27, extraColliders);
+          } else {
+            walkerState.pos.x += ox;
+            walkerState.pos.z += oz;
+            town.resolveLandCollisions(walkerState.pos, 0.27, extraColliders);
+            walkerState.pos.x -= ox;
+            walkerState.pos.z -= oz;
+          }
+        }
 
         if (usingClickMove) {
           const newDist = Math.hypot(
@@ -369,9 +443,9 @@ export function createPlayerController({
           );
           if (newDist <= 0.36) {
             clearMoveTarget();
-          } else if (clickMove.lastDist - newDist < 0.014) {
+          } else if (clickMove.lastDist - newDist < 0.012) {
             clickMove.stuckTime += clampedDt;
-            if (clickMove.stuckTime > 0.48) clearMoveTarget();
+            if (clickMove.stuckTime > 0.95) clearMoveTarget();
           } else {
             clickMove.stuckTime = 0;
             clickMove.lastDist = newDist;
@@ -379,7 +453,7 @@ export function createPlayerController({
         }
       }
 
-      const targetY = town.getWalkableElevation(walkerState.pos.x, walkerState.pos.z);
+      const targetY = sampleWalkYLocal(walkerState.pos.x, walkerState.pos.z);
       walkerState.pos.y = THREE.MathUtils.lerp(walkerState.pos.y, targetY, clamp(clampedDt * 16, 0, 1));
 
       playerAvatar.root.position.copy(walkerState.pos);

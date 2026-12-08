@@ -86,6 +86,8 @@ export const MIGRATION_STARTER_MATERIALS = Object.freeze({
   wood_plank: 16,
   bamboo: 16,
   stone: 12,
+  seed_flax: 4,
+  seed_wheat: 4,
 });
 
 /**

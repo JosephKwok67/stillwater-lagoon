@@ -201,6 +201,32 @@ export function createBuildModeRenderer({
   materials.push(sailMat);
   root.add(windmillSailMesh);
 
+  // Dedicated InstancedMesh for 3D crop shoots growing on free-tilled `tilled_soil` (1 Draw Call!)
+  const cropGeom = new THREE.ConeGeometry(0.24, 0.56, 6);
+  cropGeom.translate(0, 0.34, 0);
+  const cropMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
+  const cropInstancedMesh = new THREE.InstancedMesh(cropGeom, cropMat, maxInstancesPerPart);
+  cropInstancedMesh.name = 'InstancedSandboxCrops';
+  cropInstancedMesh.count = 0;
+  cropInstancedMesh.castShadow = true;
+  cropInstancedMesh.frustumCulled = false;
+  geometries.push(cropGeom);
+  materials.push(cropMat);
+  root.add(cropInstancedMesh);
+
+  // Dedicated InstancedMesh for bubbling natural freshwater spring stone basins (1 Draw Call!)
+  const springGeom = new THREE.TorusGeometry(0.42, 0.12, 7, 14);
+  springGeom.rotateX(Math.PI / 2);
+  springGeom.translate(0, 0.14, 0);
+  const springMat = new THREE.MeshStandardMaterial({ color: 0x72c8e8, emissive: 0x26759c, emissiveIntensity: 0.35, roughness: 0.38 });
+  const springInstancedMesh = new THREE.InstancedMesh(springGeom, springMat, 64);
+  springInstancedMesh.name = 'InstancedWaterSprings';
+  springInstancedMesh.count = 0;
+  springInstancedMesh.frustumCulled = false;
+  geometries.push(springGeom);
+  materials.push(springMat);
+  root.add(springInstancedMesh);
+
   // 2. Single InstancedMesh for ALL rolling/floating item entities (max 2000 = 1 Draw Call)
   const itemGeom = new THREE.DodecahedronGeometry(0.18, 0);
   const itemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
@@ -284,6 +310,10 @@ export function createBuildModeRenderer({
   let sliceY = null; // Tab floor-slice filter (null = show all layers)
   let lastGridVersion = -1;
   let bladeAngle = 0;
+  let lastWaterStripCount = -1;
+  let lastItemCount = -1;
+  let lastSailCount = -1;
+  let lastSpringCount = -1;
 
   function setBuildModeActive(active, { focusX = 0, focusY = 0, focusZ = 0 } = {}) {
     buildModeActive = Boolean(active);
@@ -294,6 +324,14 @@ export function createBuildModeRenderer({
       ghostGroup.visible = false;
     }
     return buildModeActive;
+  }
+
+  function setGridFocus(focusX = 0, focusY = 0, focusZ = 0) {
+    if (!buildModeActive) return;
+    const gx = Math.floor(Number(focusX) || 0);
+    const gy = Math.max(0, Math.floor(Number(focusY) || 0));
+    const gz = Math.floor(Number(focusZ) || 0);
+    gridHelper.position.set(gx, gy + 0.03, gz);
   }
 
   function setSliceY(y) {
@@ -328,6 +366,7 @@ export function createBuildModeRenderer({
     const counts = new Map();
     for (const id of partMeshes.keys()) counts.set(id, 0);
     windmillPositions.length = 0;
+    let cropIdx = 0;
 
     for (const cell of buildGrid.cells.values()) {
       if (sliceY !== null && cell.wy > sliceY) continue;
@@ -358,9 +397,25 @@ export function createBuildModeRenderer({
         // Per-instance color tinting
         let tintHex = spec?.visual?.colorHex ?? 0xffffff;
         if (part.partId === 'tilled_soil') {
-          if (part.state?.cropId && part.state?.growthStage >= 3) {
+          if (part.state?.cropId) {
             const crop = getSandboxCropSpec(part.state.cropId);
-            tintHex = crop?.fruitHex ?? 0xf0c24b;
+            const stage = Math.max(1, Number(part.state.growthStage) || 1);
+            if (stage >= 3) {
+              tintHex = crop?.fruitHex ?? 0xf0c24b;
+            } else if (part.state?.soilState === 'watered') {
+              tintHex = spec?.visual?.wetColorHex ?? 0x543620;
+            }
+            if (cropIdx < maxInstancesPerPart) {
+              const sScale = stage >= 3 ? 1.15 : stage === 2 ? 0.78 : 0.44;
+              dummy.position.set(cell.wx + 0.5, cell.wy + 0.06, cell.wz + 0.5);
+              dummy.rotation.set(0, ((cell.wx * 13 + cell.wz * 7) % 6) * 0.5, 0);
+              dummy.scale.set(sScale, sScale, sScale);
+              dummy.updateMatrix();
+              cropInstancedMesh.setMatrixAt(cropIdx, dummy.matrix);
+              tmpColor.setHex(stage >= 3 ? (crop?.fruitHex ?? 0xf0c24b) : (crop?.leafHex ?? 0x76b852));
+              cropInstancedMesh.setColorAt(cropIdx, tmpColor);
+              cropIdx += 1;
+            }
           } else if (part.state?.soilState === 'watered') {
             tintHex = spec?.visual?.wetColorHex ?? 0x543620;
           }
@@ -392,11 +447,42 @@ export function createBuildModeRenderer({
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    cropInstancedMesh.count = cropIdx;
+    cropInstancedMesh.instanceMatrix.needsUpdate = true;
+    if (cropInstancedMesh.instanceColor) cropInstancedMesh.instanceColor.needsUpdate = true;
+  }
+
+  function syncSpringMarkers() {
+    if (!waterSim?.naturalSources) {
+      if (lastSpringCount !== 0) {
+        springInstancedMesh.count = 0;
+        lastSpringCount = 0;
+      }
+      return;
+    }
+    let idx = 0;
+    for (const s of waterSim.naturalSources.values()) {
+      if (sliceY !== null && s.wy > sliceY) continue;
+      if (idx >= springInstancedMesh.instanceMatrix.count) break;
+      dummy.position.set(s.wx + 0.5, s.wy + 0.02, s.wz + 0.5);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      springInstancedMesh.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
+    }
+    if (idx === 0 && lastSpringCount === 0) return;
+    springInstancedMesh.count = idx;
+    springInstancedMesh.instanceMatrix.needsUpdate = true;
+    lastSpringCount = idx;
   }
 
   function syncWaterStrips() {
     if (!waterSim) {
-      waterStripMesh.count = 0;
+      if (lastWaterStripCount !== 0) {
+        waterStripMesh.count = 0;
+        lastWaterStripCount = 0;
+      }
       return;
     }
     let idx = 0;
@@ -417,14 +503,19 @@ export function createBuildModeRenderer({
       waterStripMesh.setColorAt(idx, tmpColor);
       idx += 1;
     }
+    if (idx === 0 && lastWaterStripCount === 0) return;
     waterStripMesh.count = idx;
     waterStripMesh.instanceMatrix.needsUpdate = true;
     if (waterStripMesh.instanceColor) waterStripMesh.instanceColor.needsUpdate = true;
+    lastWaterStripCount = idx;
   }
 
   function syncItemEntities(elapsedTime = 0) {
     if (!itemTransport) {
-      itemInstancedMesh.count = 0;
+      if (lastItemCount !== 0) {
+        itemInstancedMesh.count = 0;
+        lastItemCount = 0;
+      }
       return;
     }
     const list = itemTransport.getEntities();
@@ -443,12 +534,21 @@ export function createBuildModeRenderer({
       itemInstancedMesh.setColorAt(idx, tmpColor);
       idx += 1;
     }
+    if (idx === 0 && lastItemCount === 0) return;
     itemInstancedMesh.count = idx;
     itemInstancedMesh.instanceMatrix.needsUpdate = true;
     if (itemInstancedMesh.instanceColor) itemInstancedMesh.instanceColor.needsUpdate = true;
+    lastItemCount = idx;
   }
 
   function syncWindmillSails(dt, windSpeed = 1.0) {
+    if (windmillPositions.length === 0) {
+      if (lastSailCount !== 0) {
+        windmillSailMesh.count = 0;
+        lastSailCount = 0;
+      }
+      return;
+    }
     bladeAngle = (bladeAngle + dt * 2.2 * Math.max(0.2, windSpeed)) % (Math.PI * 2);
     let idx = 0;
     for (const wm of windmillPositions) {
@@ -466,15 +566,17 @@ export function createBuildModeRenderer({
     }
     windmillSailMesh.count = idx;
     windmillSailMesh.instanceMatrix.needsUpdate = true;
+    lastSailCount = idx;
   }
 
   function update(dt = 0.016, elapsedTime = 0, { windSpeed = 1.0 } = {}) {
     syncGridInstances(false);
+    syncSpringMarkers();
     syncWaterStrips();
     syncItemEntities(elapsedTime);
     syncWindmillSails(dt, windSpeed);
 
-    if (waterFlowTexture) {
+    if (waterFlowTexture && lastWaterStripCount > 0) {
       waterFlowTexture.offset.y = (waterFlowTexture.offset.y - dt * 1.35) % 1;
     }
   }
@@ -622,6 +724,7 @@ export function createBuildModeRenderer({
     windmillSailMesh,
     ghostGroup,
     setBuildModeActive,
+    setGridFocus,
     setSliceY,
     setGhostPreview,
     syncGridInstances,

@@ -20,7 +20,10 @@ export function createClickToMoveController({
   playerController,
   cameraDirector,
   isBlocked,
+  floatingOrigin = null,
   getElevationAt = null,
+  isWalkableAt = null,
+  getExtraDocks = null,
   onHandToolClick = null,
 }) {
   const raycaster = new THREE.Raycaster();
@@ -189,18 +192,44 @@ export function createClickToMoveController({
       // Smart convenience: clicking right onto the moored boat walks right to the dock edge beside it!
       if (!insideId && boat?.state?.pos) {
         const dBoat = Math.hypot(hitTmp.x - boat.state.pos.x, hitTmp.z - boat.state.pos.z);
-        if (dBoat < 3.2 && !town.isWalkableLand(hitTmp.x, hitTmp.z)) {
+        const walkableHere =
+          typeof isWalkableAt === 'function'
+            ? isWalkableAt(hitTmp.x, hitTmp.z)
+            : town.isWalkableLand(hitTmp.x, hitTmp.z);
+        if (dBoat < 3.2 && !walkableHere) {
           let bestDock = null;
           let bestD = Infinity;
-          for (const dk of town.docks || []) {
+          const ox = floatingOrigin?.originX || 0;
+          const oz = floatingOrigin?.originZ || 0;
+          if (Math.abs(ox) <= 256 && Math.abs(oz) <= 256) {
+            for (const dk of town.docks || []) {
+              const mx = dk.boatMoorPos.x - ox;
+              const mz = dk.boatMoorPos.z - oz;
+              const dd = Math.hypot(mx - boat.state.pos.x, mz - boat.state.pos.z);
+              if (dd < bestD) {
+                bestD = dd;
+                bestDock = {
+                  disembarkX: dk.disembarkPos.x - ox,
+                  disembarkY: dk.disembarkPos.y,
+                  disembarkZ: dk.disembarkPos.z - oz,
+                };
+              }
+            }
+          }
+          for (const dk of (typeof getExtraDocks === 'function' ? getExtraDocks() : null) || []) {
+            if (!dk?.boatMoorPos || !dk?.disembarkPos) continue;
             const dd = Math.hypot(dk.boatMoorPos.x - boat.state.pos.x, dk.boatMoorPos.z - boat.state.pos.z);
             if (dd < bestD) {
               bestD = dd;
-              bestDock = dk;
+              bestDock = {
+                disembarkX: dk.disembarkPos.x,
+                disembarkY: dk.disembarkPos.y,
+                disembarkZ: dk.disembarkPos.z,
+              };
             }
           }
-          if (bestDock && bestD < 5.0) {
-            hitTmp.copy(bestDock.disembarkPos);
+          if (bestDock && bestD < 5.5) {
+            hitTmp.set(bestDock.disembarkX, bestDock.disembarkY, bestDock.disembarkZ);
           }
         }
       }
@@ -229,12 +258,30 @@ export function createClickToMoveController({
         hitTmp.z = boat.state.pos.z + (relZ / relDist) * maxClickLeg;
       }
 
-      // Smart convenience: clicking near a wooden dock gently aims for its mooring spot!
-      for (const dk of town.docks || []) {
-        const dd = Math.hypot(hitTmp.x - dk.triggerPos.x, hitTmp.z - dk.triggerPos.z);
-        if (dd < 4.2 && dk.boatMoorPos) {
-          hitTmp.set(dk.boatMoorPos.x, 0, dk.boatMoorPos.z);
-          break;
+      // Smart convenience: clicking near a wooden dock (home or outer island) gently aims for its mooring spot!
+      let snappedDock = false;
+      const ox = floatingOrigin?.originX || 0;
+      const oz = floatingOrigin?.originZ || 0;
+      if (Math.abs(ox) <= 256 && Math.abs(oz) <= 256) {
+        for (const dk of town.docks || []) {
+          const tx = dk.triggerPos.x - ox;
+          const tz = dk.triggerPos.z - oz;
+          const dd = Math.hypot(hitTmp.x - tx, hitTmp.z - tz);
+          if (dd < 4.2 && dk.boatMoorPos) {
+            hitTmp.set(dk.boatMoorPos.x - ox, 0, dk.boatMoorPos.z - oz);
+            snappedDock = true;
+            break;
+          }
+        }
+      }
+      if (!snappedDock && typeof getExtraDocks === 'function') {
+        for (const dk of getExtraDocks() || []) {
+          if (!dk?.triggerPos || !dk?.boatMoorPos) continue;
+          const dd = Math.hypot(hitTmp.x - dk.triggerPos.x, hitTmp.z - dk.triggerPos.z);
+          if (dd < 5.2) {
+            hitTmp.set(dk.boatMoorPos.x, 0, dk.boatMoorPos.z);
+            break;
+          }
         }
       }
 
@@ -315,6 +362,12 @@ export function createClickToMoveController({
       ringMat.opacity = 0.86;
       dotMat.opacity = 0.92;
       pulseMat.opacity = (1 - pulsePhase) * 0.58;
+    },
+    shiftOrigin(dx, dz) {
+      if (markerGroup.visible) {
+        markerGroup.position.x -= dx;
+        markerGroup.position.z -= dz;
+      }
     },
     hide() {
       markerGroup.visible = false;

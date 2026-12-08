@@ -1047,7 +1047,7 @@ body,
   position: fixed;
   left: 18px;
   bottom: 16px;
-  max-width: 268px;
+  max-width: 380px;
   pointer-events: none;
   color: #FFFDF6;
   text-shadow: 0 2px 10px rgba(8, 28, 36, 0.78), 0 1px 3px rgba(8, 28, 36, 0.9);
@@ -1073,9 +1073,9 @@ body,
 
 .legend-line {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+  gap: 3px 4px;
 }
 
 .title-sub kbd {
@@ -5318,4 +5318,12 @@ body.yoi-build-mode-active #hand-tool-bar {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
+}
+
+body.yoi-build-mode-active #toast-banner {
+  top: 132px;
+}
+
+body:has(#hand-tool-bar:not(.hidden)) .tutorial-guide {
+  bottom: 152px;
 }

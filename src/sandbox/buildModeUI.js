@@ -22,6 +22,7 @@ import {
   getPartSpec,
   rotateOrientation,
 } from './partRegistry.js';
+import { withdrawAllFromChest } from '../sim/itemTransport.js';
 
 export const BUILD_PART_CATEGORIES = Object.freeze([
   { id: 'all', labelZh: '全部零件' },
@@ -32,17 +33,12 @@ export const BUILD_PART_CATEGORIES = Object.freeze([
 ]);
 
 export const BUILD_STARTER_POUCH = Object.freeze({
-  wood_log: 16,
-  wood_plank: 28,
-  wood_pole: 12,
-  bamboo: 24,
-  stone: 16,
-  flax_cloth: 12,
-  hemp_rope: 12,
-  copper_nail: 8,
-  resin: 8,
-  wood_barrel: 6,
-  glow_float: 2,
+  wood_log: 6,
+  wood_plank: 8,
+  bamboo: 8,
+  stone: 4,
+  seed_flax: 4,
+  seed_wheat: 4,
 });
 
 const SLICE_CYCLE = Object.freeze([null, 0, 1, 2, 3, 4]);
@@ -80,6 +76,7 @@ export function createBuildModeUI({
   showToast = null,
   onChunkModified = null,
   onOpenChanged = null,
+  onOpenCrafting = null,
 } = {}) {
   let isOpenState = false;
   let prevCameraMode = 'boat';
@@ -127,6 +124,31 @@ export function createBuildModeUI({
     return { ok: missing.length === 0, missing };
   }
 
+  function toLocalXZ(wx, wz) {
+    if (floatingOrigin && typeof floatingOrigin.toLocal === 'function') {
+      return floatingOrigin.toLocal(wx, wz);
+    }
+    return { x: wx, z: wz };
+  }
+
+  function sampleElevWorld(wx, wz) {
+    const loc = toLocalXZ(wx + 0.5, wz + 0.5);
+    return sampleElevLocal(loc.x, loc.z);
+  }
+
+  function hasBuiltDeckSupport(wx, wy, wz) {
+    const sameGround = buildGrid.getPart(wx, wy, wz, 'ground');
+    if (sameGround && (sameGround.partId === 'wood_pier_tile' || sameGround.partId === 'stone_foundation' || sameGround.partId === 'shipyard_pad')) {
+      return true;
+    }
+    const belowGround = buildGrid.getPart(wx, wy - 1, wz, 'ground');
+    if (belowGround && (belowGround.partId === 'wood_pier_tile' || belowGround.partId === 'stone_foundation')) {
+      return true;
+    }
+    const belowBody = buildGrid.getPart(wx, wy - 1, wz, 'body');
+    return Boolean(belowBody);
+  }
+
   function checkPlacementAt(wx, wy, wz, partId) {
     const spec = getPartSpec(partId);
     if (!spec) return { valid: false, reason: '未知零件' };
@@ -145,12 +167,30 @@ export function createBuildModeUI({
       }
       return { valid: false, reason: `该格已有「${getPartSpec(existing.partId)?.nameZh || existing.partId}」` };
     }
+
+    // Terrain & water support validation (prevents floating tilled soil / chests / channels in deep open sea!)
+    const groundY = sampleElevWorld(wx, wz);
+    const overWater = groundY < 0.08;
+    const supportedByBuild = hasBuiltDeckSupport(wx, wy, wz);
+    if (overWater && !spec.canPlaceOnWater && !supportedByBuild) {
+      return {
+        valid: false,
+        reason: `无法直接浮放于水面：请先铺「木栈桥板」或「石基方砖」，或选陆地格`,
+      };
+    }
+    if (spec.id === 'tilled_soil' && groundY < 0.14) {
+      return { valid: false, reason: '只能在干燥陆地草坡上自由开垦田地' };
+    }
+    if (spec.id === 'shipyard_pad' && groundY > 1.35) {
+      return { valid: false, reason: '造船台基座需建在靠水海岸线或浅滩边' };
+    }
+
     const matCheck = hasEnoughMaterials(spec);
     if (!matCheck.ok) {
       const missStr = matCheck.missing
         .map((m) => `${getMaterialSpec(m.itemId)?.nameZh || m.itemId}缺${m.need - m.owned}`)
         .join('、');
-      return { valid: false, reason: `材料不足：${missStr}` };
+      return { valid: false, reason: `材料不足：${missStr}（可按 K 在工坊加工或亲手采集）` };
     }
     return { valid: true, reason: '可左键放置' };
   }
@@ -279,8 +319,23 @@ export function createBuildModeUI({
       );
     }
     if (info.bodyPart?.partId === 'hand_pump') {
+      const curLift = Number(info.bodyPart.state?.liftLayers) || 0;
+      const curType = info.bodyPart.state?.waterType === 'seawater' ? '海水' : '淡水';
       quickBtns.push(
-        `<button type="button" class="bm-btn bm-btn-teal" data-bm-action="crank-pump">手摇输水 30 秒</button>`
+        `<button type="button" class="bm-btn bm-btn-teal" data-bm-action="crank-pump">手摇输水 30 秒</button>`,
+        `<button type="button" class="bm-btn" data-bm-action="cycle-pump-lift">⬆ 扬程 +${curLift} 层 (0~2 · ${curType})</button>`
+      );
+    }
+    if (info.bodyPart?.partId === 'wind_pump') {
+      const curLift = Number(info.bodyPart.state?.liftLayers) || 0;
+      const curType = info.bodyPart.state?.waterType === 'seawater' ? '海水' : '淡水';
+      quickBtns.push(
+        `<button type="button" class="bm-btn" data-bm-action="cycle-pump-lift">⬆ 扬程 +${curLift} 层 (0~4 · ${curType})</button>`
+      );
+    }
+    if (info.bodyPart?.partId === 'collect_chest' && info.chest?.totalItems > 0) {
+      quickBtns.push(
+        `<button type="button" class="bm-btn bm-btn-teal" data-bm-action="withdraw-chest">📦 取出箱内全部物品 (${info.chest.totalItems} 件)</button>`
       );
     }
 
@@ -307,8 +362,33 @@ export function createBuildModeUI({
       if (!hoverCell || !simScheduler?.waterSim) return;
       const res = simScheduler.waterSim.crankHandPump(hoverCell.wx, hoverCell.wy, hoverCell.wz, 30);
       if (res.ok) {
-        showToast?.({ text: '💧 手摇水泵启动！持续输出 8 级淡水 30 秒！', portrait: 'player', mood: 'happy' });
+        showToast?.({ text: '💧 手摇水泵启动！持续输出 8 级水源 30 秒！', portrait: 'player', mood: 'happy' });
         renderInspector();
+      }
+    });
+    box.querySelector('[data-bm-action="cycle-pump-lift"]')?.addEventListener('click', () => {
+      if (!hoverCell || !simScheduler?.waterSim) return;
+      const part = buildGrid.getPart(hoverCell.wx, hoverCell.wy, hoverCell.wz, 'body');
+      if (!part) return;
+      const maxLift = part.partId === 'wind_pump' ? 4 : 2;
+      const nextLift = ((Number(part.state?.liftLayers) || 0) + 1) % (maxLift + 1);
+      const res = simScheduler.waterSim.setPumpLift(hoverCell.wx, hoverCell.wy, hoverCell.wz, nextLift);
+      if (res.ok) {
+        onChunkModified?.(buildGrid.chunkKeyFromWorld(hoverCell.wx, hoverCell.wz));
+        showToast?.({ text: `⬆️ 水泵扬程已调至 +${res.liftLayers} 层（向上抽水到 Y=${hoverCell.wy + res.liftLayers}）！`, portrait: 'player', mood: 'happy' });
+        renderInspector();
+      }
+    });
+    box.querySelector('[data-bm-action="withdraw-chest"]')?.addEventListener('click', () => {
+      if (!hoverCell) return;
+      const cell = buildGrid.getCell(hoverCell.wx, hoverCell.wy, hoverCell.wz);
+      const res = withdrawAllFromChest(cell);
+      if (res.ok) {
+        gameState?.refundSandboxMaterials?.(res.items);
+        onChunkModified?.(buildGrid.chunkKeyFromWorld(hoverCell.wx, hoverCell.wz));
+        const txt = res.items.map((it) => `${getMaterialSpec(it.itemId)?.nameZh || it.itemId}×${it.count}`).join('、');
+        showToast?.({ text: `📦 已从收集木箱收取：${txt}`, portrait: 'player', mood: 'happy' });
+        renderUI();
       }
     });
   }
@@ -364,13 +444,14 @@ export function createBuildModeUI({
       })
       .join('');
 
+    const giftClaimed = Boolean(gameState?.hasClaimedStarterGift?.());
     root.innerHTML = `
       <div class="bm-topbar">
         <span class="bm-title">🔨 YOIsland 建造模式 <span class="bm-cam-pill">60° 俯视 · 1m 网格</span></span>
         <button type="button" class="bm-btn" data-bm-action="rotate">🧭 朝向：${dirInfo.labelZh} (${dirInfo.name}) <span class="bm-kbd">R</span></button>
         <button type="button" class="bm-btn" data-bm-action="slice">🪜 切层：${sliceLabel} <span class="bm-kbd">Tab</span></button>
-        <button type="button" class="bm-btn" data-bm-action="place-spring" title="在当前悬停格或脚边放置一处天然山泉水源供竹渠试流">💧 试流山泉</button>
-        <button type="button" class="bm-btn bm-btn-teal" data-bm-action="grant-pouch" title="领取一份沙盒建造与造船材料补给包">🎁 补给材包</button>
+        <button type="button" class="bm-btn bm-btn-teal" data-bm-action="open-crafting" title="打开木工工作台、纺车与白崖锻造">🪚 工坊加工 <span class="bm-kbd">K</span></button>
+        ${giftClaimed ? '' : '<button type="button" class="bm-btn" data-bm-action="grant-pouch" title="领取老周送给新住户的一次性开荒木料与青竹">🎁 老周开局赠礼</button>'}
         <button type="button" class="bm-btn bm-btn-exit" data-bm-action="close">退出建造 <span class="bm-kbd">C</span></button>
       </div>
 
@@ -392,32 +473,24 @@ export function createBuildModeUI({
     root.querySelector('[data-bm-action="rotate"]')?.addEventListener('click', rotateSelected);
     root.querySelector('[data-bm-action="slice"]')?.addEventListener('click', cycleSlice);
     root.querySelector('[data-bm-action="close"]')?.addEventListener('click', close);
+    root.querySelector('[data-bm-action="open-crafting"]')?.addEventListener('click', () => {
+      onOpenCrafting?.('workbench');
+    });
     root.querySelector('[data-bm-action="grant-pouch"]')?.addEventListener('click', () => {
-      gameState?.refundSandboxMaterials?.(BUILD_STARTER_POUCH);
+      if (gameState?.hasClaimedStarterGift?.()) {
+        showToast?.({ text: '🎁 老周的开局赠礼已领取，其余材料请亲手采集并在工坊加工吧！', portrait: 'npc_artisan', mood: 'neutral' });
+        return;
+      }
+      gameState?.claimStarterGift?.(BUILD_STARTER_POUCH);
       showToast?.({
-        text: '🎁 已领取沙盒建造补给材包（木板/青竹/石块/麻布/铜钉/木桶），尽情搭建机关与舰船吧！',
-        portrait: 'player',
+        text: '🎁 收到老周的开局赠礼（原木/木板/青竹/石块与种子），试试引山泉水浇灌你的第一块田吧！',
+        portrait: 'npc_artisan',
         mood: 'happy',
       });
       if (hoverCell) {
         hoverCell = { ...hoverCell, ...checkPlacementAt(hoverCell.wx, hoverCell.wy, hoverCell.wz, selectedPartId) };
       }
       renderUI();
-    });
-    root.querySelector('[data-bm-action="place-spring"]')?.addEventListener('click', () => {
-      if (!simScheduler?.waterSim) return;
-      const target = hoverCell || {
-        wx: Math.floor(toWorldXZ(cameraDirector.state.buildTarget.x, cameraDirector.state.buildTarget.z).x),
-        wy: Math.max(0, Math.round(sampleElevLocal(cameraDirector.state.buildTarget.x, cameraDirector.state.buildTarget.z))),
-        wz: Math.floor(toWorldXZ(cameraDirector.state.buildTarget.x, cameraDirector.state.buildTarget.z).z),
-      };
-      simScheduler.waterSim.addWaterSource(target.wx, target.wy, target.wz, { waterType: 'freshwater', level: 8 });
-      showToast?.({
-        text: `💧 已在 (${target.wx}, Y=${target.wy}, ${target.wz}) 放置淡水山泉，接上竹筒水渠即可引水润田！`,
-        portrait: 'player',
-        mood: 'happy',
-      });
-      renderInspector();
     });
 
     root.querySelectorAll('[data-bm-cat]').forEach((btn) => {
@@ -514,12 +587,20 @@ export function createBuildModeUI({
     const spec = getPartSpec(selectedPartId);
     if (!spec) return;
     if (spec.recipe?.length && !gameState?.consumeSandboxMaterials?.(spec.recipe)) {
-      showToast?.({ text: '⛔ 材料不足，可点击顶部「补给材包」或亲手采集材料！', portrait: 'player', mood: 'neutral' });
+      showToast?.({ text: '⛔ 材料不足，请亲手采集并在工坊（K）加工！', portrait: 'player', mood: 'neutral' });
       renderUI();
       return;
     }
 
-    const placed = buildGrid.placePart(hit.wx, hit.wy, hit.wz, spec.id, { orientation });
+    const extraState = {};
+    if (spec.id === 'hand_pump' || spec.id === 'wind_pump') {
+      // Auto-detect seawater vs freshwater based on elevation / ocean shoreline
+      const elevHere = sampleElevWorld(hit.wx, hit.wz);
+      extraState.waterType = elevHere <= 0.25 ? 'seawater' : 'freshwater';
+      extraState.liftLayers = spec.id === 'wind_pump' ? 1 : 0;
+    }
+
+    const placed = buildGrid.placePart(hit.wx, hit.wy, hit.wz, spec.id, { orientation, state: extraState });
     if (!placed.ok) {
       if (spec.recipe?.length) gameState?.refundSandboxMaterials?.(spec.recipe);
       showToast?.({ text: `⛔ 放置失败：${placed.reason}`, portrait: 'player', mood: 'neutral' });

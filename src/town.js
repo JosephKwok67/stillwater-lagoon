@@ -365,7 +365,6 @@ export function buildLakesideTown(scene) {
             pushBox(-halfW, doorL, fMinZ, fMaxZ);
             pushBox(doorR, halfW, fMinZ, fMaxZ);
           }
-          pushBox(doorL - 0.05, doorL + 0.09, fMaxZ - 0.02, fMaxZ + doorW * 0.92);
         }
 
         if (record.id === 'player_home') {
@@ -611,7 +610,7 @@ export function buildLakesideTown(scene) {
       house.group.position.set(vh.x, vy, vh.z);
       house.group.rotation.y = vh.rot;
       inlandVisualGroup.add(house.group);
-      addLandCollider({ x: vh.x, z: vh.z, radius: Math.max(vh.w, vh.d) * 0.66 + 0.18 });
+      addLandCollider({ x: vh.x, z: vh.z, radius: Math.min(vh.w, vh.d) * 0.45 + 0.08 });
       hillsideCottageRecords.push({ spec: vh, y: vy, procGroup: house.group });
 
       if (house.chimneyTopLocal && rng() < 0.6) {
@@ -908,7 +907,23 @@ export function buildLakesideTown(scene) {
   // =========================================================================
   // 6. WALKABLE ELEVATION & O(1) SPATIAL-HASHED COLLISION RESOLUTION
   // =========================================================================
+  let extraWalkableSampler = null;
+
+  function setExtraWalkableSampler(sampler) {
+    extraWalkableSampler = sampler || null;
+  }
+
+  function isPlayerBuiltDeck(x, z) {
+    return Boolean(extraWalkableSampler?.isWalkable?.(x, z));
+  }
+
+  function getPlayerBuiltDeckY(x, z) {
+    const y = extraWalkableSampler?.getElevation?.(x, z);
+    return Number.isFinite(y) ? y : null;
+  }
+
   function isWalkablePier(x, z) {
+    if (isPlayerBuiltDeck(x, z)) return true;
     for (const deck of walkableDecks) {
       if (!deck.isPier) continue;
       if (deck.contains) {
@@ -921,6 +936,7 @@ export function buildLakesideTown(scene) {
   }
 
   function isWalkableDeck(x, z) {
+    if (isPlayerBuiltDeck(x, z)) return true;
     for (const deck of walkableDecks) {
       if (deck.contains) {
         if (deck.contains(x, z)) return true;
@@ -939,7 +955,7 @@ export function buildLakesideTown(scene) {
   }
 
   function getWalkableElevation(x, z) {
-    let bestDeckY = null;
+    let bestDeckY = getPlayerBuiltDeckY(x, z);
     for (const deck of walkableDecks) {
       const hit = deck.contains
         ? deck.contains(x, z)
@@ -959,9 +975,9 @@ export function buildLakesideTown(scene) {
     if (isInsideQuayWallForbiddenZone(x, z, 0)) return false;
     if (isWalkableDeck(x, z)) return true;
     const elev = getWorldElevation(x, z);
-    const maxElev = useFullIsland ? 19.5 : 4.4;
-    if (elev < 0.08 || elev > maxElev) return false;
-    if (useFullIsland && elev > 1.8 && getTerrainSlope(x, z) > 0.92) return false;
+    const maxElev = useFullIsland ? 20.5 : 5.5;
+    if (elev < 0.04 || elev > maxElev) return false;
+    if (useFullIsland && elev > 2.4 && getTerrainSlope(x, z) > 1.55) return false;
     return true;
   }
 
@@ -1079,6 +1095,7 @@ export function buildLakesideTown(scene) {
     pierDockSpot: docks[0].boatMoorPos,
     isWalkableDeck,
     isWalkableLand,
+    setExtraWalkableSampler,
     getWalkableElevation,
     resolveLandCollisions,
     addLandCollider,

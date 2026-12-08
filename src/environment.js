@@ -527,7 +527,7 @@ export function buildLagoonEnvironment(scene) {
     isletColliders.push({
       x: sp.x,
       z: sp.z,
-      radius: Math.max(sp.rx, sp.rz) * 0.95 + 0.55,
+      radius: Math.max(sp.rx, sp.rz) * 0.92 + 0.14,
     });
   }
 

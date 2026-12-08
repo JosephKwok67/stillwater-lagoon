@@ -272,6 +272,85 @@ export const RESOURCE_NODE_SPECS = Object.freeze({
       { itemId: 'fire_clay', min: 2, max: 3 },
     ],
   },
+  hemp_patch: {
+    id: 'hemp_patch',
+    nameZh: '野生海风亚麻丛',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 2,
+    drops: [
+      { itemId: 'flax_fiber', min: 2, max: 4 },
+      { itemId: 'seed_flax', min: 1, max: 1 },
+    ],
+  },
+  honey_log: {
+    id: 'honey_log',
+    nameZh: '林间花蜜枯木',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 3,
+    drops: [
+      { itemId: 'honey', min: 1, max: 2 },
+      { itemId: 'wood_log', min: 1, max: 1 },
+    ],
+  },
+  shell_cluster: {
+    id: 'shell_cluster',
+    nameZh: '潮间彩纹贝滩',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 2,
+    drops: [{ itemId: 'seashell', min: 2, max: 3 }],
+  },
+  kelp_cluster: {
+    id: 'kelp_cluster',
+    nameZh: '苔礁海藻丛',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 2,
+    drops: [{ itemId: 'seaweed', min: 2, max: 4 }],
+  },
+  salvage_crate: {
+    id: 'salvage_crate',
+    nameZh: '漂流补给木箱',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 4,
+    drops: [
+      { itemId: 'wood_log', min: 2, max: 3 },
+      { itemId: 'flax_fiber', min: 1, max: 2 },
+    ],
+  },
+  coral_spice_bush: {
+    id: 'coral_spice_bush',
+    nameZh: '暖海香料灌木',
+    requiredTool: 'hand',
+    depletable: true,
+    regrowDays: 3,
+    drops: [
+      { itemId: 'spice_herb', min: 2, max: 3 },
+      { itemId: 'glow_float', min: 1, max: 1 },
+    ],
+  },
+  aurora_crystal: {
+    id: 'aurora_crystal',
+    nameZh: '极光冰晶簇',
+    requiredTool: 'pickaxe',
+    depletable: true,
+    regrowDays: 4,
+    drops: [{ itemId: 'ice_crystal', min: 2, max: 3 }],
+  },
+  relic_pillar: {
+    id: 'relic_pillar',
+    nameZh: '古群岛遗迹碑石',
+    requiredTool: 'pickaxe',
+    depletable: true,
+    regrowDays: 5,
+    drops: [
+      { itemId: 'quartz', min: 2, max: 4 },
+      { itemId: 'pearl_shell', min: 1, max: 2 },
+    ],
+  },
   freshwater: {
     id: 'freshwater',
     nameZh: '山间甜泉',
@@ -327,6 +406,11 @@ export function validateToolForResource(toolId, resourceType) {
   const spec = getResourceSpec(resourceType);
   if (!spec) {
     return { ok: false, reason: 'unknown_resource', requiredTool: null };
+  }
+  // Hand-forageable resources (`hemp_patch`, `honey_log`, `shell_cluster`, etc.) can be picked up with ANY held tool or bare hands!
+  if (spec.requiredTool === 'hand') {
+    const tool = getToolSpec(toolId) || { id: 'hand', nameZh: '徒手采摘' };
+    return { ok: true, tool, spec, requiredTool: 'hand' };
   }
   const tool = getToolSpec(toolId);
   if (!tool) {

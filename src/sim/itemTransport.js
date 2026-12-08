@@ -98,6 +98,28 @@ export function getChestSummary(chestCell) {
   };
 }
 
+/**
+ * Withdraws all items from a `collect_chest` cell and returns `{ ok, items, totalItems }`.
+ */
+export function withdrawAllFromChest(chestCell) {
+  const chest = chestCell?.body;
+  if (!chest || chest.partId !== 'collect_chest') {
+    return { ok: false, reason: 'not_chest', items: [], totalItems: 0 };
+  }
+  const state = chest.state || (chest.state = {});
+  const slots = Array.isArray(state.slots) ? state.slots : [];
+  const merged = new Map();
+  let totalItems = 0;
+  for (const s of slots) {
+    if (!s?.itemId || !(s.count > 0)) continue;
+    merged.set(s.itemId, (merged.get(s.itemId) || 0) + s.count);
+    totalItems += s.count;
+  }
+  state.slots = [];
+  const items = Array.from(merged.entries()).map(([itemId, count]) => ({ itemId, count }));
+  return { ok: totalItems > 0, items, totalItems };
+}
+
 export function createItemTransport({
   buildGrid,
   waterSim = null,
@@ -421,5 +443,6 @@ export function createItemTransport({
     getStats,
     depositIntoChest,
     getChestSummary,
+    withdrawAllFromChest,
   };
 }

@@ -31,6 +31,7 @@ export default defineConfig({
           }
           if (id.endsWith('/src/ui/homeDecorModal.js') || id.endsWith('/src/ui/homeDecorModal.css')) return 'app-home-decor';
           if (id.endsWith('/src/sandbox/buildModeUI.js') || id.endsWith('/src/sandbox/buildModeUI.css')) return 'app-build-mode-ui';
+          if (id.endsWith('/src/sandbox/craftingModal.js') || id.endsWith('/src/sandbox/craftingModal.css')) return 'app-crafting-ui';
           if (id.endsWith('/src/ships/shipyardUI.js') || id.endsWith('/src/ships/shipyardUI.css')) return 'app-shipyard-ui';
           if (id.includes('/src/ships/')) return 'app-ships';
           if (

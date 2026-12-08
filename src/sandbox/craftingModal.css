@@ -1,0 +1,215 @@
+.yoi-craft-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(25, 42, 46, 0.48);
+  backdrop-filter: blur(5px);
+  padding: 18px;
+}
+
+.yoi-craft-backdrop.hidden {
+  display: none;
+}
+
+.yoi-craft-card {
+  width: min(860px, 95vw);
+  max-height: min(82vh, 690px);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fffaf0 0%, #f6ebd7 100%);
+  border: 2.5px solid #8a643d;
+  border-radius: 18px;
+  box-shadow: 0 22px 54px rgba(24, 34, 38, 0.36);
+  color: #3d2c1e;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.yoi-craft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: linear-gradient(90deg, #f3e2c3, #e8d2ad);
+  border-bottom: 1.5px solid rgba(138, 100, 61, 0.35);
+}
+
+.yoi-craft-title {
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yoi-craft-wallet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.yoi-craft-chip {
+  background: rgba(255, 252, 245, 0.88);
+  border: 1px solid rgba(138, 100, 61, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.yoi-craft-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1.5px solid #8a643d;
+  background: #fff8eb;
+  color: #5c3e22;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.yoi-craft-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(245, 232, 207, 0.65);
+  border-bottom: 1px solid rgba(138, 100, 61, 0.22);
+  flex-wrap: wrap;
+}
+
+.yoi-craft-tab {
+  border: 1.5px solid rgba(138, 100, 61, 0.35);
+  background: #fffaf1;
+  color: #5a3e25;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.yoi-craft-tab.active {
+  background: #2b7a72;
+  border-color: #1f5c56;
+  color: #fffdf7;
+}
+
+.yoi-craft-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 11px;
+}
+
+.yoi-recipe-row {
+  background: rgba(255, 253, 247, 0.92);
+  border: 1.5px solid rgba(138, 100, 61, 0.28);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.yoi-recipe-row.can-craft {
+  border-color: rgba(43, 122, 114, 0.55);
+}
+
+.yoi-recipe-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yoi-recipe-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yoi-recipe-out {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1f6d64;
+  background: #e1f5f1;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.yoi-recipe-desc {
+  font-size: 12px;
+  color: #6b523b;
+  line-height: 1.4;
+}
+
+.yoi-recipe-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yoi-recipe-costs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.yoi-cost-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #f0e4cd;
+  color: #4f3823;
+}
+
+.yoi-cost-tag.short {
+  background: #fde2de;
+  color: #a6342a;
+}
+
+.yoi-craft-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.yoi-craft-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #2b7a72;
+  color: #fffef9;
+}
+
+.yoi-craft-btn:hover:not(:disabled) {
+  background: #22665f;
+}
+
+.yoi-craft-btn.x5 {
+  background: #c86d3b;
+}
+
+.yoi-craft-btn.x5:hover:not(:disabled) {
+  background: #ae582a;
+}
+
+.yoi-craft-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}

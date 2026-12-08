@@ -914,6 +914,173 @@ export class ChunkManager {
   }
 
   /**
+   * Checks whether world `(wx, wz)` stands on a mounted outer-island wooden dock jetty,
+   * returning the dock top surface elevation (or `null` if not on a dock).
+   */
+  getOuterDockElevationAt(wx, wz) {
+    for (const entry of this._chunks.values()) {
+      const da = entry.data?.dockAnchor;
+      if (!da) continue;
+      const dx = wx - da.x;
+      const dz = wz - da.z;
+      if (dx * dx + dz * dz > 81) continue; // fast 9m reject
+      const rotY = da.rotY || 0;
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+      // Transform world offset into dock local frame (Three.js rotation.y: x' = x cos + z sin, z' = -x sin + z cos -> inverse)
+      const lx = dx * cosR - dz * sinR;
+      const lz = dx * sinR + dz * cosR;
+      if (Math.abs(lx) <= 1.85 && lz >= -2.1 && lz <= 6.2) {
+        return (da.y ?? 0.4) + 0.24;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Returns walkable elevation on loaded outer chunks (dock deck OR terrain height).
+   */
+  getOuterWalkableElevationAt(wx, wz) {
+    const dockY = this.getOuterDockElevationAt(wx, wz);
+    const groundY = this.getWorldElevationAt(wx, wz);
+    return dockY !== null ? Math.max(dockY, groundY) : groundY;
+  }
+
+  /**
+   * Returns true if world `(wx, wz)` outside the 3×3 core Stillwater Bay is walkable land or an outer dock.
+   */
+  isOuterWalkableAt(wx, wz) {
+    if (this.getOuterDockElevationAt(wx, wz) !== null) return true;
+    const elev = this.getWorldElevationAt(wx, wz);
+    if (!Number.isFinite(elev) || elev < 0.04 || elev > 22.0) return false;
+    const eps = 0.75;
+    const hx = (this.getWorldElevationAt(wx + eps, wz) - this.getWorldElevationAt(wx - eps, wz)) / (eps * 2);
+    const hz = (this.getWorldElevationAt(wx, wz + eps) - this.getWorldElevationAt(wx, wz - eps)) / (eps * 2);
+    return Math.hypot(hx, hz) < 1.65;
+  }
+
+  /**
+   * Returns all mounted outer/middle-ring island docks in current local scene coordinates
+   * so `interactionSystem`, `clickToMove`, and `playerController.disembarkAtDock` work seamlessly.
+   */
+  getActiveOuterDocks() {
+    const out = [];
+    for (const entry of this._chunks.values()) {
+      const da = entry.data?.dockAnchor;
+      if (!da) continue;
+      const rotY = da.rotY || 0;
+      // Local +Z seaward axis under Three.js rotation.y = (sin(rotY), cos(rotY))
+      const seaX = Math.sin(rotY);
+      const seaZ = Math.cos(rotY);
+      const deckY = (da.y ?? 0.42) + 0.24;
+
+      const trigWorldX = da.x + seaX * 5.0;
+      const trigWorldZ = da.z + seaZ * 5.0;
+      const moorWorldX = da.x + seaX * 7.4;
+      const moorWorldZ = da.z + seaZ * 7.4;
+      const landWorldX = da.x + seaX * 1.4;
+      const landWorldZ = da.z + seaZ * 1.4;
+
+      const trigLocal = this.floatingOrigin.toLocal(trigWorldX, trigWorldZ);
+      const moorLocal = this.floatingOrigin.toLocal(moorWorldX, moorWorldZ);
+      const landLocal = this.floatingOrigin.toLocal(landWorldX, landWorldZ);
+
+      const islandId = entry.data.middleIslandId || entry.data.biomeId || entry.key;
+      const islandName =
+        entry.data.middleIslandNameZh ||
+        entry.data.landmarkSpec?.nameZh ||
+        getBiomeDef(entry.data.biomeId)?.nameZh ||
+        '外海小岛';
+
+      out.push({
+        id: `outer_dock_${da.id || entry.key}`,
+        islandId,
+        nameZh: `${islandName}码头`,
+        islandNameZh: islandName,
+        isLocal: true,
+        isOuterIsland: true,
+        triggerPos: new THREE.Vector3(trigLocal.x, deckY, trigLocal.z),
+        boatMoorPos: new THREE.Vector3(moorLocal.x, 0, moorLocal.z),
+        boatMoorYaw: Math.atan2(-seaZ, seaX),
+        disembarkPos: new THREE.Vector3(landLocal.x, Math.max(deckY, this.getWorldElevationAt(landWorldX, landWorldZ)), landLocal.z),
+        landmarkSpec: entry.data.landmarkSpec || null,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Finds the nearest dry outer-island beach landing spot around boat world `(wx, wz)`
+   * so players can anchor & disembark onto ANY outer island (coconut sandbars, mossy reefs, etc.)!
+   */
+  findNearestBeachLanding(wx, wz, searchRadius = 8.5) {
+    const { cx, cz } = worldToChunk(wx, wz);
+    if (isCoreChunk(cx, cz)) return null;
+
+    let best = null;
+    let bestDist = Infinity;
+    const dirs = 12;
+    for (let step = 2.0; step <= searchRadius; step += 1.6) {
+      for (let i = 0; i < dirs; i++) {
+        const ang = (i / dirs) * Math.PI * 2;
+        const tx = wx + Math.cos(ang) * step;
+        const tz = wz + Math.sin(ang) * step;
+        const tc = worldToChunk(tx, tz);
+        if (isCoreChunk(tc.cx, tc.cz)) continue;
+        const elev = this.getWorldElevationAt(tx, tz);
+        if (elev >= 0.24 && elev <= 4.5 && this.isOuterWalkableAt(tx, tz)) {
+          if (step < bestDist) {
+            bestDist = step;
+            const chunkEntry = this._chunks.get(tc.chunkKey);
+            const islandName =
+              chunkEntry?.data?.middleIslandNameZh ||
+              getBiomeDef(chunkEntry?.data?.biomeId)?.nameZh ||
+              '远海无人岛';
+            const landLocal = this.floatingOrigin.toLocal(tx, tz);
+            const boatLocal = this.floatingOrigin.toLocal(wx, wz);
+            best = {
+              id: `outer_beach_${tc.chunkKey}`,
+              islandId: chunkEntry?.data?.middleIslandId || chunkEntry?.data?.biomeId || tc.chunkKey,
+              nameZh: `${islandName}浅滩`,
+              islandNameZh: islandName,
+              isLocal: true,
+              isOuterIsland: true,
+              triggerPos: new THREE.Vector3(landLocal.x, elev + 0.3, landLocal.z),
+              boatMoorPos: new THREE.Vector3(boatLocal.x, 0, boatLocal.z),
+              boatMoorYaw: Math.atan2(-(tz - wz), tx - wx),
+              disembarkPos: new THREE.Vector3(landLocal.x, elev + 0.05, landLocal.z),
+              distance: step,
+            };
+          }
+        }
+      }
+      if (best) break;
+    }
+    return best;
+  }
+
+  /**
+   * Returns all currently mounted Whitecliff / Middle-Ring landmarks in local coords
+   * (used for blacksmith Lao Tong foundry `[E]` interaction on Whitecliff Quarry Isle!).
+   */
+  getActiveOuterLandmarks() {
+    const out = [];
+    for (const entry of this._chunks.values()) {
+      const lm = entry.data?.landmarkSpec;
+      if (!lm) continue;
+      const local = this.floatingOrigin.toLocal(lm.x, lm.z);
+      out.push({
+        ...lm,
+        chunkKey: entry.key,
+        islandId: entry.data.middleIslandId || entry.data.biomeId,
+        islandNameZh: entry.data.middleIslandNameZh || getBiomeDef(entry.data.biomeId)?.nameZh || lm.nameZh,
+        localPos: new THREE.Vector3(local.x, lm.y ?? 1.2, local.z),
+      });
+    }
+    return out;
+  }
+
+  /**
    * Returns all currently harvestable (non-depleted or regrown) resource nodes within `radius`
    * of world `(wx, wz)`, sorted from nearest to farthest.
    */

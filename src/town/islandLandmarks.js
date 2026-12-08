@@ -443,13 +443,13 @@ export function buildIslandLandmarksSystem({
     const sinR = Math.sin(rot);
     if (!isWalkInLandmarkId(lot.id)) {
       if (lw > ld * 1.25) {
-        const r = ld * 0.48;
-        const dx = Math.max(0.4, lw * 0.5 - r * 0.72);
+        const r = ld * 0.40;
+        const dx = Math.max(0.4, lw * 0.5 - r * 0.82);
         for (const sx of [-dx, 0, dx]) {
           addLandCollider({ x: lx + sx * cosR, z: lz - sx * sinR, radius: r });
         }
       } else {
-        addLandCollider({ x: lx, z: lz, radius: Math.max(lw, ld) * 0.46 });
+        addLandCollider({ x: lx, z: lz, radius: Math.min(lw, ld) * 0.44 });
       }
     }
 
