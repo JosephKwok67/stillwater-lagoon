@@ -38,9 +38,11 @@ function configureLoadedModel(root, { isBuilding = false } = {}) {
             m.transparent = true;
             m.depthWrite = false;
             m.roughness = Math.min(m.roughness ?? 0.18, 0.22);
+            m.envMapIntensity = 1.45;
           } else if (!isGlossyEye) {
             m.roughness = Math.max(m.roughness ?? 0.82, 0.78);
             m.metalness = Math.min(m.metalness ?? 0.0, 0.06);
+            m.envMapIntensity = 0.88;
             // Warm Ghibli lift on overly dark timber/eave/shadow materials on buildings
             if (isBuilding && m.color) {
               m.color.getHSL(_hsl);
@@ -48,6 +50,16 @@ function configureLoadedModel(root, { isBuilding = false } = {}) {
                 m.color.setHSL(_hsl.h, Math.min(_hsl.s, 0.52), Math.min(0.46, _hsl.l + 0.14));
               }
             }
+          } else {
+            m.envMapIntensity = 1.5;
+          }
+        }
+        // Upgrade every GLB texture to 8x anisotropic filtering for razor-sharp 4K oblique surfaces!
+        for (const slot of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+          const tex = m[slot];
+          if (tex && tex.isTexture && (tex.anisotropy || 1) < 8) {
+            tex.anisotropy = 8;
+            tex.needsUpdate = true;
           }
         }
       }

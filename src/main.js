@@ -56,6 +56,7 @@ import { getEnvironmentAt } from './sim/tides.js';
 import { createSimScheduler } from './sim/SimScheduler.js';
 import { createTowBarge } from './ships/towBarge.js';
 import { createUnderwaterDiveSystem } from './world/underwaterDive.js';
+import { applyMaxAnisotropyToScene } from './core/bakeVertexAO.js';
 import {
   BAIT_CATALOG,
   PORTRAITS,
@@ -93,9 +94,18 @@ const voiceBlip = createVoiceBlip(audioEngine);
 const dialogueSystem = createDialogueSystem({ voiceBlip, eventBus });
 
 const QUALITY_PROFILES = {
-  high: { maxDpr: 1.5, shadowSize: 2048, refractionScale: 0.62, grassScale: 1.0, maxLights: 8, fxScale: 1.0 },
-  balanced: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.50, grassScale: 0.72, maxLights: 6, fxScale: 0.65 },
-  low: { maxDpr: 1.0, shadowSize: 1024, refractionScale: 0.40, grassScale: 0.48, maxLights: 4, fxScale: 0.40 },
+  ultra: { maxDpr: 2.0, shadowSize: 4096, refractionScale: 0.72, grassScale: 1.0, maxLights: 8, fxScale: 1.0, envScale: 1.15 },
+  high: { maxDpr: 1.5, shadowSize: 2048, refractionScale: 0.62, grassScale: 1.0, maxLights: 8, fxScale: 1.0, envScale: 1.0 },
+  balanced: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.50, grassScale: 0.72, maxLights: 6, fxScale: 0.65, envScale: 0.85 },
+  low: { maxDpr: 1.0, shadowSize: 1024, refractionScale: 0.40, grassScale: 0.48, maxLights: 4, fxScale: 0.40, envScale: 0.65 },
+};
+
+const RESOLUTION_PRESETS = {
+  auto: { label: '自动', targetH: null },
+  '720p': { label: '720p HD', targetH: 720 },
+  '1080p': { label: '1080p FHD', targetH: 1080 },
+  '1440p': { label: '2K QHD', targetH: 1440 },
+  '2160p': { label: '4K UHD', targetH: 2160 },
 };
 
 function detectDefaultQuality() {
@@ -105,18 +115,27 @@ function detectDefaultQuality() {
 
 let activeQualityKey =
   QUALITY_PROFILES[gameState.data.settings?.quality] ? gameState.data.settings.quality : detectDefaultQuality();
+let activeResolutionKey =
+  RESOLUTION_PRESETS[gameState.data.settings?.resolution] ? gameState.data.settings.resolution : 'auto';
+let currentBufferW = Math.max(1, window.innerWidth);
+let currentBufferH = Math.max(1, window.innerHeight);
+let liveFps = 60;
 
 // ---------------------------------------------------------------------------
 // 2. Renderer & Scene Setup
 // ---------------------------------------------------------------------------
 const canvas = document.getElementById('scene-canvas');
+if (canvas) {
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+}
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY_PROFILES[activeQualityKey].maxDpr));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY_PROFILES[activeQualityKey].maxDpr));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -917,19 +936,82 @@ function syncWeatherUI(presetKey) {
 syncWeatherUI(gameState.data.weather);
 
 const qualityButtons = document.querySelectorAll('.quality-btn[data-quality]');
+const resolutionButtons = document.querySelectorAll('.resolution-btn[data-resolution]');
+const btnToggleFullscreen = document.getElementById('btn-toggle-fullscreen');
+const renderStatsEl = document.getElementById('settings-render-stats');
+
+function syncRenderStatsUI() {
+  if (!renderStatsEl) return;
+  const qLabel =
+    activeQualityKey === 'ultra'
+      ? '4K旗舰'
+      : activeQualityKey === 'high'
+      ? '高画质'
+      : activeQualityKey === 'balanced'
+      ? '均衡'
+      : '省电';
+  const shadowSz = atmosphere.sunLight?.shadow?.mapSize?.x || 2048;
+  renderStatsEl.textContent = `渲染缓冲：${currentBufferW}×${currentBufferH} · ${liveFps} FPS · ${qLabel} / ${shadowSz}px 阴影`;
+}
+
+function applyRenderResolution(resKey = activeResolutionKey, persist = false) {
+  const validKey = RESOLUTION_PRESETS[resKey] ? resKey : 'auto';
+  activeResolutionKey = validKey;
+  const preset = RESOLUTION_PRESETS[validKey];
+  resolutionButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.resolution === activeResolutionKey));
+
+  const vw = Math.max(1, window.innerWidth);
+  const vh = Math.max(1, window.innerHeight);
+  const aspect = vw / vh;
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+
+  if (canvas) {
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+  }
+
+  if (preset.targetH) {
+    const bufH = preset.targetH;
+    const bufW = Math.max(1, Math.round(bufH * aspect));
+    renderer.setPixelRatio(1);
+    renderer.setSize(bufW, bufH, false);
+    water.resize(bufW, bufH, 1);
+    currentBufferW = bufW;
+    currentBufferH = bufH;
+  } else {
+    const profile = QUALITY_PROFILES[activeQualityKey] || QUALITY_PROFILES.high;
+    const dpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(vw, vh, false);
+    water.resize(vw, vh, dpr);
+    currentBufferW = Math.max(1, Math.round(vw * dpr));
+    currentBufferH = Math.max(1, Math.round(vh * dpr));
+  }
+
+  if (persist) {
+    gameState.setSetting('resolution', activeResolutionKey);
+  }
+  syncRenderStatsUI();
+  return { width: currentBufferW, height: currentBufferH, preset: activeResolutionKey };
+}
+
+function syncFullscreenBtnUI() {
+  if (!btnToggleFullscreen) return;
+  const isFs = Boolean(document.fullscreenElement);
+  btnToggleFullscreen.classList.toggle('active', isFs);
+  btnToggleFullscreen.textContent = isFs ? '🗗 退出全屏模式 (Esc)' : '🖥️ 进入全屏体验 (推荐配合 4K UHD)';
+}
+
 function applyQualityPreset(key, persist = true) {
   const profile = QUALITY_PROFILES[key] || QUALITY_PROFILES.high;
   activeQualityKey = QUALITY_PROFILES[key] ? key : 'high';
   qualityButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.quality === activeQualityKey));
 
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(w, h);
   water.setRefractionScale(profile.refractionScale);
-  water.resize(w, h, dpr);
+  applyRenderResolution(activeResolutionKey, false);
   atmosphere.setShadowQuality(profile.shadowSize);
+  atmosphere.setEnvironmentIntensityScale?.(profile.envScale ?? 1.0);
   meadow.setQualityScale(profile.grassScale);
   seasonalFX.setQualityScale(profile.fxScale);
   lightPool.setMaxActive(profile.maxLights);
@@ -939,8 +1021,10 @@ function applyQualityPreset(key, persist = true) {
   if (persist) {
     gameState.setSetting('quality', activeQualityKey);
   }
+  syncRenderStatsUI();
 }
 applyQualityPreset(activeQualityKey, false);
+syncFullscreenBtnUI();
 
 const hudClockIconEl = document.getElementById('hud-clock-icon');
 const hudDayNumEl = document.getElementById('hud-day-num');
@@ -3634,9 +3718,39 @@ qualityButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.quality;
     applyQualityPreset(key, true);
-    const label = key === 'high' ? '高画质' : key === 'balanced' ? '均衡' : '省电流畅';
-    showToast({ text: `已切换画质档位：${label}`, portrait: 'player', mood: 'neutral' });
+    const label =
+      key === 'ultra' ? '✨ 4K 旗舰（4096 阴影 + 增强 IBL 烘培）' : key === 'high' ? '高画质' : key === 'balanced' ? '均衡' : '省电流畅';
+    showToast({ text: `已切换画质档位：${label}`, portrait: 'player', mood: 'happy' });
   });
+});
+
+resolutionButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.resolution;
+    const res = applyRenderResolution(key, true);
+    const label = RESOLUTION_PRESETS[key]?.label || key;
+    showToast({
+      text: `🖥️ 已切换渲染分辨率：${label}（实际缓冲 ${res.width}×${res.height}）`,
+      portrait: 'player',
+      mood: 'happy',
+    });
+  });
+});
+
+btnToggleFullscreen?.addEventListener('click', async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch (_) {
+    showToast({ text: '浏览器拦截了全屏请求，可按 F11 直接全屏哦！', portrait: 'player', mood: 'neutral' });
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenBtnUI();
+  handleResize();
 });
 
 sunElevSlider?.addEventListener('input', (e) => atmosphere.setSunAngles(parseFloat(e.target.value), undefined));
@@ -3898,11 +4012,14 @@ btnApplySaveImport?.addEventListener('click', () => {
 cameraDirector.setMode(cameraDirector.state.mode);
 cameraDirector.updateImmediate();
 
-// Pre-compile WebGL shaders once all GLBs attach so initial camera pans have zero stutter!
+// Pre-compile WebGL shaders & boost 8x anisotropic filtering once all GLBs attach!
 loadingCurtain.onReady(() => {
   try {
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 8);
+    applyMaxAnisotropyToScene(scene, maxAniso);
     lightPool.scanScene();
     renderer.compile(scene, camera);
+    syncRenderStatsUI();
   } catch (_) {}
 });
 
@@ -3941,14 +4058,7 @@ if (shouldPlayIntroFlyover) {
 // 8. Resize & Main Render Loop
 // ---------------------------------------------------------------------------
 function handleResize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, QUALITY_PROFILES[activeQualityKey].maxDpr);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(w, h);
-  water.resize(w, h, dpr);
+  applyRenderResolution(activeResolutionKey, false);
 }
 window.addEventListener('resize', handleResize);
 
@@ -3960,6 +4070,8 @@ let oarAudioTimer = 0;
 let stepAudioTimer = 0;
 let depthHudTimer = 0;
 let chunkSyncTimer = 0;
+let fpsAccumTime = 0;
+let fpsFrameCount = 0;
 let dockCargoReceiverRegistered = false;
 let lastKnownDiscoveredCount = chunkManager.getDiscoveredIslands().length;
 
@@ -4342,11 +4454,44 @@ function renderFrame(dt, elapsed) {
   water.update(elapsed, camera, boat.state);
   water.renderRefractionPass(renderer, scene, camera, refractionHiddenObjects);
   renderer.render(scene, camera);
+
+  // Live 2Hz FPS telemetry (only updates DOM when Settings drawer is open -> 0 gameplay overhead)
+  fpsAccumTime += dt;
+  fpsFrameCount += 1;
+  if (fpsAccumTime >= 0.5) {
+    liveFps = Math.max(1, Math.round(fpsFrameCount / fpsAccumTime));
+    fpsAccumTime = 0;
+    fpsFrameCount = 0;
+    if (tweakPanel && !tweakPanel.classList.contains('hidden')) {
+      syncRenderStatsUI();
+    }
+  }
 }
 
-// Read-only / QA diagnostic bridge for YOIsland v4.0 integration checks
+// Read-only / QA diagnostic bridge for YOIsland v4.2 integration checks
 window.__YOISLAND__ = {
-  version: '4.1-beta',
+  version: '4.2-beta',
+  setResolution: (key) => applyRenderResolution(key, false),
+  setQuality: (key) => {
+    applyQualityPreset(key, false);
+    return activeQualityKey;
+  },
+  getRenderBufferInfo: () => {
+    const sz = new THREE.Vector2();
+    renderer.getDrawingBufferSize(sz);
+    return {
+      width: sz.x,
+      height: sz.y,
+      preset: activeResolutionKey,
+      quality: activeQualityKey,
+      shadowSize: atmosphere.sunLight?.shadow?.mapSize?.x || 0,
+      hasEnvironment: Boolean(scene.environment),
+      envIntensity: Number((scene.environmentIntensity ?? 0).toFixed(3)),
+      liveFps,
+      fullscreen: Boolean(document.fullscreenElement),
+    };
+  },
+  refreshAnisotropy: () => applyMaxAnisotropyToScene(scene, Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 8)),
   getChunkStats: () => chunkManager.getStats(),
   getSimStats: () => simScheduler.getStats(),
   getRenderStats: () => buildModeRenderer.getRenderStats(),

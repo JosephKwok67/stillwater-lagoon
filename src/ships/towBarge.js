@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeVertexContactAO, getSharedGhibliTexture } from '../core/bakeVertexAO.js';
 
 /**
  * Physical Tow Cable & Floating 3D Cargo Barge (`src/ships/towBarge.js`).
@@ -55,40 +56,64 @@ export function createTowBarge(scene) {
   const bargeGroup = new THREE.Group();
   root.add(bargeGroup);
 
-  const plankMat = new THREE.MeshStandardMaterial({ color: 0xb98249, roughness: 0.84, metalness: 0.04 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x7a4e2a, roughness: 0.88, metalness: 0.06 });
-  const barrelMat = new THREE.MeshStandardMaterial({ color: 0xc8743c, roughness: 0.78 });
+  const timberTex = getSharedGhibliTexture('tex_timber_pier.jpg', { repeatX: 1.5, repeatY: 1.5 });
+  const trimTex = getSharedGhibliTexture('tex_wood_trim_warm.jpg', { repeatX: 1, repeatY: 1 });
+  const barkTex = getSharedGhibliTexture('tex_bark_warm.jpg', { repeatX: 1, repeatY: 1 });
+
+  const plankMat = new THREE.MeshStandardMaterial({
+    color: timberTex ? 0xf2dfbe : 0xb98249,
+    map: timberTex,
+    vertexColors: true,
+    roughness: 0.80,
+    metalness: 0.04,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: barkTex ? 0xc89e74 : 0x7a4e2a,
+    map: barkTex,
+    vertexColors: true,
+    roughness: 0.84,
+    metalness: 0.05,
+  });
+  const barrelMat = new THREE.MeshStandardMaterial({
+    color: trimTex ? 0xe5b786 : 0xc8743c,
+    map: trimTex,
+    roughness: 0.74,
+  });
   const lanternGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffe48b,
     emissive: 0xffb338,
     emissiveIntensity: 1.5,
-    roughness: 0.3,
+    roughness: 0.25,
   });
 
-  // Main raft deck & side pontoon logs
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 2.05), plankMat);
+  // Main raft deck & side pontoon logs (with baked Contact AO!)
+  const deckGeo = bakeVertexContactAO(new THREE.BoxGeometry(1.75, 0.14, 2.05), { bottomShade: 0.66, topLift: 1.05 });
+  const deck = new THREE.Mesh(deckGeo, plankMat);
   deck.position.y = 0.08;
   deck.castShadow = true;
   deck.receiveShadow = true;
   bargeGroup.add(deck);
 
+  const pontoonGeo = bakeVertexContactAO(new THREE.CylinderGeometry(0.17, 0.17, 2.28, 10), { bottomShade: 0.62, topLift: 1.04 });
   for (const sx of [-0.88, 0.88]) {
-    const pontoon = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.28, 8), trimMat);
+    const pontoon = new THREE.Mesh(pontoonGeo, trimMat);
     pontoon.rotation.x = Math.PI / 2;
     pontoon.position.set(sx, 0.0, 0);
     pontoon.castShadow = true;
     bargeGroup.add(pontoon);
   }
+  const crossBeamGeo = bakeVertexContactAO(new THREE.BoxGeometry(1.94, 0.12, 0.14), { bottomShade: 0.72, topLift: 1.05 });
   for (const sz of [-0.94, 0.94]) {
-    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.12, 0.14), trimMat);
+    const crossBeam = new THREE.Mesh(crossBeamGeo, trimMat);
     crossBeam.position.set(0, 0.15, sz);
     bargeGroup.add(crossBeam);
   }
 
   // Four corner mooring bollards + warm stern lantern for night hauling
+  const postGeo = bakeVertexContactAO(new THREE.CylinderGeometry(0.055, 0.065, 0.34, 8), { bottomShade: 0.65, topLift: 1.06 });
   for (const sx of [-0.74, 0.74]) {
     for (const sz of [-0.86, 0.86]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.34, 7), trimMat);
+      const post = new THREE.Mesh(postGeo, trimMat);
       post.position.set(sx, 0.25, sz);
       bargeGroup.add(post);
     }
@@ -99,19 +124,25 @@ export function createTowBarge(scene) {
 
   const sternLantern = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lanternGlowMat);
   sternLantern.position.set(0, 0.44, -0.92);
-  const sternPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.42, 6), trimMat);
+  const sternPost = new THREE.Mesh(bakeVertexContactAO(new THREE.CylinderGeometry(0.03, 0.035, 0.42, 6)), trimMat);
   sternPost.position.set(0, 0.24, -0.92);
   bargeGroup.add(sternPost, sternLantern);
 
-  // ---- Dynamic 3D Stacked Cargo Meshes (12 reusable slots, zero runtime allocations!) ----
-  const crateGeo = new THREE.BoxGeometry(0.42, 0.34, 0.42);
-  const logGeo = new THREE.CylinderGeometry(0.10, 0.11, 0.56, 7);
+  // ---- Dynamic 3D Stacked Cargo Meshes (12 reusable slots with baked Contact AO & wood/stone PBR!) ----
+  const crateGeo = bakeVertexContactAO(new THREE.BoxGeometry(0.42, 0.34, 0.42), { bottomShade: 0.70, topLift: 1.06 });
+  const logGeo = new THREE.CylinderGeometry(0.10, 0.11, 0.56, 8);
   logGeo.rotateZ(Math.PI / 2);
-  const oreGeo = new THREE.DodecahedronGeometry(0.22, 0);
+  bakeVertexContactAO(logGeo, { bottomShade: 0.68, topLift: 1.05 });
+  const oreGeo = bakeVertexContactAO(new THREE.DodecahedronGeometry(0.22, 1), { bottomShade: 0.64, topLift: 1.08 });
 
   const cargoSlots = [];
   for (let i = 0; i < MAX_CARGO_VISUALS; i++) {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xc99658, roughness: 0.82 });
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xc99658,
+      map: trimTex,
+      vertexColors: true,
+      roughness: 0.78,
+    });
     const mesh = new THREE.Mesh(crateGeo, mat);
     const [sx, sz] = DECK_SLOTS[i];
     const layerY = i >= 9 ? 0.56 : 0.32;

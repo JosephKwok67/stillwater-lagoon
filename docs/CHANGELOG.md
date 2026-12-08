@@ -4,6 +4,19 @@
 
 ---
 
+## [v4.2.0-beta] - 2026-12-09（YOIsland v4.2-beta 4K 旗舰画质烘培、PMREM 天空泻湖环境光照、自由分辨率设置与一键 4K 全屏体验）
+- **实时缓存吉卜力天空 × 碧绿泻湖 PMREM IBL 环境光烘培与 4096px 旗舰软阴影（`src/atmosphere.js`、`src/core/bakeVertexAO.js`、`src/core/glbLoader.js`）**：
+  - 为全部 9 套气象/时辰预设按需预过滤生成并缓存 `THREE.PMREMGenerator` 天空-泻湖反射环境贴图（`scene.environment`，切换天气零重复烘培、零每帧 GPU 开销，严格保留原生硬件 MSAA 直出、零 `EffectComposer`），让屋檐灰泥墙、防风提灯、木船漆面、玻璃阳光房与 5 款手持 3D 工具获得柔和物理天空/水面反光；
+  - 将方向光阴影上限升级至 **`4096×4096`**（`✨ 4K 旗舰` 档位自动启用，`normalBias` 与微调 `bias` 彻底消除阴影伪影），并在 `glbLoader.js` 加载全岛 71 套 Blender/Tripo GLB 及 `loadingCurtain.onReady` 时统一升级为 **8× 各向异性过滤**与 `envMapIntensity` 材质校准。
+- **程序化 3D 资产顶点接触 AO 烘培与吉卜力手绘 PBR 贴图绑定（`src/core/bakeVertexAO.js`、`src/ships/towBarge.js`、`src/sandbox/coreResources.js`、`src/world/chunks/ChunkManager.js`、`src/player.js`）**：
+  - 新增零每帧开销的 `bakeVertexContactAO()` 顶点接触环境光遮蔽与暖冷天光着色器，结合仓库既有 Codex 手绘无缝 PBR 贴图（零额外资源下载），全面重装 **漂浮 3D 货筏**（蜜木栈桥/木饰/树皮）、**静水湾 38 处原生原木堆与海岸礁岩**、**外海程序岛屿地形微浮雕与多色地标/资源点**，以及 **5 款 3D 手持工具钢刃与黄铜高光**。
+- **自由分辨率切换（自动 / 720p / 1080p / 2K / 4K UHD）与一键全屏面板（`index.html`、`src/style.css`、`src/main.js`、`src/core/gameState.js`）**：
+  - 顶栏右上角新增一键 **`☀️ 画面/4K`** 按钮，打开抽屉首屏即可直接切换 **画面分辨率（`自动` / `720p` / `1080p` / `2K 1440p` / `4K UHD 2160p`）**、**画质与烘培光照档位（`✨ 4K 旗舰` / `高画质` / `均衡` / `省电流畅`）**、一键 **`🖥️ 进入全屏体验 / 退出全屏`**（`Fullscreen API`）以及 2Hz 实时 **渲染缓冲像素 + 帧率 + 阴影精度监测条**；
+  - 采用按视口宽高比自适应的超采/锁高渲染缓冲算法（`renderer.setSize(bufW, bufH, false)` + `water.resize(bufW, bufH, 1)`，与点击射线/HUD 投影完全解耦），在 16:9 屏幕选择 `4K UHD` 即可输出精确 **`3840×2160`** 原生缓冲且画面零拉伸，设置自动持久化至存档。
+- **真 `3840×2160` 4K 全屏实机验证与性能实测**：
+  - `npm test` **82/82 PASS**、`npm run test:economy` **14/14 PASS**、`npm run build` 零警告通过（PC 主入口 **`166.38 kB gzip < 250 kB`**，消除循环分包警告）；`verify-v32-ecology-browser.mjs`（18/18 物种 / 57 生态角色 / 0 报错）全绿；
+  - 实机 Chrome 4K UHD（`3840×2160` + `ultra` 4096px 阴影 + PMREM IBL + 8× 各向异性）实测 **`avgMs: 10.35 ms` / `p95Ms: 12.2 ms`（`97 FPS`）**，实测逐档点击切换 `720p (1280×720) → 1080p (1920×1080) → 1440p (2560×1440) → 2160p (3840×2160)` 缓冲尺寸 100% 精确，0 控制台/网络/运行时报错；5 张真 4K 无损验片存证见 `docs/renders/v42_4k_qa/`。
+
 ## [v4.1.0-beta] - 2026-12-09（YOIsland v4.1-beta 全面提质提速：船尾物理拖缆与漂浮 3D 货筏 · 水下珊瑚礁潜望探索与潜采 · 夜海灯塔体积光柱与外岛共享吉卜力树 · 呼吸感单排 HUD · 水体着色器 15× GPU 加速与外海主循环自动休眠）
 - **船尾物理拖缆与漂浮 3D 货筏（`src/ships/towBarge.js`、`src/main.js`）**：
   - 实装随船尾挂接的 **14 段悬链物理拖缆 + 3D 浮木货筏**（按 **`U`** 或顶栏 `拖筏 U` 随时挂接/收起，装入船舱货物时自动现身），支持真实随波起伏、惯性拖曳、浪花尾迹、礁石滑移避障与夜航暖光尾灯，并在甲板动态叠放最多 12 件真实 3D 原木/货箱/矿石/麻袋（同步 `FloatingOrigin` 零漂移重定位）。

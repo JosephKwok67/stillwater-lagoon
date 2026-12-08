@@ -34,6 +34,7 @@ import {
   generateChunk,
   sampleChunkHeight,
 } from './chunkGenerator.js';
+import { bakeVertexContactAO, getSharedGhibliTexture } from '../../core/bakeVertexAO.js';
 
 const DEFAULT_WINDOW_RADIUS = 2; // 5x5 active chunk window
 const DEFAULT_DISCOVERY_RADIUS = 185; // meters
@@ -86,6 +87,7 @@ function mergeColoredGeometries(parts) {
   merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  bakeVertexContactAO(merged, { bottomShade: 0.72, topLift: 1.06 });
   merged.computeBoundingSphere();
   return merged;
 }
@@ -430,15 +432,24 @@ export class ChunkManager {
     }
 
     // Shared GPU resources (disposed once in manager.dispose())
+    const terrainGrainBump = getSharedGhibliTexture('tex_plaster_warm_cream.jpg', {
+      repeatX: 16,
+      repeatY: 16,
+      anisotropy: 8,
+    });
     this._terrainMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.9,
+      bumpMap: terrainGrainBump || null,
+      bumpScale: 0.14,
+      roughness: 0.88,
       metalness: 0.0,
+      envMapIntensity: 0.72,
     });
     this._nodeMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.78,
-      metalness: 0.04,
+      roughness: 0.74,
+      metalness: 0.06,
+      envMapIntensity: 0.92,
     });
     this._nodeGeometries = createSharedNodeGeometries();
     // Optional shared Blender 5.3 Ghibli tree GLB assets (reuses Stillwater Bay GPU buffers with ZERO extra download!)

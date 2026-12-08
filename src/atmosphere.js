@@ -367,10 +367,90 @@ export function createAtmosphereSystem(scene, renderer) {
   sunLight.shadow.camera.right = shadowBound;
   sunLight.shadow.camera.top = shadowBound;
   sunLight.shadow.camera.bottom = -shadowBound;
-  sunLight.shadow.bias = -0.00045;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.bias = -0.00032;
+  sunLight.shadow.normalBias = 0.028;
   scene.add(sunLight);
   scene.add(sunLight.target);
+
+  // Baked Procedural Ghibli Sky + Turquoise Lagoon PMREM IBL Environment Map (cached per weather preset!)
+  // Gives every roof tile, brass lantern, boat hull, water edge, stone wall & 3D tool true physical sky-bounce
+  // reflections with ZERO EffectComposer and ZERO per-frame GPU cost!
+  const pmremGenerator =
+    renderer && typeof renderer.getRenderTarget === 'function'
+      ? new THREE.PMREMGenerator(renderer)
+      : null;
+  if (pmremGenerator) pmremGenerator.compileEquirectangularShader();
+  const pmremCache = new Map();
+  let envIntensityScale = 1.0;
+
+  function buildPmremForPreset(key, p) {
+    if (!pmremGenerator) return null;
+    if (pmremCache.has(key)) return pmremCache.get(key);
+
+    const envScene = new THREE.Scene();
+    const envSphereGeo = new THREE.SphereGeometry(20, 24, 16);
+    const envMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTop: { value: new THREE.Color(p.skyZenith) },
+        uHoriz: { value: new THREE.Color(p.skyHorizon) },
+        uBot: { value: new THREE.Color(p.hemiGround) },
+        uSun: { value: new THREE.Color(p.sunGlow) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTop;
+        uniform vec3 uHoriz;
+        uniform vec3 uBot;
+        uniform vec3 uSun;
+        varying vec3 vDir;
+        void main() {
+          float h = vDir.y;
+          vec3 col = h >= 0.0
+            ? mix(uHoriz, uTop, pow(clamp(h, 0.0, 1.0), 0.6))
+            : mix(uHoriz * 0.85, uBot, pow(clamp(-h, 0.0, 1.0), 0.55));
+          float sunSpot = pow(max(dot(normalize(vDir), normalize(vec3(0.45, 0.62, -0.52))), 0.0), 18.0);
+          col += uSun * sunSpot * 1.45;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+    });
+    const envSphere = new THREE.Mesh(envSphereGeo, envMat);
+    envScene.add(envSphere);
+
+    // Three soft Ghibli studio bounce panels (warm sunlit cloud, cool sky fill, turquoise sea bounce)
+    const panelGeo = new THREE.PlaneGeometry(14, 7);
+    const warmPanel = new THREE.Mesh(
+      panelGeo,
+      new THREE.MeshBasicMaterial({ color: p.sunGlow, side: THREE.DoubleSide })
+    );
+    warmPanel.position.set(8, 7, -9);
+    warmPanel.lookAt(0, 0, 0);
+    const coolPanel = new THREE.Mesh(
+      panelGeo,
+      new THREE.MeshBasicMaterial({ color: p.fillColor, side: THREE.DoubleSide })
+    );
+    coolPanel.position.set(-9, 6, 8);
+    coolPanel.lookAt(0, 0, 0);
+    envScene.add(warmPanel, coolPanel);
+
+    const rt = pmremGenerator.fromScene(envScene, 0.045);
+    envSphereGeo.dispose();
+    envMat.dispose();
+    panelGeo.dispose();
+    warmPanel.material.dispose();
+    coolPanel.material.dispose();
+
+    pmremCache.set(key, rt);
+    return rt;
+  }
 
   // Light-space basis vectors for exact shadow-map texel snapping (eliminates all shadow crawling/shimmering!)
   const _worldUp = new THREE.Vector3(0, 1, 0);
@@ -542,6 +622,14 @@ export function createAtmosphereSystem(scene, renderer) {
     scene.background = new THREE.Color(p.fogColor);
     renderer.toneMappingExposure = p.exposure;
 
+    // Bind cached PMREM IBL environment map matching the active Ghibli weather/time-of-day
+    const envRT = buildPmremForPreset(key, p);
+    if (envRT?.texture) {
+      scene.environment = envRT.texture;
+      const baseEnvInt = p.isNight ? 0.28 : key === 'sunset' ? 0.44 : 0.56;
+      scene.environmentIntensity = baseEnvInt * envIntensityScale;
+    }
+
     if (cloudMats.length > 0) {
       _cloudTintTmp.set('#ffffff').lerp(new THREE.Color(p.sunGlow), p.isNight ? 0.15 : 0.24);
       if (p.isNight) _cloudTintTmp.multiplyScalar(0.32);
@@ -563,7 +651,8 @@ export function createAtmosphereSystem(scene, renderer) {
     sunLight,
     applyPreset,
     setShadowQuality(mapSize = 2048) {
-      const size = Math.max(512, Math.min(2048, mapSize));
+      const gpuMax = renderer?.capabilities?.maxTextureSize || 4096;
+      const size = Math.max(512, Math.min(Math.min(4096, gpuMax), mapSize));
       if (sunLight.shadow.mapSize.x === size && sunLight.shadow.mapSize.y === size) return;
       sunLight.shadow.mapSize.set(size, size);
       if (sunLight.shadow.map) {
@@ -571,6 +660,14 @@ export function createAtmosphereSystem(scene, renderer) {
         sunLight.shadow.map = null;
       }
       shadowTexelSize = (shadowBound * 2) / size;
+    },
+    setEnvironmentIntensityScale(scale = 1.0) {
+      envIntensityScale = clamp(Number(scale) || 1.0, 0.0, 1.5);
+      const p = WEATHER_PRESETS[state.presetKey];
+      if (scene.environment && p) {
+        const baseEnvInt = p.isNight ? 0.28 : state.presetKey === 'sunset' ? 0.44 : 0.56;
+        scene.environmentIntensity = baseEnvInt * envIntensityScale;
+      }
     },
     setSunAngles(elevationDeg, azimuthDeg) {
       if (typeof elevationDeg === 'number') state.elevation = clamp(elevationDeg, 8, 82);

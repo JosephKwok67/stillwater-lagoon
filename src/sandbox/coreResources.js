@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeVertexContactAO, getSharedGhibliTexture } from '../core/bakeVertexAO.js';
 
 /**
  * YOIsland (YourOwnIsland) v4.0-beta — Native Starter-Island Gatherable Resource Nodes
@@ -142,25 +143,27 @@ function createDriftwoodLogPileGeometry() {
 }
 
 function createCoreNodeGeometries() {
-  const wood = createDriftwoodLogPileGeometry();
+  const wood = bakeVertexContactAO(createDriftwoodLogPileGeometry(), { bottomShade: 0.62, topLift: 1.06 });
 
-  const bamboo_grove = createBambooClusterGeometry();
+  const bamboo_grove = bakeVertexContactAO(createBambooClusterGeometry(), { bottomShade: 0.68, topLift: 1.08 });
 
   const stone_boulder = new THREE.DodecahedronGeometry(0.62, 1);
   stone_boulder.scale(1.18, 0.72, 1.05);
   stone_boulder.translate(0, 0.34, 0);
+  bakeVertexContactAO(stone_boulder, { bottomShade: 0.64, topLift: 1.06 });
 
   const hemp_patch = new THREE.DodecahedronGeometry(0.42, 1);
   hemp_patch.scale(1.22, 0.85, 1.22);
   hemp_patch.translate(0, 0.30, 0);
+  bakeVertexContactAO(hemp_patch, { bottomShade: 0.68, topLift: 1.08 });
 
   return { wood, bamboo_grove, stone_boulder, hemp_patch };
 }
 
 const KIND_COLORS = Object.freeze({
-  wood: 0x8d633b,
+  wood: 0xc49c74,
   bamboo_grove: 0x62a84b,
-  stone_boulder: 0x8f98a0,
+  stone_boulder: 0xc2c8cc,
   hemp_patch: 0xb7cc6b,
 });
 
@@ -207,10 +210,16 @@ export function createCoreResources({
     byKind.get(n.nodeKind).push(n);
   }
 
+  const barkTex = getSharedGhibliTexture('tex_bark_warm.jpg', { repeatX: 1.5, repeatY: 1.5 });
+  const rockTex = getSharedGhibliTexture('tex_cliff_rock_soft.jpg', { repeatX: 1.5, repeatY: 1.5 });
+
   for (const [kind, list] of byKind.entries()) {
+    const tex = kind === 'wood' ? barkTex : kind === 'stone_boulder' ? rockTex : null;
     const mat = new THREE.MeshStandardMaterial({
       color: KIND_COLORS[kind] ?? 0x7cb356,
-      roughness: kind === 'stone_boulder' ? 0.88 : 0.78,
+      map: tex,
+      vertexColors: true,
+      roughness: kind === 'stone_boulder' ? 0.86 : 0.78,
       metalness: 0.04,
     });
     materials[kind] = mat;

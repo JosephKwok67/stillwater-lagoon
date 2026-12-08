@@ -91,7 +91,8 @@ function createDefaultState() {
     coins: 120,
     echoPoints: 0,
     settings: {
-      quality: 'auto', // 'auto' | 'high' | 'balanced' | 'low'
+      quality: 'auto', // 'auto' | 'ultra' | 'high' | 'balanced' | 'low'
+      resolution: 'auto', // 'auto' | '720p' | '1080p' | '1440p' | '2160p'
       touchControls: 'auto', // 'auto' | 'on' | 'off'
       voiceMuted: false, // kept for backward compatibility with v2
       audio: {

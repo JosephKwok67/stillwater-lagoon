@@ -175,16 +175,17 @@ export function createPlayerAvatar() {
   handToolMount.position.set(0.025, -0.25, 0.03);
   handToolMount.visible = false;
 
-  const toolWoodMat = new THREE.MeshStandardMaterial({ color: 0xb67d46, roughness: 0.78 });
-  const toolGripMat = new THREE.MeshStandardMaterial({ color: 0x6f4324, roughness: 0.88 });
-  const toolSteelMat = new THREE.MeshStandardMaterial({ color: 0x7b8c9a, roughness: 0.38, metalness: 0.62 });
-  const toolEdgeMat = new THREE.MeshStandardMaterial({ color: 0xdce6ee, roughness: 0.25, metalness: 0.78 });
-  const toolBrassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84b, roughness: 0.42, metalness: 0.55 });
+  const toolWoodMat = new THREE.MeshStandardMaterial({ color: 0xb67d46, roughness: 0.74, envMapIntensity: 0.9 });
+  const toolGripMat = new THREE.MeshStandardMaterial({ color: 0x6f4324, roughness: 0.86, envMapIntensity: 0.65 });
+  const toolSteelMat = new THREE.MeshStandardMaterial({ color: 0x8ea2b2, roughness: 0.28, metalness: 0.78, envMapIntensity: 1.45 });
+  const toolEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe6eff6, roughness: 0.16, metalness: 0.88, envMapIntensity: 1.65 });
+  const toolBrassMat = new THREE.MeshStandardMaterial({ color: 0xe2b354, roughness: 0.30, metalness: 0.72, envMapIntensity: 1.45 });
   const bucketWaterMat = new THREE.MeshStandardMaterial({
     color: 0x58c7e8,
     emissive: 0x165e78,
-    emissiveIntensity: 0.28,
-    roughness: 0.18,
+    emissiveIntensity: 0.32,
+    roughness: 0.12,
+    envMapIntensity: 1.5,
   });
 
   // 1. Cozy Lumberjack Axe (`axe`) — pointing forward/upward for crisp 2.5D diorama readability

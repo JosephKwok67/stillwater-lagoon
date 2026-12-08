@@ -57,7 +57,8 @@ export default defineConfig({
             id.includes('/src/data/seasonPalettes.js') ||
             id.includes('/src/world/seasonalParticles.js') ||
             id.includes('/src/world/coralReef.js') ||
-            id.includes('/src/core/lightPool.js')
+            id.includes('/src/core/lightPool.js') ||
+            id.includes('/src/core/bakeVertexAO.js')
           ) {
             return 'app-seasons';
           }

@@ -182,12 +182,6 @@
               <span class="hud-btn-label">拍照</span>
               <kbd class="mini-kbd">P</kbd>
             </button>
-            <button id="btn-toggle-panel" class="pill-btn" type="button" title="展开画风、四季、天气、时钟与音量设置">
-              <span class="hud-svg-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3.7" fill="#F2B246" stroke="#A6651A" stroke-width="1.4"/><path d="M10 2.6V4.3M10 15.7V17.4M2.6 10H4.3M15.7 10H17.4M4.8 4.8L6 6M14 14L15.2 15.2M15.2 4.8L14 6M6 14L4.8 15.2" stroke="#B67022" stroke-width="1.5" stroke-linecap="round"/></svg>
-              </span>
-              <span class="hud-btn-label">设置</span>
-            </button>
             <div class="hud-drawer-icons-row">
               <button id="btn-reset-cam" class="pill-btn pill-btn-icon" type="button" title="恢复标准跟随视角" aria-label="重置视角">
                 <span class="hud-svg-icon" aria-hidden="true">
@@ -207,6 +201,12 @@
             </div>
           </div>
         </div>
+        <button id="btn-toggle-panel" class="pill-btn" type="button" title="展开 4K 分辨率、全屏、画质烘培与阳光天气设置">
+          <span class="hud-svg-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="3.7" fill="#F2B246" stroke="#A6651A" stroke-width="1.4"/><path d="M10 2.6V4.3M10 15.7V17.4M2.6 10H4.3M15.7 10H17.4M4.8 4.8L6 6M14 14L15.2 15.2M15.2 4.8L14 6M6 14L4.8 15.2" stroke="#B67022" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="hud-btn-label">画面/4K</span>
+        </button>
       </div>
 
       <!-- v4.1 Underwater Dive Exploration Floating Banner (visible ONLY while diving!) -->
@@ -714,9 +714,32 @@
       <!-- Collapsible Look-Dev & Weather Panel -->
       <aside id="tweak-panel" class="tweak-panel hidden">
         <div class="panel-header">
-          <span>画风与阳光天气</span>
+          <span>画面分辨率、4K 烘培与天气</span>
           <button id="btn-close-panel" class="icon-close" aria-label="关闭">×</button>
         </div>
+
+        <div class="section-label">🖥️ 画面分辨率与 4K 全屏</div>
+        <div class="weather-grid resolution-grid">
+          <button class="weather-btn resolution-btn" data-resolution="auto">自动</button>
+          <button class="weather-btn resolution-btn" data-resolution="720p">720p</button>
+          <button class="weather-btn resolution-btn" data-resolution="1080p">1080p</button>
+          <button class="weather-btn resolution-btn" data-resolution="1440p">2K (1440p)</button>
+          <button class="weather-btn resolution-btn" data-resolution="2160p">4K UHD (2160p)</button>
+        </div>
+        <button id="btn-toggle-fullscreen" class="weather-btn fullscreen-toggle-btn" type="button">🖥️ 进入全屏体验</button>
+        <div id="settings-render-stats" class="render-stats-pill">渲染缓冲：自动 · 4K IBL 已就绪</div>
+
+        <div class="panel-divider"></div>
+
+        <div class="section-label">✨ 画质与烘培光照档位</div>
+        <div class="weather-grid quality-grid-4">
+          <button class="weather-btn quality-btn" data-quality="ultra">✨ 4K 旗舰</button>
+          <button class="weather-btn quality-btn" data-quality="high">高画质</button>
+          <button class="weather-btn quality-btn" data-quality="balanced">均衡</button>
+          <button class="weather-btn quality-btn" data-quality="low">省电流畅</button>
+        </div>
+
+        <div class="panel-divider"></div>
 
         <div class="section-label">四季画面预览 <small style="opacity:0.75;font-weight:400;">(仅视觉, 不改农商)</small></div>
         <div class="season-grid" id="season-preview-grid">
@@ -822,15 +845,6 @@
           <span>NPC 角色拟声</span>
           <input id="ctrl-vol-voice" type="range" min="0" max="1" step="0.05" value="0.80" />
         </label>
-
-        <div class="panel-divider"></div>
-
-        <div class="section-label">画质性能档位</div>
-        <div class="weather-grid quality-grid">
-          <button class="weather-btn quality-btn" data-quality="high">高画质</button>
-          <button class="weather-btn quality-btn" data-quality="balanced">均衡</button>
-          <button class="weather-btn quality-btn" data-quality="low">省电流畅</button>
-        </div>
 
         <div class="panel-divider"></div>
 

@@ -1255,6 +1255,60 @@ body,
   margin-bottom: 4px;
 }
 
+.quality-grid-4 {
+  grid-template-columns: repeat(2, 1fr);
+  margin-bottom: 4px;
+}
+
+.resolution-grid {
+  grid-template-columns: repeat(6, 1fr);
+  margin-bottom: 7px;
+}
+
+.resolution-grid .resolution-btn:nth-child(1),
+.resolution-grid .resolution-btn:nth-child(2),
+.resolution-grid .resolution-btn:nth-child(3) {
+  grid-column: span 2;
+}
+
+.resolution-grid .resolution-btn:nth-child(4),
+.resolution-grid .resolution-btn:nth-child(5) {
+  grid-column: span 3;
+}
+
+.fullscreen-toggle-btn {
+  width: 100%;
+  margin-bottom: 7px;
+  padding: 7px 10px;
+  background: linear-gradient(180deg, #E8F7F4 0%, #D4EEEA 100%);
+  border-color: #3D948A;
+  color: #1A554E;
+  font-weight: 800;
+}
+
+.fullscreen-toggle-btn:hover {
+  background: linear-gradient(180deg, #DDF4F0 0%, #C4E8E2 100%);
+  border-color: #26786F;
+}
+
+.fullscreen-toggle-btn.active {
+  background: linear-gradient(180deg, #399E93 0%, #287D74 100%);
+  border-color: #1F635B;
+  color: #FFFDF8;
+}
+
+.render-stats-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5C422B;
+  background: rgba(255, 252, 242, 0.88);
+  border: 1px dashed rgba(138, 89, 52, 0.38);
+  border-radius: 9px;
+  padding: 5px 8px;
+  text-align: center;
+  line-height: 1.35;
+}
+
 .weather-btn {
   appearance: none;
   border: 1.5px solid #C6A274;
