@@ -424,6 +424,80 @@ export function attachSfxListeners(audioEngine, eventBus) {
     });
   }
 
+  function playToolSwing({ toolId = 'axe', hit = true } = {}) {
+    if (!hit) {
+      playCastWhoosh();
+      return;
+    }
+    if (toolId === 'bucket') {
+      playWaterPlop(0.85);
+      return;
+    }
+    const r = getReady();
+    if (!r || !audioEngine.tryAcquireVoice(0.24)) return;
+    const { ctx, bus, now } = r;
+    if (toolId === 'pickaxe') {
+      // Crisp bright metallic-stone pickaxe clink
+      [1320, 1780].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + idx * 0.018);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.14);
+        env.gain.setValueAtTime(0.0001, now + idx * 0.018);
+        env.gain.linearRampToValueAtTime(0.11, now + idx * 0.018 + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+        osc.connect(env);
+        env.connect(bus);
+        osc.start(now + idx * 0.018);
+        osc.stop(now + 0.19);
+      });
+      return;
+    }
+    if (toolId === 'hoe') {
+      // Soft earthy hoe thud
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(64, now + 0.12);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.16, now + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      osc.connect(env);
+      env.connect(bus);
+      osc.start(now);
+      osc.stop(now + 0.16);
+      return;
+    }
+    // Crisp cozy woody axe chop thwack + warm chime pop
+    const thud = ctx.createOscillator();
+    const tEnv = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(215, now);
+    thud.frequency.exponentialRampToValueAtTime(72, now + 0.11);
+    tEnv.gain.setValueAtTime(0.0001, now);
+    tEnv.gain.linearRampToValueAtTime(0.19, now + 0.008);
+    tEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    thud.connect(tEnv);
+    tEnv.connect(bus);
+    thud.start(now);
+    thud.stop(now + 0.16);
+
+    const snap = ctx.createOscillator();
+    const sEnv = ctx.createGain();
+    snap.type = 'sine';
+    snap.frequency.setValueAtTime(520, now + 0.035);
+    snap.frequency.exponentialRampToValueAtTime(780, now + 0.13);
+    sEnv.gain.setValueAtTime(0.0001, now + 0.035);
+    sEnv.gain.linearRampToValueAtTime(0.075, now + 0.048);
+    sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    snap.connect(sEnv);
+    sEnv.connect(bus);
+    snap.start(now + 0.035);
+    snap.stop(now + 0.18);
+  }
+
   // Subscribe cleanly to standardized eventBus channels
   const unsubs = [
     eventBus.on('fish:cast', () => playCastWhoosh()),
@@ -453,6 +527,7 @@ export function attachSfxListeners(audioEngine, eventBus) {
     }),
     eventBus.on('ui:cardOpen', () => playPaperRustle()),
     eventBus.on('farm:sfx', ({ kind }) => playFarmAction(kind)),
+    eventBus.on('tool:swing', (payload) => playToolSwing(payload)),
   ];
 
   return {

@@ -105,9 +105,44 @@ function createBambooClusterGeometry() {
   return merged;
 }
 
+function createDriftwoodLogPileGeometry() {
+  // Cozy 3-log stacked coastal timber pile (blends organically with Stillwater Bay's Blender Ghibli trees!)
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  let vOff = 0;
+  const logs = [
+    { ox: 0, oy: 0.16, oz: -0.17, len: 1.48, r: 0.16, rotY: 0.08 },
+    { ox: 0.04, oy: 0.16, oz: 0.17, len: 1.42, r: 0.15, rotY: -0.06 },
+    { ox: -0.02, oy: 0.40, oz: 0.0, len: 1.36, r: 0.145, rotY: 0.03 },
+  ];
+  for (const lg of logs) {
+    const g = new THREE.CylinderGeometry(lg.r * 0.92, lg.r, lg.len, 8);
+    g.rotateZ(Math.PI / 2);
+    g.rotateY(lg.rotY);
+    g.translate(lg.ox, lg.oy, lg.oz);
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      normals.push(n.getX(i), n.getY(i), n.getZ(i));
+    }
+    const idx = g.index;
+    for (let i = 0; i < idx.count; i++) {
+      indices.push(idx.getX(i) + vOff);
+    }
+    vOff += p.count;
+    g.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  merged.setIndex(indices);
+  return merged;
+}
+
 function createCoreNodeGeometries() {
-  const wood = new THREE.ConeGeometry(0.68, 2.35, 7);
-  wood.translate(0, 1.35, 0);
+  const wood = createDriftwoodLogPileGeometry();
 
   const bamboo_grove = createBambooClusterGeometry();
 
@@ -123,7 +158,7 @@ function createCoreNodeGeometries() {
 }
 
 const KIND_COLORS = Object.freeze({
-  wood: 0x3b7847,
+  wood: 0x8d633b,
   bamboo_grove: 0x62a84b,
   stone_boulder: 0x8f98a0,
   hemp_patch: 0xb7cc6b,

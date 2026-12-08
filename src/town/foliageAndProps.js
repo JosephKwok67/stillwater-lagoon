@@ -184,7 +184,112 @@ export function buildInstancedQuayAndBoulders({
     return swapped;
   }
 
-  return { attachRockGlbs };
+  const mineableRocks = [];
+  const mineableRocksById = new Map();
+  const rockHarvestedMap = new Map();
+  for (let i = 0; i < SHORE_BOULDERS.length; i++) {
+    const [bx, zOff, br] = SHORE_BOULDERS[i];
+    const bz = getShoreZ(bx) + zOff;
+    const rec = {
+      id: `town_shore_rock_${i}`,
+      nodeKind: 'stone_boulder',
+      nameZh: '静水海岸礁石',
+      tool: 'pickaxe',
+      regrowDays: 2,
+      x: bx,
+      y: 0.35,
+      z: bz,
+      radius: br,
+      isTownRock: true,
+      drops: [{ itemId: 'stone', nameZh: '石块', count: 3 }],
+    };
+    mineableRocks.push(rec);
+    mineableRocksById.set(rec.id, rec);
+  }
+  for (let i = 0; i < CLIFF_ROCKS.length; i++) {
+    const [rx, rz, rr] = CLIFF_ROCKS[i];
+    const ry = getWorldElevation(rx, rz);
+    const rec = {
+      id: `town_cliff_rock_${i}`,
+      nodeKind: 'stone_boulder',
+      nameZh: '灯塔崖矿岩',
+      tool: 'pickaxe',
+      regrowDays: 2,
+      x: rx,
+      y: Math.max(0.25, ry),
+      z: rz,
+      radius: rr,
+      isTownRock: true,
+      drops: [
+        { itemId: 'stone', nameZh: '石块', count: 3 },
+        { itemId: 'iron_ore', nameZh: '粗铁矿', count: 1 },
+      ],
+    };
+    mineableRocks.push(rec);
+    mineableRocksById.set(rec.id, rec);
+  }
+
+  function getNearbyRocks(wx, wz, radius = 5.5, checkDay = 1) {
+    const r2 = radius * radius;
+    const out = [];
+    for (const r of mineableRocks) {
+      const rec = rockHarvestedMap.get(r.id);
+      if (rec && Number.isFinite(rec.regrowDay) && checkDay < rec.regrowDay) continue;
+      const dx = r.x - wx;
+      const dz = r.z - wz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= r2) {
+        out.push({ ...r, distance: Math.round(Math.sqrt(d2) * 1000) / 1000 });
+      }
+    }
+    out.sort((a, b) => a.distance - b.distance);
+    return out;
+  }
+
+  function mineRock(rockId, checkDay = 1) {
+    const rock = mineableRocksById.get(rockId);
+    if (!rock) return { ok: false, reason: 'node_not_found' };
+    const existing = rockHarvestedMap.get(rockId);
+    if (existing && Number.isFinite(existing.regrowDay) && checkDay < existing.regrowDay) {
+      return { ok: false, reason: 'already_harvested', regrowDay: existing.regrowDay };
+    }
+    const regrowDay = checkDay + (rock.regrowDays || 2);
+    rockHarvestedMap.set(rockId, { harvestedDay: checkDay, regrowDay });
+    return {
+      ok: true,
+      nodeId: rockId,
+      nameZh: rock.nameZh,
+      tool: 'pickaxe',
+      drops: rock.drops.map((d) => ({ ...d })),
+      regrowDay,
+    };
+  }
+
+  function advanceRockDay(newDay) {
+    for (const [id, rec] of [...rockHarvestedMap.entries()]) {
+      if (!Number.isFinite(rec?.regrowDay) || newDay >= rec.regrowDay) {
+        rockHarvestedMap.delete(id);
+      }
+    }
+  }
+
+  return {
+    attachRockGlbs,
+    rocks: {
+      getNearbyRocks,
+      mineRock,
+      advanceDay: advanceRockDay,
+      exportHarvestedMap: () => Object.fromEntries(rockHarvestedMap.entries()),
+      hydrateHarvestedMap: (obj = {}, checkDay = 1) => {
+        rockHarvestedMap.clear();
+        for (const [id, rec] of Object.entries(obj || {})) {
+          if (mineableRocksById.has(id) && Number.isFinite(rec?.regrowDay) && checkDay < rec.regrowDay) {
+            rockHarvestedMap.set(id, { ...rec });
+          }
+        }
+      },
+    },
+  };
 }
 
 /**
@@ -333,7 +438,9 @@ export function buildInstancedTreesAndBushes({
       species = rSpec < 0.56 ? 'tree_alder' : rSpec < 0.88 ? 'tree_pine' : 'tree_fir';
     }
 
+    const treeIdx = placedTrees.length;
     placedTrees.push({
+      id: `town_tree_${treeIdx}`,
       x: tx,
       y: ty - 0.08,
       z: tz,
@@ -413,11 +520,42 @@ export function buildInstancedTreesAndBushes({
   glbTreeGroup.name = 'Town_CoastalTreeGLBs';
   inlandVisualGroup.add(glbTreeGroup);
 
+  const treeById = new Map();
+  for (const pt of placedTrees) treeById.set(pt.id, pt);
+  const harvestedTrees = new Map();
+  /** @type {Map<string, { wInst?: THREE.InstancedMesh, fInst?: THREE.InstancedMesh, index: number, spScale: number, pt: object }>} */
+  const glbTreeInstanceMap = new Map();
+
+  function applyTreeVisualState(treeId, chopped) {
+    const ref = glbTreeInstanceMap.get(treeId);
+    if (!ref) return;
+    const { wInst, fInst, index, spScale, pt } = ref;
+    const s = pt.scale * spScale;
+    if (wInst) {
+      dummy.position.set(pt.x, pt.y, pt.z);
+      dummy.rotation.set(0, pt.rotY, 0);
+      // Leave a cozy low wooden tree stump when chopped instead of vanishing abruptly!
+      dummy.scale.set(s, chopped ? s * 0.16 : s, s);
+      dummy.updateMatrix();
+      wInst.setMatrixAt(index, dummy.matrix);
+      wInst.instanceMatrix.needsUpdate = true;
+    }
+    if (fInst) {
+      dummy.position.set(pt.x, chopped ? -200 : pt.y, pt.z);
+      dummy.rotation.set(0, pt.rotY, 0);
+      dummy.scale.setScalar(chopped ? 0.0001 : s);
+      dummy.updateMatrix();
+      fInst.setMatrixAt(index, dummy.matrix);
+      fInst.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function attachTreeGlbs(speciesMap) {
     if (!speciesMap || !Object.keys(speciesMap).length) return false;
     while (glbTreeGroup.children.length > 0) {
       glbTreeGroup.remove(glbTreeGroup.children[0]);
     }
+    glbTreeInstanceMap.clear();
     const availKeys = Object.keys(speciesMap);
     const buckets = new Map();
     for (const k of availKeys) buckets.set(k, []);
@@ -433,16 +571,20 @@ export function buildInstancedTreesAndBushes({
 
       // Subtle per-species world scale tuning so trees harmonize with enlarged v2.1 cottages!
       const spScale = k === 'tree_fir' ? 1.12 : k === 'tree_pine' ? 1.05 : 1.02;
+      let wInst = null;
+      let fInst = null;
 
       if (asset.woodGeo && asset.woodMat) {
-        const wInst = new THREE.InstancedMesh(asset.woodGeo, asset.woodMat, items.length);
+        wInst = new THREE.InstancedMesh(asset.woodGeo, asset.woodMat, items.length);
         wInst.castShadow = true;
         wInst.receiveShadow = true;
         wInst.frustumCulled = false;
         items.forEach((pt, i) => {
+          const isChopped = harvestedTrees.has(pt.id);
+          const s = pt.scale * spScale;
           dummy.position.set(pt.x, pt.y, pt.z);
           dummy.rotation.set(0, pt.rotY, 0);
-          dummy.scale.setScalar(pt.scale * spScale);
+          dummy.scale.set(s, isChopped ? s * 0.16 : s, s);
           dummy.updateMatrix();
           wInst.setMatrixAt(i, dummy.matrix);
         });
@@ -451,14 +593,16 @@ export function buildInstancedTreesAndBushes({
       }
 
       if (asset.foliageGeo && asset.foliageMat) {
-        const fInst = new THREE.InstancedMesh(asset.foliageGeo, asset.foliageMat, items.length);
+        fInst = new THREE.InstancedMesh(asset.foliageGeo, asset.foliageMat, items.length);
         fInst.castShadow = true;
         fInst.receiveShadow = true;
         fInst.frustumCulled = false;
         items.forEach((pt, i) => {
-          dummy.position.set(pt.x, pt.y, pt.z);
+          const isChopped = harvestedTrees.has(pt.id);
+          const s = pt.scale * spScale;
+          dummy.position.set(pt.x, isChopped ? -200 : pt.y, pt.z);
           dummy.rotation.set(0, pt.rotY, 0);
-          dummy.scale.setScalar(pt.scale * spScale);
+          dummy.scale.setScalar(isChopped ? 0.0001 : s);
           dummy.updateMatrix();
           fInst.setMatrixAt(i, dummy.matrix);
           tintCol.setRGB(pt.tintR, pt.tintG, pt.tintB);
@@ -468,10 +612,90 @@ export function buildInstancedTreesAndBushes({
         if (fInst.instanceColor) fInst.instanceColor.needsUpdate = true;
         glbTreeGroup.add(fInst);
       }
+
+      items.forEach((pt, i) => {
+        glbTreeInstanceMap.set(pt.id, { wInst, fInst, index: i, spScale, pt });
+      });
     }
 
     procTreeGroup.visible = false;
     return true;
+  }
+
+  const TREE_SPECIES_ZH = {
+    tree_pine: '海滨松木',
+    tree_fir: '北峰冷杉',
+    tree_alder: '静水阔叶树',
+  };
+
+  function getNearbyTrees(wx, wz, radius = 5.5, checkDay = 1) {
+    const r2 = radius * radius;
+    const out = [];
+    for (const pt of placedTrees) {
+      const rec = harvestedTrees.get(pt.id);
+      if (rec && Number.isFinite(rec.regrowDay) && checkDay < rec.regrowDay) continue;
+      const dx = pt.x - wx;
+      const dz = pt.z - wz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= r2) {
+        out.push({
+          id: pt.id,
+          nodeKind: 'wood',
+          nameZh: TREE_SPECIES_ZH[pt.species] || '海滨树木',
+          tool: 'axe',
+          regrowDays: 3,
+          x: pt.x,
+          y: pt.y + 0.85,
+          z: pt.z,
+          isTownTree: true,
+          drops:
+            pt.species === 'tree_fir'
+              ? [
+                  { itemId: 'wood_log', nameZh: '原木', count: 3 },
+                  { itemId: 'hardwood', nameZh: '硬木', count: 1 },
+                ]
+              : [{ itemId: 'wood_log', nameZh: '原木', count: 3 }],
+          distance: Math.round(Math.sqrt(d2) * 1000) / 1000,
+        });
+      }
+    }
+    out.sort((a, b) => a.distance - b.distance);
+    return out;
+  }
+
+  function chopTree(treeId, checkDay = 1) {
+    const pt = treeById.get(treeId);
+    if (!pt) return { ok: false, reason: 'node_not_found' };
+    const rec = harvestedTrees.get(treeId);
+    if (rec && Number.isFinite(rec.regrowDay) && checkDay < rec.regrowDay) {
+      return { ok: false, reason: 'already_harvested', regrowDay: rec.regrowDay };
+    }
+    const regrowDay = checkDay + 3;
+    harvestedTrees.set(treeId, { harvestedDay: checkDay, regrowDay });
+    applyTreeVisualState(treeId, true);
+    return {
+      ok: true,
+      nodeId: treeId,
+      nameZh: TREE_SPECIES_ZH[pt.species] || '海滨树木',
+      tool: 'axe',
+      drops:
+        pt.species === 'tree_fir'
+          ? [
+              { itemId: 'wood_log', nameZh: '原木', count: 3 },
+              { itemId: 'hardwood', nameZh: '硬木', count: 1 },
+            ]
+          : [{ itemId: 'wood_log', nameZh: '原木', count: 3 }],
+      regrowDay,
+    };
+  }
+
+  function advanceTreeDay(newDay) {
+    for (const [id, rec] of [...harvestedTrees.entries()]) {
+      if (!Number.isFinite(rec?.regrowDay) || newDay >= rec.regrowDay) {
+        harvestedTrees.delete(id);
+        applyTreeVisualState(id, false);
+      }
+    }
   }
 
   // Flowering Bushes (procedural fallback, hot-swaps to GPU-instanced Hydrangea & Coastal Shrub GLBs!)
@@ -628,7 +852,27 @@ export function buildInstancedTreesAndBushes({
     return true;
   }
 
-  return { attachTreeGlbs, attachBushGlbs };
+  return {
+    attachTreeGlbs,
+    attachBushGlbs,
+    trees: {
+      total: placedTrees.length,
+      getNearbyTrees,
+      chopTree,
+      advanceDay: advanceTreeDay,
+      exportHarvestedMap: () => Object.fromEntries(harvestedTrees.entries()),
+      hydrateHarvestedMap: (obj = {}, checkDay = 1) => {
+        harvestedTrees.clear();
+        for (const pt of placedTrees) applyTreeVisualState(pt.id, false);
+        for (const [id, rec] of Object.entries(obj || {})) {
+          if (treeById.has(id) && Number.isFinite(rec?.regrowDay) && checkDay < rec.regrowDay) {
+            harvestedTrees.set(id, { ...rec });
+            applyTreeVisualState(id, true);
+          }
+        }
+      },
+    },
+  };
 }
 
 /**

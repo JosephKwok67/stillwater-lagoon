@@ -174,6 +174,11 @@ export function createPlayerController({
     boat.moorAt(moorLocal, dock.boatMoorYaw);
     gameState.data.mooredDockId = dock.id;
 
+    const inlandDx = disembarkLocal.x - moorLocal.x;
+    const inlandDz = disembarkLocal.z - moorLocal.z;
+    const inlandYaw =
+      Math.hypot(inlandDx, inlandDz) > 0.15 ? Math.atan2(inlandDx, inlandDz) : Math.PI;
+
     transition.active = true;
     transition.toMode = 'walking';
     transition.elapsed = 0;
@@ -181,10 +186,10 @@ export function createPlayerController({
     transition.startPos.copy(worldPos);
     transition.endPos.copy(disembarkLocal);
     transition.startYaw = startYaw;
-    transition.endYaw = Math.PI;
+    transition.endYaw = inlandYaw;
 
     walkerState.pos.copy(disembarkLocal);
-    walkerState.yaw = Math.PI;
+    walkerState.yaw = inlandYaw;
     gameState.setPlayerMode('walking');
 
     if (companion) {

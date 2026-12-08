@@ -307,6 +307,8 @@ function persistBuildChunkDiff(ck) {
       };
       if (ck === CORE_RESOURCE_CHUNK_KEY) {
         nextRec.coreHarvestedNodes = coreResources.exportHarvestedMap();
+        nextRec.townHarvestedTrees = town.trees?.exportHarvestedMap?.() || {};
+        nextRec.townHarvestedRocks = town.rocks?.exportHarvestedMap?.() || {};
       }
       await idbStore.saveChunkDiff(ck, nextRec);
     } catch (err) {
@@ -332,8 +334,16 @@ idbStore
   .then((diffs) => {
     let loadedAny = false;
     for (const rec of diffs || []) {
-      if (rec?.chunkKey === CORE_RESOURCE_CHUNK_KEY && rec.coreHarvestedNodes) {
-        coreResources.hydrateHarvestedMap(rec.coreHarvestedNodes, gameState.data.day);
+      if (rec?.chunkKey === CORE_RESOURCE_CHUNK_KEY) {
+        if (rec.coreHarvestedNodes) {
+          coreResources.hydrateHarvestedMap(rec.coreHarvestedNodes, gameState.data.day);
+        }
+        if (rec.townHarvestedTrees) {
+          town.trees?.hydrateHarvestedMap?.(rec.townHarvestedTrees, gameState.data.day);
+        }
+        if (rec.townHarvestedRocks) {
+          town.rocks?.hydrateHarvestedMap?.(rec.townHarvestedRocks, gameState.data.day);
+        }
       }
       if (rec?.buildDiff && Array.isArray(rec.buildDiff.cells) && rec.buildDiff.cells.length > 0) {
         buildGrid.loadChunkDiff(rec.buildDiff.cx, rec.buildDiff.cz, rec.buildDiff);
@@ -418,7 +428,92 @@ const lightPool = createPointLightPool(scene, { maxActive: QUALITY_PROFILES[acti
 // v3.2 Living Island Ecology Director (strictly observational obs_* fish schools + Wave-1 wildlife; visible in water refraction!)
 const livingEcology = createLivingEcologyDirector(coreWorldGroup, { enabled: true, density: activeQualityKey });
 window.__LIVING_ECOLOGY__ = livingEcology;
-const refractionHiddenObjects = [town.inlandVisualGroup, townNpcs.root, seasonalFX.root];
+// Hide non-underwater inland, outer-chunk & sandbox instanced pools from the offscreen underwater refraction pass
+// (eliminates 50%+ redundant GPU draw calls & prevents frame spikes when approaching new islands!)
+const refractionHiddenObjects = [
+  town.inlandVisualGroup,
+  townNpcs.root,
+  seasonalFX.root,
+  meadow.group,
+  chunkManager.root,
+  buildModeRenderer.root,
+  coreResources.root,
+];
+
+// Lightweight 1-draw-call 3D tool impact particle burst pool (wood chips / stone sparks / soil clods / water droplets)
+const TOOL_FX_COUNT = 24;
+const toolFxGeo = new THREE.OctahedronGeometry(0.085, 0);
+const toolFxMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.08 });
+const toolFxInst = new THREE.InstancedMesh(toolFxGeo, toolFxMat, TOOL_FX_COUNT);
+toolFxInst.name = 'ToolImpactParticleBurst';
+toolFxInst.frustumCulled = false;
+toolFxInst.count = 0;
+scene.add(toolFxInst);
+refractionHiddenObjects.push(toolFxInst);
+const toolFxParticles = [];
+const toolFxDummy = new THREE.Object3D();
+const toolFxColor = new THREE.Color();
+const TOOL_FX_PALETTES = {
+  axe: [0xc89552, 0x8f5d32, 0x67a84f, 0xe8c78a],
+  pickaxe: [0x9ba6b0, 0xd8dfe6, 0xf5cc6b, 0x737d87],
+  hoe: [0x8b6239, 0x6b4a2b, 0x7ab855, 0xa87d4e],
+  bucket: [0x58c7e8, 0x9ae8ff, 0xe8fbff, 0x3ba6cc],
+  hand: [0x9fd066, 0xe3e896, 0x74b358, 0xf2e4a8],
+};
+
+function spawnToolBurst(lx, ly, lz, toolId = 'axe') {
+  const pal = TOOL_FX_PALETTES[toolId] || TOOL_FX_PALETTES.axe;
+  for (let i = 0; i < 8; i++) {
+    if (toolFxParticles.length >= TOOL_FX_COUNT) toolFxParticles.shift();
+    const ang = (i / 8) * Math.PI * 2 + Math.random() * 0.55;
+    const spd = 1.4 + Math.random() * 1.9;
+    toolFxParticles.push({
+      x: lx + (Math.random() - 0.5) * 0.25,
+      y: ly + 0.35 + Math.random() * 0.35,
+      z: lz + (Math.random() - 0.5) * 0.25,
+      vx: Math.cos(ang) * spd,
+      vy: 2.3 + Math.random() * 1.8,
+      vz: Math.sin(ang) * spd,
+      life: 0,
+      maxLife: 0.38 + Math.random() * 0.18,
+      hex: pal[i % pal.length],
+    });
+  }
+}
+
+function updateToolFxParticles(dt) {
+  if (toolFxParticles.length === 0) {
+    if (toolFxInst.count !== 0) toolFxInst.count = 0;
+    return;
+  }
+  const cdt = Math.min(dt, 0.05);
+  let writeIdx = 0;
+  for (let i = 0; i < toolFxParticles.length; i++) {
+    const p = toolFxParticles[i];
+    p.life += cdt;
+    if (p.life >= p.maxLife) continue;
+    p.vy -= 9.5 * cdt;
+    p.x += p.vx * cdt;
+    p.y += p.vy * cdt;
+    p.z += p.vz * cdt;
+    const scale = Math.max(0.05, 1.0 - p.life / p.maxLife) * 1.15;
+    toolFxDummy.position.set(p.x, p.y, p.z);
+    toolFxDummy.rotation.set(p.life * 9, p.life * 7, 0);
+    toolFxDummy.scale.setScalar(scale);
+    toolFxDummy.updateMatrix();
+    toolFxInst.setMatrixAt(writeIdx, toolFxDummy.matrix);
+    toolFxColor.setHex(p.hex);
+    toolFxInst.setColorAt(writeIdx, toolFxColor);
+    toolFxParticles[writeIdx] = p;
+    writeIdx += 1;
+  }
+  toolFxParticles.length = writeIdx;
+  toolFxInst.count = writeIdx;
+  if (writeIdx > 0) {
+    toolFxInst.instanceMatrix.needsUpdate = true;
+    if (toolFxInst.instanceColor) toolFxInst.instanceColor.needsUpdate = true;
+  }
+}
 
 if (gameState.data.playerMode === 'walking') {
   const dock = town.docks.find((d) => d.id === gameState.data.mooredDockId) || town.docks[0];
@@ -1193,7 +1288,15 @@ const photoMode = createLazyPanel(async () => (await import('./core/photoMode.js
   gameState,
   gameClock,
   eventBus,
-  getRefractionHidden: () => [town.inlandVisualGroup, townNpcs.root, meadow.group, seasonalFX.root],
+  getRefractionHidden: () => [
+    town.inlandVisualGroup,
+    townNpcs.root,
+    meadow.group,
+    seasonalFX.root,
+    chunkManager.root,
+    buildModeRenderer.root,
+    coreResources.root,
+  ],
   onRestoreQuality: () => applyQualityPreset(activeQualityKey, false),
   showToast,
 }), panelError);
@@ -1300,10 +1403,45 @@ function findNearbyGatherableResources(wx, wz, radius = 4.4) {
   const list = [];
   if (Math.abs(wx) <= 192 && Math.abs(wz) <= 192) {
     list.push(...coreResources.getNearbyResources(wx, wz, radius, day));
+    if (town.trees) list.push(...town.trees.getNearbyTrees(wx, wz, radius, day));
+    if (town.rocks) list.push(...town.rocks.getNearbyRocks(wx, wz, radius, day));
   }
   list.push(...chunkManager.getNearbyResources(wx, wz, radius, day));
   list.sort((a, b) => (a.distance ?? 99) - (b.distance ?? 99));
   return list;
+}
+
+let pendingGatherTarget = null;
+let pendingBoardBoat = false;
+
+function boardMooredBoatNow() {
+  pendingBoardBoat = false;
+  pendingGatherTarget = null;
+  fishingSystem.cancel();
+  playerController.boardBoat();
+  cameraDirector.setMode('boat');
+}
+
+function handleClickMooredBoat() {
+  if (gameState.data.playerMode !== 'walking' || gameState.data.insideBuildingId || isBusyModalOrSeq()) {
+    return false;
+  }
+  const wp = playerController.walkerState.pos;
+  const distToBoat = Math.hypot(boat.state.pos.x - wp.x, boat.state.pos.z - wp.z);
+  if (distToBoat <= 8.2) {
+    boardMooredBoatNow();
+    return true;
+  }
+  // Walk straight toward the shore edge beside the moored boat and auto-board upon reaching boarding range!
+  pendingGatherTarget = null;
+  pendingBoardBoat = true;
+  const dirX = wp.x - boat.state.pos.x;
+  const dirZ = wp.z - boat.state.pos.z;
+  const len = Math.hypot(dirX, dirZ) || 1;
+  const edgeX = boat.state.pos.x + (dirX / len) * 2.5;
+  const edgeZ = boat.state.pos.z + (dirZ / len) * 2.5;
+  playerController.setMoveTarget(new THREE.Vector3(edgeX, wp.y, edgeZ), distToBoat > 6.5);
+  return true;
 }
 
 function performResourceHarvest(targetNode, toolId) {
@@ -1315,7 +1453,7 @@ function performResourceHarvest(targetNode, toolId) {
   if (!check.ok) {
     if (check.reason === 'wrong_tool') {
       showToast({
-        text: `需要用「${check.requiredToolNameZh}」才能采集「${targetNode.nameZh}」哦！`,
+        text: `需要用「${check.requiredToolNameZh}」才能采集「${targetNode.nameZh}」哦！按数字键 1 伐木斧 / 2 采矿镐切换。`,
         portrait: 'player',
         mood: 'neutral',
       });
@@ -1323,19 +1461,42 @@ function performResourceHarvest(targetNode, toolId) {
     }
     return false;
   }
-  const res = targetNode.isCoreResource
-    ? coreResources.harvestResourceNode(targetNode.id, gameState.data.day)
-    : chunkManager.harvestResourceNode(targetNode.chunkKey, targetNode.id, gameState.data.day);
-  if (!res.ok) return false;
+  let res;
+  if (targetNode.isTownTree && town.trees) {
+    res = town.trees.chopTree(targetNode.id, gameState.data.day);
+  } else if (targetNode.isTownRock && town.rocks) {
+    res = town.rocks.mineRock(targetNode.id, gameState.data.day);
+  } else if (targetNode.isCoreResource) {
+    res = coreResources.harvestResourceNode(targetNode.id, gameState.data.day);
+  } else {
+    res = chunkManager.harvestResourceNode(targetNode.chunkKey, targetNode.id, gameState.data.day);
+  }
+  if (!res || !res.ok) return false;
 
-  if (targetNode.isCoreResource) {
+  if (targetNode.isCoreResource || targetNode.isTownTree || targetNode.isTownRock) {
     persistBuildChunkDiff(CORE_RESOURCE_CHUNK_KEY);
   }
-  const dropList = targetNode.isCoreResource && targetNode.drops?.length ? targetNode.drops : check.drops;
+  const dropList =
+    (targetNode.isCoreResource || targetNode.isTownTree || targetNode.isTownRock) && targetNode.drops?.length
+      ? targetNode.drops
+      : check.drops;
   for (const d of dropList) {
     gameState.addSandboxMaterial(d.itemId, d.count);
   }
-  playerAvatar.triggerInteractPulse();
+
+  // Face the harvested tree/rock, swing the 3D hand tool, burst particles & play crisp SFX!
+  const nodeLoc = floatingOrigin.toLocal(targetNode.x, targetNode.z);
+  const wp = playerController.walkerState.pos;
+  const faceDx = nodeLoc.x - wp.x;
+  const faceDz = nodeLoc.z - wp.z;
+  if (Math.hypot(faceDx, faceDz) > 0.1) {
+    playerController.walkerState.yaw = Math.atan2(faceDx, faceDz);
+  }
+  const swingTool = targetNode.tool === 'hand' ? 'hand' : toolId;
+  playerAvatar.triggerToolSwing(swingTool === 'hand' ? gameState.getActiveTool() : swingTool);
+  spawnToolBurst(nodeLoc.x, targetNode.y ?? wp.y, nodeLoc.z, swingTool);
+  eventBus.emit('tool:swing', { toolId: swingTool, hit: true });
+
   const dropStr = dropList.map((d) => `${d.nameZh || getMaterialSpec(d.itemId)?.nameZh || d.itemId}×${d.count}`).join('、');
   showToast({
     text: `${getToolSpec(toolId)?.icon || '🧺'} 采集【${targetNode.nameZh}】获得 ${dropStr}（${targetNode.regrowDays || 3} 天后再生）！`,
@@ -1401,7 +1562,108 @@ function tryPlantOrHarvestTilledCell(gx, gy, gz) {
   return false;
 }
 
+function triggerOutdoorToolSwing() {
+  if (gameState.data.playerMode !== 'walking' || gameState.data.insideBuildingId || isBusyModalOrSeq()) {
+    return false;
+  }
+  const activeTool = gameState.getActiveTool();
+  if (!activeTool || activeTool === 'fishing_rod') return false;
+
+  const wp = playerController.walkerState.pos;
+  const fwdX = Math.sin(playerController.walkerState.yaw);
+  const fwdZ = Math.cos(playerController.walkerState.yaw);
+  const frontLocalX = wp.x + fwdX * 1.45;
+  const frontLocalZ = wp.z + fwdZ * 1.45;
+  const frontWorld = floatingOrigin.toWorld(frontLocalX, frontLocalZ);
+  const selfWorld = floatingOrigin.toWorld(wp.x, wp.z);
+
+  if (activeTool === 'axe' || activeTool === 'pickaxe') {
+    const candidates = findNearbyGatherableResources(frontWorld.x, frontWorld.z, 3.8);
+    if (candidates.length === 0) {
+      candidates.push(...findNearbyGatherableResources(selfWorld.x, selfWorld.z, 3.4));
+    }
+    const preferred =
+      candidates.find((n) => n.tool === activeTool || n.tool === 'hand') || candidates[0] || null;
+    if (preferred) {
+      return performResourceHarvest(preferred, activeTool);
+    }
+    playerAvatar.triggerToolSwing(activeTool);
+    eventBus.emit('tool:swing', { toolId: activeTool, hit: false });
+    return true;
+  }
+
+  if (activeTool === 'hoe') {
+    const gx = Math.floor(frontWorld.x);
+    const gz = Math.floor(frontWorld.z);
+    const elev = getWorldWalkElevationLocal(frontLocalX, frontLocalZ);
+    const gy = Math.max(0, Math.round(elev));
+    playerAvatar.triggerToolSwing('hoe');
+    if (elev < 0.14) {
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: false });
+      showToast({ text: '只能在干燥的平地草坡上自由开垦田地哦！', portrait: 'player', mood: 'neutral' });
+      return true;
+    }
+    const existingSoil = buildGrid.getPart(gx, gy, gz, 'ground');
+    if (existingSoil && existingSoil.partId === 'tilled_soil') {
+      spawnToolBurst(frontLocalX, elev, frontLocalZ, 'hoe');
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: true });
+      if (tryPlantOrHarvestTilledCell(gx, gy, gz)) return true;
+      showToast({ text: `🌾 (${gx}, ${gz}) 的作物正在生长中，保持润水次日成熟！`, portrait: 'player', mood: 'neutral' });
+      return true;
+    }
+    const res = buildGrid.tillSoil(gx, gy, gz);
+    if (res.ok) {
+      buildModeRenderer.syncGridInstances(true);
+      persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
+      spawnToolBurst(frontLocalX, elev, frontLocalZ, 'hoe');
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: true });
+      showToast({
+        text: `🌾 已在脚前 (${gx}, ${gz}) 自由开垦一块 1m 田地！再按一次 Space 即可播种。`,
+        portrait: 'player',
+        mood: 'happy',
+      });
+    } else {
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: false });
+    }
+    return true;
+  }
+
+  if (activeTool === 'bucket') {
+    const gx = Math.floor(frontWorld.x);
+    const gz = Math.floor(frontWorld.z);
+    const elev = getWorldWalkElevationLocal(frontLocalX, frontLocalZ);
+    const gy = Math.max(0, Math.round(elev));
+    playerAvatar.triggerToolSwing('bucket');
+    const cell = buildGrid.getPart(gx, gy, gz, 'ground');
+    if (cell && cell.partId === 'tilled_soil') {
+      const res = buildGrid.waterSoil(gx, gy, gz, { waterType: 'freshwater', day: gameState.data.day });
+      if (res.ok) {
+        buildModeRenderer.syncGridInstances(true);
+        persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
+        spawnToolBurst(frontLocalX, elev, frontLocalZ, 'bucket');
+        eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
+        showToast({ text: `💧 已用山泉淡水润湿 (${gx}, ${gz}) 田地！`, portrait: 'player', mood: 'happy' });
+        return true;
+      }
+    }
+    if (elev <= 0.22) {
+      gameState.addSandboxMaterial('water_sea', 1);
+      spawnToolBurst(frontLocalX, Math.max(0.05, elev), frontLocalZ, 'bucket');
+      eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
+      showToast({ text: '🪣 盛起一桶碧蓝海水（提示：海水不能浇田，需山泉淡水哦）！', portrait: 'player', mood: 'neutral' });
+      return true;
+    }
+    spawnToolBurst(frontLocalX, Math.max(0.2, elev), frontLocalZ, 'bucket');
+    eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
+    return true;
+  }
+
+  return false;
+}
+
 function handleOutdoorHandToolClick({ localPos }) {
+  pendingBoardBoat = false;
+  pendingGatherTarget = null;
   const activeTool = gameState.getActiveTool();
   if (!activeTool) return false;
 
@@ -1412,13 +1674,30 @@ function handleOutdoorHandToolClick({ localPos }) {
   const gy = Math.max(0, Math.round(localPos.y));
   const gz = Math.floor(wPos.z);
 
-  // Hand-forageable wild patches (flax / honey / shells / seaweed) work with ANY tool on discrete click!
-  if (distToPlayer <= 6.8) {
-    const nearby = findNearbyGatherableResources(wPos.x, wPos.z, 4.2);
-    if (nearby.length > 0) {
-      const targetNode = nearby[0];
-      if (targetNode.tool === 'hand' || activeTool === 'axe' || activeTool === 'pickaxe') {
+  // Check if player clicked on/near ANY gatherable tree, bamboo, stone, ore, or wild flax!
+  const nearby = findNearbyGatherableResources(wPos.x, wPos.z, 3.8);
+  if (nearby.length > 0) {
+    const targetNode =
+      nearby.find((n) => n.tool === activeTool || n.tool === 'hand') || nearby[0];
+    const wantsToolAction =
+      targetNode.tool === 'hand' ||
+      activeTool === 'axe' ||
+      activeTool === 'pickaxe';
+    if (wantsToolAction) {
+      const nodeLoc = floatingOrigin.toLocal(targetNode.x, targetNode.z);
+      const distPlayerToNode = Math.hypot(nodeLoc.x - pPos.x, nodeLoc.z - pPos.z);
+      if (distPlayerToNode <= 5.2) {
         if (performResourceHarvest(targetNode, activeTool)) return true;
+      } else if (distPlayerToNode <= 22.0) {
+        // Walk straight up to the clicked tree/rock and automatically chop/mine on arrival!
+        pendingGatherTarget = { node: targetNode, toolId: activeTool };
+        const vx = pPos.x - nodeLoc.x;
+        const vz = pPos.z - nodeLoc.z;
+        const vl = Math.hypot(vx, vz) || 1;
+        const standX = nodeLoc.x + (vx / vl) * 1.65;
+        const standZ = nodeLoc.z + (vz / vl) * 1.65;
+        playerController.setMoveTarget(new THREE.Vector3(standX, localPos.y, standZ), distPlayerToNode > 6.5);
+        return true;
       }
     }
   }
@@ -1427,12 +1706,16 @@ function handleOutdoorHandToolClick({ localPos }) {
 
   if (activeTool === 'hoe') {
     if (distToPlayer > 5.4) return false;
+    playerAvatar.triggerToolSwing('hoe');
     if (localPos.y < 0.14) {
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: false });
       showToast({ text: '只能在干燥的平地草坡上自由开垦田地哦！', portrait: 'player', mood: 'neutral' });
       return true;
     }
     const existingSoil = buildGrid.getPart(gx, gy, gz, 'ground');
     if (existingSoil && existingSoil.partId === 'tilled_soil') {
+      spawnToolBurst(localPos.x, localPos.y, localPos.z, 'hoe');
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: true });
       if (tryPlantOrHarvestTilledCell(gx, gy, gz)) return true;
       showToast({ text: `🌾 (${gx}, ${gz}) 的作物正在生长中，保持润水次日成熟！`, portrait: 'player', mood: 'neutral' });
       return true;
@@ -1441,7 +1724,8 @@ function handleOutdoorHandToolClick({ localPos }) {
     if (res.ok) {
       buildModeRenderer.syncGridInstances(true);
       persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
-      playerAvatar.triggerInteractPulse();
+      spawnToolBurst(localPos.x, localPos.y, localPos.z, 'hoe');
+      eventBus.emit('tool:swing', { toolId: 'hoe', hit: true });
       showToast({
         text: `🌾 已在 (${gx}, ${gz}) 自由开垦一块 1m 田地！再点一次即可播种，或按 C 接竹筒水渠自动润田。`,
         portrait: 'player',
@@ -1454,20 +1738,23 @@ function handleOutdoorHandToolClick({ localPos }) {
 
   if (activeTool === 'bucket') {
     if (distToPlayer > 5.4) return false;
+    playerAvatar.triggerToolSwing('bucket');
     const cell = buildGrid.getPart(gx, gy, gz, 'ground');
     if (cell && cell.partId === 'tilled_soil') {
       const res = buildGrid.waterSoil(gx, gy, gz, { waterType: 'freshwater', day: gameState.data.day });
       if (res.ok) {
         buildModeRenderer.syncGridInstances(true);
         persistBuildChunkDiff(buildGrid.chunkKeyFromWorld(gx, gz));
-        playerAvatar.triggerInteractPulse();
+        spawnToolBurst(localPos.x, localPos.y, localPos.z, 'bucket');
+        eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
         showToast({ text: `💧 已用山泉淡水润湿 (${gx}, ${gz}) 田地！`, portrait: 'player', mood: 'happy' });
         return true;
       }
     }
-    if (localPos.y <= 0.18) {
+    if (localPos.y <= 0.22) {
       gameState.addSandboxMaterial('water_sea', 1);
-      playerAvatar.triggerInteractPulse();
+      spawnToolBurst(localPos.x, Math.max(0.05, localPos.y), localPos.z, 'bucket');
+      eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
       showToast({ text: '🪣 盛起一桶碧蓝海水（提示：海水不能浇田，需山泉淡水哦）！', portrait: 'player', mood: 'neutral' });
       return true;
     }
@@ -1504,6 +1791,7 @@ const clickToMove = createClickToMoveController({
   isWalkableAt: isWorldWalkableLocal,
   getExtraDocks: () => chunkManager.getActiveOuterDocks(),
   onHandToolClick: handleOutdoorHandToolClick,
+  onClickMooredBoat: handleClickMooredBoat,
 });
 
 const touchControls = createTouchControls({
@@ -1650,6 +1938,26 @@ const SANDBOX_SEED_SHORT = {
   seed_moonberry: '月莓',
 };
 
+const TOOL_ACTION_LABELS = {
+  axe: '🪓 挥斧伐木 <em>SPACE</em>',
+  pickaxe: '⛏️ 挥镐采矿 <em>SPACE</em>',
+  hoe: '🌾 挥锄开垦 <em>SPACE</em>',
+  bucket: '🪣 水桶浇水 <em>SPACE</em>',
+  fishing_rod: '蓄力抛竿 <em>SPACE</em>',
+};
+
+function syncPrimaryActionButtonLabel() {
+  if (!btnCastLabel || fishingSystem.isActive()) return;
+  const walkingOutdoors =
+    gameState.data.playerMode === 'walking' && !gameState.data.insideBuildingId;
+  const activeId = gameState.getActiveTool();
+  if (walkingOutdoors && TOOL_ACTION_LABELS[activeId]) {
+    btnCastLabel.innerHTML = TOOL_ACTION_LABELS[activeId];
+  } else {
+    btnCastLabel.innerHTML = '蓄力抛竿 <em>SPACE</em>';
+  }
+}
+
 function syncHandToolBarVisibility() {
   if (!handToolBarEl) return;
   const showBar =
@@ -1659,6 +1967,11 @@ function syncHandToolBarVisibility() {
     !loadingCurtain.isVisible() &&
     cameraDirector.state.mode !== 'aquarium';
   handToolBarEl.classList.toggle('hidden', !showBar);
+  playerAvatar.setActiveHandTool(
+    gameState.getActiveTool(),
+    gameState.data.playerMode === 'walking' && !gameState.data.insideBuildingId
+  );
+  syncPrimaryActionButtonLabel();
 }
 
 function syncHandToolBarUI() {
@@ -1685,7 +1998,17 @@ function selectHandTool(toolId, notify = false) {
   gameState.setActiveTool(spec.id);
   syncHandToolBarUI();
   if (notify && gameState.data.playerMode === 'walking' && !gameState.data.insideBuildingId) {
-    showToast({ text: `${spec.icon} 已切换手持工具：【${spec.nameZh}】`, portrait: 'player', mood: 'neutral' });
+    const useTip =
+      spec.id === 'axe'
+        ? '点击树木/竹丛或按 Space 挥斧伐木'
+        : spec.id === 'pickaxe'
+          ? '点击礁石/矿脉或按 Space 挥镐采矿'
+          : spec.id === 'hoe'
+            ? '点击草地或按 Space 开垦自由田地'
+            : spec.id === 'bucket'
+              ? '点击田地浇水或水边打水（按 Space 也可使用）'
+              : '按住 Space 蓄力抛竿垂钓';
+    showToast({ text: `${spec.icon} 已手持【${spec.nameZh}】——${useTip}！`, portrait: 'player', mood: 'neutral' });
   }
 }
 
@@ -1873,6 +2196,9 @@ for (const dock of town.docks) {
 
 // Dynamic outer-island wooden dock & dry-beach disembark (Pinewave, Whitecliff & ALL procedural islands!)
 let activeOuterDockCache = null;
+let lastOuterDockScanMs = -999;
+let lastOuterDockX = 1e9;
+let lastOuterDockZ = 1e9;
 const outerDockTmpPos = new THREE.Vector3();
 function resolveNearestOuterLanding() {
   const boatLocal = boat.state.pos;
@@ -1905,7 +2231,14 @@ interactionSystem.register({
       activeOuterDockCache = null;
       return false;
     }
-    activeOuterDockCache = resolveNearestOuterLanding();
+    const now = performance.now();
+    const bp = boat.state.pos;
+    if (now - lastOuterDockScanMs >= 100 || Math.hypot(bp.x - lastOuterDockX, bp.z - lastOuterDockZ) > 0.6) {
+      lastOuterDockScanMs = now;
+      lastOuterDockX = bp.x;
+      lastOuterDockZ = bp.z;
+      activeOuterDockCache = resolveNearestOuterLanding();
+    }
     return Boolean(activeOuterDockCache);
   },
   getPosition: () => {
@@ -1919,6 +2252,7 @@ interactionSystem.register({
   onInteract: () => {
     const landing = activeOuterDockCache || resolveNearestOuterLanding();
     if (!landing) return;
+    lastOuterDockScanMs = -999;
     fishingSystem.cancel();
     playerController.disembarkAtDock(landing);
     cameraDirector.setMode('walking');
@@ -1927,6 +2261,7 @@ interactionSystem.register({
 
 // Dynamic Whitecliff Blacksmith Lao Tong Foundry `[E]` on Whitecliff Quarry Isle!
 let activeOuterForgeCache = null;
+let lastOuterForgeScanMs = -999;
 const outerForgeTmpPos = new THREE.Vector3();
 function resolveNearestOuterForge() {
   const lms = chunkManager.getActiveOuterLandmarks();
@@ -1954,7 +2289,11 @@ interactionSystem.register({
       activeOuterForgeCache = null;
       return false;
     }
-    activeOuterForgeCache = resolveNearestOuterForge();
+    const now = performance.now();
+    if (now - lastOuterForgeScanMs >= 120) {
+      lastOuterForgeScanMs = now;
+      activeOuterForgeCache = resolveNearestOuterForge();
+    }
     return Boolean(activeOuterForgeCache);
   },
   getPosition: () => {
@@ -1972,7 +2311,7 @@ interactionSystem.register({
 interactionSystem.register({
   id: 'ship_unload_cargo',
   modes: ['walking'],
-  radius: 3.6,
+  radius: 7.2,
   priority: 4,
   promptYOffset: 1.65,
   getPosition: () => boat.state.pos,
@@ -1996,6 +2335,7 @@ interactionSystem.register({
 
 // Dynamic Walking-Mode `[E]` Interaction for Placed Contraptions (Collect Chest / Sluice / Pump / Shipyard Pad / Free Farm)
 let activeSandboxInteract = null;
+let lastSandboxInteractScanMs = -999;
 const sandboxInteractTmpPos = new THREE.Vector3();
 interactionSystem.register({
   id: 'sandbox_contraption_interact',
@@ -2008,9 +2348,13 @@ interactionSystem.register({
       activeSandboxInteract = null;
       return false;
     }
-    const wp = playerController.walkerState.pos;
-    const world = floatingOrigin.toWorld(wp.x, wp.z);
-    activeSandboxInteract = buildGrid.findNearestInteractiveCell(world.x, world.z, 2.85);
+    const now = performance.now();
+    if (now - lastSandboxInteractScanMs >= 100) {
+      lastSandboxInteractScanMs = now;
+      const wp = playerController.walkerState.pos;
+      const world = floatingOrigin.toWorld(wp.x, wp.z);
+      activeSandboxInteract = buildGrid.findNearestInteractiveCell(world.x, world.z, 2.85);
+    }
     return Boolean(activeSandboxInteract);
   },
   getPosition: () => {
@@ -2105,11 +2449,14 @@ interactionSystem.register({
 
 // Dynamic Walking-Mode `[E]` Gathering for Nearest Resource Node (Stillwater Bay & ALL Outer Islands!)
 let activeResourceNodeCache = null;
+let lastResourceNodeScanMs = -999;
+let lastResScanX = 1e9;
+let lastResScanZ = 1e9;
 const resourceNodeTmpPos = new THREE.Vector3();
 interactionSystem.register({
   id: 'gather_nearest_resource',
   modes: ['walking'],
-  radius: 3.4,
+  radius: 3.8,
   priority: 2,
   promptYOffset: 1.25,
   canInteract: () => {
@@ -2117,10 +2464,16 @@ interactionSystem.register({
       activeResourceNodeCache = null;
       return false;
     }
+    const now = performance.now();
     const wp = playerController.walkerState.pos;
-    const world = floatingOrigin.toWorld(wp.x, wp.z);
-    const list = findNearbyGatherableResources(world.x, world.z, 3.3);
-    activeResourceNodeCache = list[0] || null;
+    if (now - lastResourceNodeScanMs >= 100 || Math.hypot(wp.x - lastResScanX, wp.z - lastResScanZ) > 0.35) {
+      lastResourceNodeScanMs = now;
+      lastResScanX = wp.x;
+      lastResScanZ = wp.z;
+      const world = floatingOrigin.toWorld(wp.x, wp.z);
+      const list = findNearbyGatherableResources(world.x, world.z, 3.6);
+      activeResourceNodeCache = list[0] || null;
+    }
     return Boolean(activeResourceNodeCache);
   },
   getPosition: () => {
@@ -2138,7 +2491,8 @@ interactionSystem.register({
   onInteract: () => {
     const n = activeResourceNodeCache;
     if (!n) return;
-    // Automatically use the right owned starter tool (`axe`/`pickaxe`) when pressing E for effortless hands-on gathering!
+    lastResourceNodeScanMs = -999;
+    // Automatically equip the matching 3D tool (`axe`/`pickaxe`) when pressing E for effortless hands-on gathering!
     const useTool = n.tool === 'axe' || n.tool === 'pickaxe' ? n.tool : gameState.getActiveTool();
     if (n.tool === 'axe' || n.tool === 'pickaxe') selectHandTool(n.tool, false);
     performResourceHarvest(n, useTool);
@@ -2165,17 +2519,13 @@ if (artisanBldg?.worldAnchors?.workbench || artisanBldg?.doorWorldPos) {
 interactionSystem.register({
   id: 'board_boat',
   modes: ['walking'],
-  radius: 3.6,
+  radius: 8.2,
   priority: 3,
-  promptYOffset: 1.15,
+  promptYOffset: 1.25,
   getPosition: () => boat.state.pos,
   canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
-  getLabel: () => '登船出海',
-  onInteract: () => {
-    fishingSystem.cancel();
-    playerController.boardBoat();
-    cameraDirector.setMode('boat');
-  },
+  getLabel: () => '登船出海（也可直接点击小船）',
+  onInteract: () => boardMooredBoatNow(),
 });
 
 for (const b of town.enterableBuildings) {
@@ -2532,7 +2882,7 @@ eventBus.on('fishing:stateChanged', ({ phase, spec }) => {
     biteAlertEl?.classList.add('hidden');
     reelHudEl?.classList.add('hidden');
     catchModalEl?.classList.add('hidden');
-    if (btnCastLabel) btnCastLabel.innerHTML = '蓄力抛竿 <em>SPACE</em>';
+    syncPrimaryActionButtonLabel();
   } else if (phase === 'charging') {
     if (btnCastLabel) btnCastLabel.innerHTML = '松开抛竿！ <em>SPACE</em>';
   } else if (phase === 'waiting') {
@@ -2623,6 +2973,7 @@ biteAlertEl?.addEventListener('click', () => fishingSystem.onActionDown(water.ad
 btnCastAction?.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (dialogueSystem.isOpen() || uiModals.isShopOpen() || sleepSequence.isOpen()) return;
+  if (!fishingSystem.isActive() && triggerOutdoorToolSwing()) return;
   fishingSystem.onActionDown(water.addRipple);
 });
 window.addEventListener('pointerup', () => fishingSystem.onActionUp());
@@ -2974,11 +3325,14 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyF') {
     if (cameraDirector.state.mode === 'aquarium') return;
     e.preventDefault();
+    if (!fishingSystem.isActive() && triggerOutdoorToolSwing()) return;
     fishingSystem.onActionDown(water.addRipple);
     return;
   }
 
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    pendingBoardBoat = false;
+    pendingGatherTarget = null;
     if (cameraDirector.state.mode === 'town' || cameraDirector.state.mode === 'fish') {
       cameraDirector.setMode(
         gameState.data.insideBuildingId ? 'indoor' : gameState.data.playerMode === 'walking' ? 'walking' : 'boat'
@@ -3067,6 +3421,8 @@ eventBus.on('day:started', ({ day, calendarContext } = {}) => {
   });
   chunkManager.advanceDay(day || gameState.data.day);
   coreResources.advanceDay(day || gameState.data.day);
+  town.trees?.advanceDay?.(day || gameState.data.day);
+  town.rocks?.advanceDay?.(day || gameState.data.day);
   persistBuildChunkDiff(CORE_RESOURCE_CHUNK_KEY);
   buildModeRenderer.syncGridInstances(true);
 });
@@ -3526,6 +3882,32 @@ function renderFrame(dt, elapsed) {
 
   playerController.getActorWorldPos(actorPosTmp);
   clickToMove.update(dt, elapsed);
+  updateToolFxParticles(dt);
+
+  // Auto-complete walk-up chop/mine or walk-up boat boarding cleanly upon arrival!
+  if (isWalking && !inputLocked && !fishingActive) {
+    const wp = playerController.walkerState.pos;
+    if (pendingBoardBoat) {
+      const distB = Math.hypot(boat.state.pos.x - wp.x, boat.state.pos.z - wp.z);
+      if (distB <= 7.6) {
+        boardMooredBoatNow();
+      } else if (!playerController.getMoveTarget()) {
+        pendingBoardBoat = false;
+      }
+    } else if (pendingGatherTarget) {
+      const nLoc = floatingOrigin.toLocal(pendingGatherTarget.node.x, pendingGatherTarget.node.z);
+      const distN = Math.hypot(nLoc.x - wp.x, nLoc.z - wp.z);
+      if (distN <= 3.8) {
+        const tgt = pendingGatherTarget;
+        pendingGatherTarget = null;
+        playerController.clearMoveTarget();
+        performResourceHarvest(tgt.node, tgt.toolId);
+      } else if (!playerController.getMoveTarget()) {
+        pendingGatherTarget = null;
+      }
+    }
+  }
+
   townNpcs.update(dt, elapsed, actorPosTmp, gameState.data.clock.minuteOfDay);
   plazaDecor?.updateNight(atmosphere.state.nightGlow);
 
@@ -3555,6 +3937,8 @@ function renderFrame(dt, elapsed) {
   }
 
   chunkSyncTimer -= dt;
+  // Time-sliced chunk mounting (max 2 closest chunks/frame -> eliminates 300ms burst spikes!)
+  chunkManager.flushMountQueue(2, actorWorld.x, actorWorld.z);
   if (chunkSyncTimer <= 0) {
     chunkSyncTimer = 0.25;
     chunkManager.update(actorWorld.x, actorWorld.z, gameState.data.day);
@@ -3745,6 +4129,14 @@ window.__YOISLAND__ = {
   getSimStats: () => simScheduler.getStats(),
   getRenderStats: () => buildModeRenderer.getRenderStats(),
   getCoreResources: () => coreResources.getCounts(),
+  getTownTreesCount: () => town.trees?.total || 0,
+  getHandToolVisual: () => ({
+    activeTool: gameState.getActiveTool(),
+    avatarTool: playerAvatar.activeHandToolId,
+    visible: playerAvatar.isHandToolVisible,
+  }),
+  swingActiveTool: () => triggerOutdoorToolSwing(),
+  getLightPoolStats: () => lightPool.getStats(),
   getActiveOuterDocks: () => chunkManager.getActiveOuterDocks(),
   getMiddleRingLayout: () => chunkManager.layout.islands.map((i) => ({ id: i.id, nameZh: i.nameZh, x: i.x, z: i.z })),
   whenChunksIdle: () => chunkManager.whenIdle(),

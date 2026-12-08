@@ -314,6 +314,8 @@ export function createBuildModeRenderer({
   let lastItemCount = -1;
   let lastSailCount = -1;
   let lastSpringCount = -1;
+  let lastSpringSliceY = undefined;
+  let waterSyncAccum = 1;
 
   function setBuildModeActive(active, { focusX = 0, focusY = 0, focusZ = 0 } = {}) {
     buildModeActive = Boolean(active);
@@ -453,11 +455,12 @@ export function createBuildModeRenderer({
   }
 
   function syncSpringMarkers() {
-    if (!waterSim?.naturalSources) {
-      if (lastSpringCount !== 0) {
-        springInstancedMesh.count = 0;
-        lastSpringCount = 0;
-      }
+    const curSize = waterSim?.naturalSources ? waterSim.naturalSources.size : 0;
+    if (curSize === lastSpringCount && lastSpringSliceY === sliceY) return;
+    lastSpringSliceY = sliceY;
+    if (!waterSim?.naturalSources || curSize === 0) {
+      springInstancedMesh.count = 0;
+      lastSpringCount = 0;
       return;
     }
     let idx = 0;
@@ -471,10 +474,9 @@ export function createBuildModeRenderer({
       springInstancedMesh.setMatrixAt(idx, dummy.matrix);
       idx += 1;
     }
-    if (idx === 0 && lastSpringCount === 0) return;
     springInstancedMesh.count = idx;
     springInstancedMesh.instanceMatrix.needsUpdate = true;
-    lastSpringCount = idx;
+    lastSpringCount = curSize;
   }
 
   function syncWaterStrips() {
@@ -572,7 +574,11 @@ export function createBuildModeRenderer({
   function update(dt = 0.016, elapsedTime = 0, { windSpeed = 1.0 } = {}) {
     syncGridInstances(false);
     syncSpringMarkers();
-    syncWaterStrips();
+    waterSyncAccum += Math.min(dt, 0.1);
+    if (waterSyncAccum >= 0.25) {
+      waterSyncAccum = 0;
+      syncWaterStrips();
+    }
     syncItemEntities(elapsedTime);
     syncWindmillSails(dt, windSpeed);
 

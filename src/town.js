@@ -1144,6 +1144,9 @@ export function buildLakesideTown(scene) {
       return foliageSystem.attachTreeGlbs(speciesMap);
     },
 
+    trees: foliageSystem.trees,
+    rocks: rockSystem.rocks,
+
     attachRockGlbs(rockMap) {
       return rockSystem.attachRockGlbs(rockMap);
     },
@@ -1470,31 +1473,19 @@ export function buildLakesideTown(scene) {
         }
 
         const baseRoofY = b.roofBaseY ?? 0;
+        // Zero-recompile roof cutaway: smoothly lift & hide the roof group WITHOUT ever toggling
+        // `m.transparent` or `m.needsUpdate = true` (eliminating building-entry shader stutter!)
         if (b.roofFade < 0.015) {
           b.roofCutawayGroup.visible = true;
           b.roofCutawayGroup.position.y = baseRoofY;
-          for (const m of b.cutawayMaterials) {
-            if (m.transparent) {
-              m.transparent = false;
-              m.opacity = 1;
-              m.depthWrite = true;
-              m.needsUpdate = true;
-            }
-          }
-        } else if (b.roofFade > 0.96) {
+          b.roofCutawayGroup.scale.setScalar(1);
+        } else if (b.roofFade > 0.42) {
           b.roofCutawayGroup.visible = false;
         } else {
           b.roofCutawayGroup.visible = true;
-          b.roofCutawayGroup.position.y = baseRoofY + b.roofFade * 0.48;
-          const op = clamp(1.0 - b.roofFade, 0, 1);
-          for (const m of b.cutawayMaterials) {
-            if (!m.transparent) {
-              m.transparent = true;
-              m.depthWrite = false;
-              m.needsUpdate = true;
-            }
-            m.opacity = op;
-          }
+          const liftT = b.roofFade / 0.42;
+          b.roofCutawayGroup.position.y = baseRoofY + liftT * 0.55;
+          b.roofCutawayGroup.scale.setScalar(1 - liftT * 0.08);
         }
 
         if (b.aquarium) {

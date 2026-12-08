@@ -415,6 +415,8 @@ export class ChunkManager {
 
     /** @type {Map<string, object>} key -> loaded chunk entry */
     this._chunks = new Map();
+    /** @type {Map<string, object>} key -> worker-generated chunk awaiting time-sliced mount */
+    this._mountQueue = new Map();
     /** @type {Map<string, object>} key -> sparse chunk diff */
     this._chunkDiffs = new Map();
     /** @type {Set<string>} currently desired chunk keys in 5x5 window */
@@ -484,8 +486,10 @@ export class ChunkManager {
 
         if (msg.type === 'generated' && msg.chunk) {
           this._stats.lastGenMs = Number(msg.durationMs) || 0;
-          if (this._desiredKeys.has(msg.chunk.chunkKey) && !this._chunks.has(msg.chunk.chunkKey)) {
-            this._mountChunk(msg.chunk);
+          const ck = msg.chunk.chunkKey;
+          if (this._desiredKeys.has(ck) && !this._chunks.has(ck)) {
+            // Queue for smooth time-sliced mounting (max 2 chunks/frame) to prevent 300ms burst spikes!
+            this._mountQueue.set(ck, msg.chunk);
           }
           pending.resolve(msg.chunk);
         } else {
@@ -511,9 +515,43 @@ export class ChunkManager {
   }
 
   /**
-   * Awaits all in-flight worker chunk generations and idbStore persistence ops.
+   * Time-sliced chunk mounting (default max 2 chunks/frame, closest chunks first)
+   * so sailing across chunk boundaries or rebasing never causes synchronous frame spikes.
+   */
+  flushMountQueue(maxPerFrame = 2, focusWx = null, focusWz = null) {
+    if (this._mountQueue.size === 0) return 0;
+    const cap = Number.isFinite(maxPerFrame) ? Math.max(1, Math.floor(maxPerFrame)) : Infinity;
+    let keys = [...this._mountQueue.keys()];
+    if (Number.isFinite(focusWx) && Number.isFinite(focusWz) && keys.length > 1) {
+      keys.sort((ka, kb) => {
+        const da = this._mountQueue.get(ka);
+        const db = this._mountQueue.get(kb);
+        const distA = Math.hypot((da?.worldOriginX ?? 0) - focusWx, (da?.worldOriginZ ?? 0) - focusWz);
+        const distB = Math.hypot((db?.worldOriginX ?? 0) - focusWx, (db?.worldOriginZ ?? 0) - focusWz);
+        return distA - distB;
+      });
+    }
+    let mounted = 0;
+    for (const key of keys) {
+      if (mounted >= cap) break;
+      const data = this._mountQueue.get(key);
+      this._mountQueue.delete(key);
+      if (!data || !this._desiredKeys.has(key) || this._chunks.has(key)) continue;
+      this._mountChunk(data);
+      mounted += 1;
+    }
+    return mounted;
+  }
+
+  /**
+   * Awaits all in-flight worker chunk generations and idbStore persistence ops,
+   * then flushes any queued chunk mounts deterministically.
    */
   async whenIdle() {
+    while (this._pendingAsyncTasks.size > 0) {
+      await Promise.allSettled([...this._pendingAsyncTasks]);
+    }
+    this.flushMountQueue(Infinity);
     while (this._pendingAsyncTasks.size > 0) {
       await Promise.allSettled([...this._pendingAsyncTasks]);
     }
@@ -569,7 +607,10 @@ export class ChunkManager {
 
     this._desiredKeys = nextDesired;
 
-    // 1. Unload & dispose chunks outside the active 5x5 window
+    // 1. Unload & dispose chunks outside the active 5x5 window (also prune stale mountQueue entries)
+    for (const qKey of [...this._mountQueue.keys()]) {
+      if (!nextDesired.has(qKey)) this._mountQueue.delete(qKey);
+    }
     let unloadedCount = 0;
     for (const existingKey of [...this._chunks.keys()]) {
       if (!nextDesired.has(existingKey)) {
@@ -581,7 +622,7 @@ export class ChunkManager {
     // 2. Load missing chunks inside the active 5x5 window
     let loadedCount = 0;
     for (const key of nextDesired) {
-      if (this._chunks.has(key)) continue;
+      if (this._chunks.has(key) || this._mountQueue.has(key)) continue;
       const [sx, sz] = key.split(',');
       const cx = Number(sx);
       const cz = Number(sz);
@@ -1037,7 +1078,22 @@ export class ChunkManager {
               getBiomeDef(chunkEntry?.data?.biomeId)?.nameZh ||
               '远海无人岛';
             const landLocal = this.floatingOrigin.toLocal(tx, tz);
-            const boatLocal = this.floatingOrigin.toLocal(wx, wz);
+            // Moor neatly in the shallow surf 2.2m–3.4m seaward of the dry beach spot so re-boarding is ALWAYS effortless!
+            const outLen = Math.hypot(wx - tx, wz - tz) || 1;
+            const seaDirX = (wx - tx) / outLen;
+            const seaDirZ = (wz - tz) / outLen;
+            let moorWorldX = tx + seaDirX * 2.6;
+            let moorWorldZ = tz + seaDirZ * 2.6;
+            for (let mStep = 1.8; mStep <= 3.6; mStep += 0.45) {
+              const candX = tx + seaDirX * mStep;
+              const candZ = tz + seaDirZ * mStep;
+              if (this.getWorldElevationAt(candX, candZ) <= -0.16) {
+                moorWorldX = candX;
+                moorWorldZ = candZ;
+                break;
+              }
+            }
+            const boatLocal = this.floatingOrigin.toLocal(moorWorldX, moorWorldZ);
             best = {
               id: `outer_beach_${tc.chunkKey}`,
               islandId: chunkEntry?.data?.middleIslandId || chunkEntry?.data?.biomeId || tc.chunkKey,

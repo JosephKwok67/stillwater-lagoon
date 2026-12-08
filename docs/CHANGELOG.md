@@ -4,6 +4,18 @@
 
 ---
 
+## [v4.0.1-beta] - 2026-12-08（实机试玩急修：全 5 款 3D 手持工具模型与真实挥砍/砍树留桩 · 外岛沙滩/码头一键重登船 · 根治场景切换与航行着色器卡顿）
+- **真实 3D 手持工具模型、挥动动画与静水湾全岛砍树/采矿闭环（`src/player.js`、`src/town/foliageAndProps.js`、`src/town.js`、`src/sandbox/coreResources.js`、`src/audio/sfxMap.js`、`src/main.js`）**：
+  - 在主角右手挂点（同步绑定 `player.glb` `Rig_ArmR` 手掌与回退骨架）实装 **伐木斧（`1`）/ 采矿镐（`2`）/ 开垦锄（`3`）/ 雪松木水桶（`4`）/ 海钓竿（`5`）** 5 套水粉 3D 手持工具模型，按 `1–5` 或点底部工具栏即刻真实拿在手上；新增三段式挥斧/挥镐/挥锄/泼水动画、1-Draw-Call 3D 飞溅木屑/石火/泥土/水花粒子与 WebAudio 挥砍/敲石/掘土/溅水拟声音效；
+  - 将静水湾全岛 **172–430 棵 Blender 5.3 吉卜力手绘树**（砍伐后留下矮木桩、3 天自然再生并写入 `0,0` 差分存档）与全部 **海岸礁石 / 灯塔崖矿岩** 纳入可交互资源池，并将原生 `core_wood` 升级为三段叠木海岸原木堆（零塑料几何锥）；
+  - 步行户外支持三种零门槛使用方式：**左键点击树木/礁石自动走近砍采**、**`Space / F` 或点击底部同步变身的红键（`🪓 挥斧伐木 / ⛏️ 挥镐采矿 / 🌾 挥锄开垦 / 🪣 水桶浇水`）直接挥动**，以及靠近按 **`E`** 自动换工具采集。
+- **外海岛屿沙滩/码头重登船 Bug 根治（`src/world/chunks/ChunkManager.js`、`src/core/clickToMove.js`、`src/core/playerController.js`、`src/main.js`）**：
+  - `findNearestBeachLanding` 靠泊点自动收紧至距干沙滩 `2.2m–3.4m` 浅水带，避免小船停在深海沟导致玩家够不到；将 `board_boat` 交互半径由 `3.6m` 扩至 **`8.2m`**（船舱卸货扩至 `7.2m`），同时支持步行直接**左键点击停泊小船**自动走近或一键跳回船舱；登岛后人物朝向自动面向岛屿内陆。
+- **场景切换与跨海域航行卡顿根治（`src/core/lightPool.js`、`src/town.js`、`src/world/chunks/ChunkManager.js`、`src/sandbox/buildModeRenderer.js`、`src/main.js`）**：
+  - **彻底消除运行时 WebGL 着色器重编译卡顿**：将 `lightPool.js` 由动态切换 `PointLight.visible`（每次移动/进出屋改变 `NUM_POINT_LIGHTS` 强制重编译 50+ PBR 着色器）重构为 **固定 8 槽静态光源池（`fixedPoolSize = 8`，零 `scene.traverse` 轮询、零着色器重编译）**；同步移除 `town.js` 进出屋顶淡出时的 `m.transparent / m.needsUpdate = true` 切换；
+  - **消除水面二次重绘与区块突发挂载尖峰**：将 `chunkManager.root`、`buildModeRenderer.root`、`coreResources.root`、`meadow.group` 与工具粒子池纳入 `refractionHiddenObjects`（削减 50%+ 水面折射冗余 Draw Call）；`ChunkManager` 新增 `flushMountQueue(2)` 分帧挂载队列（每帧最多挂载 2 个最近区块）；`buildModeRenderer` 停止 60fps 重复上传静止山泉/水带矩阵；4 项动态 `[E]` 检测加位移即时刷新 + 10Hz 节流缓存。
+- **验证与构建**：`npm test` **82/82 PASS**、`npm run test:economy` **14/14 PASS**、`npm run build` 通过（PC 主入口 `161.50 kB gzip < 250 kB`）；`1440×900` 9 项实机 Chrome QA（含手持 3D 斧头砍伐静水湾阔叶树 `+3` 原木、松涛木岛登岛后再一键重登船、固定 8 槽光源池、0 报错）与 `verify-v32-ecology-browser.mjs`（18/18 物种 / 57 实例 / 0 报错）全部通过。
+
 ## [v4.0.0-beta] - 2026-12-08（YOIsland v4.0-beta 第一部分核心玩法全闭环 + 全域空气墙彻底根治 + 1440×900 实机 QA 零报错）
 - **全域“空气墙”与碰撞系统根治（`src/main.js`、`src/town.js`、`src/town/islandLandmarks.js`、`src/environment.js`、`src/boat.js`、`src/core/playerController.js`、`src/core/clickToMove.js`）**：
   - **外海幽灵礁石空气墙彻底清除**：为 `allWaterColliders`（苔藓小岛、栈桥桩柱、双桅商船）绑定 `_worldX / _worldZ` 并在 `FloatingOrigin` 每次 512m 重定位时执行 `syncCoreWaterCollidersToOrigin()`，返航距静水湾 `< 220m` 自动平滑归零原点；修复 `getWaterZoneAt`、`town.getWalkableElevation` 与全部静水湾专属 `[E]` 交互点的世界坐标与范围判定；

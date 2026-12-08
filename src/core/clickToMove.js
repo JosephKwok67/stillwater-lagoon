@@ -25,6 +25,7 @@ export function createClickToMoveController({
   isWalkableAt = null,
   getExtraDocks = null,
   onHandToolClick = null,
+  onClickMooredBoat = null,
 }) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -180,6 +181,18 @@ export function createClickToMoveController({
       }
       if (!hit) return;
 
+      if (!insideId && boat?.state?.pos && !isContinuousHold) {
+        // Direct ray proximity to moored boat hull (works on docks AND outer sandy beaches!)
+        const boatCenter = rayPtA.set(boat.state.pos.x, 0.45, boat.state.pos.z);
+        const rayDistToBoat = raycaster.ray.distanceToPoint(boatCenter);
+        const groundDistToBoat = Math.hypot(hitTmp.x - boat.state.pos.x, hitTmp.z - boat.state.pos.z);
+        if (rayDistToBoat < 2.25 || groundDistToBoat < 3.4) {
+          if (typeof onClickMooredBoat === 'function' && onClickMooredBoat({ localPos: hitTmp })) {
+            return;
+          }
+        }
+      }
+
       // Hands-on outdoor tool action (axe / pickaxe / hoe / bucket) on discrete left-click
       if (!insideId && !isContinuousHold && typeof onHandToolClick === 'function') {
         const handled = onHandToolClick({
@@ -196,7 +209,7 @@ export function createClickToMoveController({
           typeof isWalkableAt === 'function'
             ? isWalkableAt(hitTmp.x, hitTmp.z)
             : town.isWalkableLand(hitTmp.x, hitTmp.z);
-        if (dBoat < 3.2 && !walkableHere) {
+        if (dBoat < 3.4 && !walkableHere) {
           let bestDock = null;
           let bestD = Infinity;
           const ox = floatingOrigin?.originX || 0;
