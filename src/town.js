@@ -864,6 +864,55 @@ export function buildLakesideTown(scene) {
   beaconPivot.add(lhLight);
   warmLights.push({ light: lhLight, base: 1.6, essential: false });
 
+  // Volumetric sweeping lighthouse light beam cones (2 opposed beams, 1 lightweight additive shader!)
+  const beamUniforms = {
+    uOpacity: { value: 0.08 },
+    uColor: { value: new THREE.Color(0xffe194) },
+  };
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: beamUniforms,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        float axial = smoothstep(0.0, 0.88, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.35);
+        float alpha = axial * edge * uOpacity;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const beamGeo = new THREE.ConeGeometry(4.8, 34.0, 18, 1, true);
+  beamGeo.translate(0, -17.0, 0);
+  beamGeo.rotateX(Math.PI * 0.5);
+  for (const dirSign of [1, -1]) {
+    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+    beamMesh.position.set(0, 0.08, 0);
+    beamMesh.rotation.y = dirSign > 0 ? 0 : Math.PI;
+    beamMesh.rotation.x = 0.09; // gently dips toward moonlit lagoon water
+    beamMesh.renderOrder = 14;
+    beaconPivot.add(beamMesh);
+  }
+
   lighthouse.add(lhPlinth, seg1, seg2, seg3, seg4, gallery, beaconGlass, cupola, beaconPivot);
   lighthouse.position.set(lhX, lhY, lhZ);
   inlandVisualGroup.add(lighthouse);
@@ -1499,7 +1548,8 @@ export function buildLakesideTown(scene) {
       if (farmGarden && farmGarden.update) {
         farmGarden.update(elapsedTime, nightGlow);
       }
-      beaconPivot.rotation.y = elapsedTime * 0.9;
+      beaconPivot.rotation.y = elapsedTime * 0.72;
+      beamUniforms.uOpacity.value = 0.025 + nightGlow * 0.28;
       return activeInsideBuilding;
     },
   };

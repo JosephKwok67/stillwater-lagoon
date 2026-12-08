@@ -54,6 +54,8 @@ import { SANDBOX_SEED_TO_CROP, SANDBOX_CROP_TO_SEED } from './sandbox/craftingRe
 import { withdrawAllFromChest } from './sim/itemTransport.js';
 import { getEnvironmentAt } from './sim/tides.js';
 import { createSimScheduler } from './sim/SimScheduler.js';
+import { createTowBarge } from './ships/towBarge.js';
+import { createUnderwaterDiveSystem } from './world/underwaterDive.js';
 import {
   BAIT_CATALOG,
   PORTRAITS,
@@ -91,9 +93,9 @@ const voiceBlip = createVoiceBlip(audioEngine);
 const dialogueSystem = createDialogueSystem({ voiceBlip, eventBus });
 
 const QUALITY_PROFILES = {
-  high: { maxDpr: 2.0, shadowSize: 2048, refractionScale: 0.85, grassScale: 1.0, maxLights: 14, fxScale: 1.0 },
-  balanced: { maxDpr: 1.5, shadowSize: 1024, refractionScale: 0.65, grassScale: 0.78, maxLights: 8, fxScale: 0.65 },
-  low: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.50, grassScale: 0.52, maxLights: 4, fxScale: 0.40 },
+  high: { maxDpr: 1.5, shadowSize: 2048, refractionScale: 0.62, grassScale: 1.0, maxLights: 8, fxScale: 1.0 },
+  balanced: { maxDpr: 1.25, shadowSize: 1024, refractionScale: 0.50, grassScale: 0.72, maxLights: 6, fxScale: 0.65 },
+  low: { maxDpr: 1.0, shadowSize: 1024, refractionScale: 0.40, grassScale: 0.48, maxLights: 4, fxScale: 0.40 },
 };
 
 function detectDefaultQuality() {
@@ -237,6 +239,8 @@ function syncShipCargoVisualsAndMass() {
     boat.setCargoMass(summary.totalMass);
     boat.setCargoFill(summary.usedSlots, Math.max(1, cap));
   }
+  towBarge?.syncCargo?.(gameState.data.ships?.cargo || {}, boat.state);
+  syncTowButtonUI?.();
   return summary;
 }
 
@@ -428,6 +432,14 @@ const lightPool = createPointLightPool(scene, { maxActive: QUALITY_PROFILES[acti
 // v3.2 Living Island Ecology Director (strictly observational obs_* fish schools + Wave-1 wildlife; visible in water refraction!)
 const livingEcology = createLivingEcologyDirector(coreWorldGroup, { enabled: true, density: activeQualityKey });
 window.__LIVING_ECOLOGY__ = livingEcology;
+// Physical trailing tow cable + floating 3D cargo raft & Underwater Periscope Dive system
+const towBarge = createTowBarge(scene);
+towBarge.syncCargo(gameState.data.ships?.cargo || {}, boat.state);
+const underwaterDive = createUnderwaterDiveSystem({
+  scene,
+  coreWorldGroup,
+  getElevation: getWorldElevation,
+});
 // Hide non-underwater inland, outer-chunk & sandbox instanced pools from the offscreen underwater refraction pass
 // (eliminates 50%+ redundant GPU draw calls & prevents frame spikes when approaching new islands!)
 const refractionHiddenObjects = [
@@ -438,6 +450,8 @@ const refractionHiddenObjects = [
   chunkManager.root,
   buildModeRenderer.root,
   coreResources.root,
+  towBarge.root,
+  underwaterDive.fxRoot,
 ];
 
 // Lightweight 1-draw-call 3D tool impact particle burst pool (wood chips / stone sparks / soil clods / water droplets)
@@ -633,7 +647,10 @@ fetchAssetManifest()
             for (const r of results) {
               if (r.status === 'fulfilled') loaded[r.value[0]] = r.value[1];
             }
-            if (Object.keys(loaded).length) town.attachTreeGlbs(loaded);
+            if (Object.keys(loaded).length) {
+              town.attachTreeGlbs(loaded);
+              chunkManager.setSharedGhibliAssets({ trees: loaded });
+            }
           }
         )
       );
@@ -1234,6 +1251,8 @@ const shipyardUI = createLazyPanel(async () => {
 // Synchronize ALL world/actor/collider/camera/marker coordinates smoothly on FloatingOrigin 512m rebase
 floatingOrigin.onRebase(({ dx, dz }) => {
   boat.shiftOrigin(dx, dz);
+  towBarge.shiftOrigin(dx, dz);
+  water.shiftOrigin(dx, dz);
   playerController.shiftOrigin(dx, dz);
   clickToMove?.shiftOrigin?.(dx, dz);
   cameraDirector.shiftOrigin(dx, dz);
@@ -1922,6 +1941,127 @@ function toggleShipyard() {
 document.getElementById('btn-open-build')?.addEventListener('click', toggleBuildMode);
 document.getElementById('btn-open-shipyard')?.addEventListener('click', toggleShipyard);
 
+// v4.1 Breathable Collapsible Top-Right Drawer + Underwater Dive (`Z`) + Physical Tow Barge (`U`)
+const btnToggleHudDrawer = document.getElementById('btn-toggle-hud-drawer');
+const hudMoreDrawerEl = document.getElementById('hud-more-drawer');
+const hudDrawerArrowEl = document.getElementById('hud-drawer-arrow');
+const hudDrawerBadgeEl = document.getElementById('hud-drawer-badge');
+const btnToggleDive = document.getElementById('btn-toggle-dive');
+const btnExitDive = document.getElementById('btn-exit-dive');
+const diveBannerEl = document.getElementById('dive-mode-banner');
+const btnToggleTow = document.getElementById('btn-toggle-tow');
+
+function closeHudMoreDrawer() {
+  if (!hudMoreDrawerEl) return;
+  hudMoreDrawerEl.classList.add('hidden');
+  if (hudDrawerArrowEl) hudDrawerArrowEl.textContent = '▾';
+}
+
+function syncHudDrawerBadge() {
+  if (!hudDrawerBadgeEl) return;
+  const anyDot =
+    !document.getElementById('hub-badge-dot')?.classList.contains('hidden') ||
+    !document.getElementById('farm-badge-dot')?.classList.contains('hidden') ||
+    !document.getElementById('economy-badge-dot')?.classList.contains('hidden');
+  hudDrawerBadgeEl.classList.toggle('hidden', !anyDot);
+}
+
+btnToggleHudDrawer?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const willShow = hudMoreDrawerEl?.classList.contains('hidden');
+  hudMoreDrawerEl?.classList.toggle('hidden', !willShow);
+  if (hudDrawerArrowEl) hudDrawerArrowEl.textContent = willShow ? '▴' : '▾';
+});
+hudMoreDrawerEl?.addEventListener('click', (e) => {
+  if (e.target.closest('button')) closeHudMoreDrawer();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!hudMoreDrawerEl || hudMoreDrawerEl.classList.contains('hidden')) return;
+  if (!e.target.closest('.hud-more-wrap')) closeHudMoreDrawer();
+});
+
+let preDiveCamMode = 'boat';
+function setUnderwaterDiveActive(nextActive) {
+  const want = Boolean(nextActive);
+  if (want === underwaterDive.isActive()) return want;
+  if (want) {
+    if (sleepSequence.isOpen() || fishingSystem.isActive() || photoMode.isOpen() || gameState.data.insideBuildingId) {
+      return false;
+    }
+    closeOtherPanelsForV40();
+    buildModeUI.close();
+    shipyardUI.close();
+    closeHudMoreDrawer();
+    preDiveCamMode =
+      cameraDirector.state.mode !== 'dive'
+        ? cameraDirector.state.mode
+        : gameState.data.playerMode === 'walking'
+          ? 'walking'
+          : 'boat';
+    underwaterDive.setActive(true);
+    water.setDiveMode(true);
+    cameraDirector.setMode('dive');
+    document.body.classList.add('yoi-dive-active');
+    diveBannerEl?.classList.remove('hidden');
+    btnToggleDive?.classList.add('active');
+    showToast({
+      text: '🤿 已潜入水下珊瑚泻湖！拖动环顾游鱼与珊瑚，靠近珍珠贝/海带按 E 采摘，按 Z 浮出水面。',
+      portrait: 'player',
+      mood: 'happy',
+    });
+  } else {
+    underwaterDive.setActive(false);
+    water.setDiveMode(false);
+    document.body.classList.remove('yoi-dive-active');
+    diveBannerEl?.classList.add('hidden');
+    btnToggleDive?.classList.remove('active');
+    if (cameraDirector.state.mode === 'dive') {
+      cameraDirector.setMode(
+        preDiveCamMode === 'dive'
+          ? gameState.data.playerMode === 'walking'
+            ? 'walking'
+            : 'boat'
+          : preDiveCamMode
+      );
+    }
+  }
+  return underwaterDive.isActive();
+}
+
+function toggleUnderwaterDive() {
+  return setUnderwaterDiveActive(!underwaterDive.isActive());
+}
+
+function syncTowButtonUI() {
+  if (!btnToggleTow) return;
+  btnToggleTow.classList.toggle('active', Boolean(towBarge?.state?.enabled));
+}
+
+function toggleTowBarge() {
+  const next = !towBarge.state.manualToggle;
+  const active = towBarge.setManualToggle(next, boat.state);
+  syncTowButtonUI();
+  showToast({
+    text: active
+      ? '🪝 已在船尾挂接物理拖缆与漂浮 3D 货筏！开船即可在海面拖拽货物与木材。'
+      : towBarge.state.cargoItemCount > 0
+        ? '📦 船舱里还有货物，卸货后货筏会自动收起！'
+        : '🪝 已收起船尾漂浮货筏。',
+    portrait: 'player',
+    mood: 'happy',
+  });
+  return active;
+}
+
+btnToggleDive?.addEventListener('click', toggleUnderwaterDive);
+btnExitDive?.addEventListener('click', () => setUnderwaterDiveActive(false));
+btnToggleTow?.addEventListener('click', toggleTowBarge);
+syncTowButtonUI();
+eventBus.on('economy:changed', syncHudDrawerBadge);
+eventBus.on('farm:changed', syncHudDrawerBadge);
+eventBus.on('state:changed', syncHudDrawerBadge);
+syncHudDrawerBadge();
+
 // Compact 1–5 Hand Tool Bar + Material Pouch UI sync
 const handToolBarEl = document.getElementById('hand-tool-bar');
 const htbWoodEl = document.getElementById('htb-mat-wood');
@@ -2526,6 +2666,48 @@ interactionSystem.register({
   canInteract: () => !gameState.data.insideBuildingId && !isBusyModalOrSeq(),
   getLabel: () => '登船出海（也可直接点击小船）',
   onInteract: () => boardMooredBoatNow(),
+});
+
+// Dynamic Underwater Seabed Foraging `[E]` while in Dive Mode (`Z`)
+let activeDiveNodeCache = null;
+const diveNodeTmpPos = new THREE.Vector3();
+interactionSystem.register({
+  id: 'dive_forage_node',
+  modes: ['sailing', 'walking'],
+  radius: 12.0,
+  priority: 7,
+  promptYOffset: 0.9,
+  canInteract: () => {
+    if (!underwaterDive.isActive() || isBusyModalOrSeq()) {
+      activeDiveNodeCache = null;
+      return false;
+    }
+    const w = floatingOrigin.toWorld(boat.state.pos.x, boat.state.pos.z);
+    const list = underwaterDive.getNearbyDiveNodes(w.x, w.z, 11.5, gameState.data.day);
+    activeDiveNodeCache = list[0] || null;
+    return Boolean(activeDiveNodeCache);
+  },
+  getPosition: () => {
+    if (!activeDiveNodeCache) return null;
+    const loc = floatingOrigin.toLocal(activeDiveNodeCache.x, activeDiveNodeCache.z);
+    diveNodeTmpPos.set(loc.x, activeDiveNodeCache.y, loc.z);
+    return diveNodeTmpPos;
+  },
+  getLabel: () => (activeDiveNodeCache ? `潜采【${activeDiveNodeCache.nameZh}】` : '潜采海底物产'),
+  onInteract: () => {
+    if (!activeDiveNodeCache) return;
+    const res = underwaterDive.harvestDiveNode(activeDiveNodeCache.id, gameState.data.day);
+    if (!res.ok) return;
+    for (const d of res.drops) {
+      gameState.addSandboxMaterial(d.itemId, d.count);
+    }
+    const loc = floatingOrigin.toLocal(res.node.x, res.node.z);
+    spawnToolBurst(loc.x, res.node.y, loc.z, 'bucket');
+    eventBus.emit('tool:swing', { toolId: 'bucket', hit: true });
+    const txt = res.drops.map((d) => `${d.nameZh}×${d.count}`).join('、');
+    showToast({ text: `🤿 海底潜采【${res.node.nameZh}】获得 ${txt}！`, portrait: 'player', mood: 'happy' });
+    activeDiveNodeCache = null;
+  },
 });
 
 for (const b of town.enterableBuildings) {
@@ -3219,12 +3401,31 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'Escape') {
+    if (underwaterDive.isActive()) {
+      setUnderwaterDiveActive(false);
+      return;
+    }
     if (fishingSystem.isActive()) {
       fishingSystem.cancel();
       return;
     }
+    closeHudMoreDrawer();
     uiModals.closeAquariumView();
     uiModals.closeSidePanels();
+    return;
+  }
+
+  if (e.code === 'KeyZ') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    e.preventDefault();
+    toggleUnderwaterDive();
+    return;
+  }
+
+  if (e.code === 'KeyU') {
+    if (cameraDirector.state.mode === 'aquarium' || fishingSystem.isActive()) return;
+    e.preventDefault();
+    toggleTowBarge();
     return;
   }
 
@@ -3423,6 +3624,7 @@ eventBus.on('day:started', ({ day, calendarContext } = {}) => {
   coreResources.advanceDay(day || gameState.data.day);
   town.trees?.advanceDay?.(day || gameState.data.day);
   town.rocks?.advanceDay?.(day || gameState.data.day);
+  underwaterDive.advanceDay(day || gameState.data.day);
   persistBuildChunkDiff(CORE_RESOURCE_CHUNK_KEY);
   buildModeRenderer.syncGridInstances(true);
 });
@@ -3816,7 +4018,7 @@ function renderFrame(dt, elapsed) {
   underwaterSharedUniforms.uWinterFrost.value += (_terrainFrostTarget - underwaterSharedUniforms.uWinterFrost.value) * terrainLerp;
   underwaterSharedUniforms.uWetness.value += ((atmosphere.state.wetness || 0) - underwaterSharedUniforms.uWetness.value) * terrainLerp;
 
-  // 1. Update Boat (classic rowboat OR M3 modular ship with live wind & Q/R trim), Walking, Fishing & Dialogue
+  // 1. Update Boat (classic rowboat OR M3 modular ship with live wind & Q/R trim), Tow Barge, Walking, Fishing & Dialogue
   boat.update(
     dt,
     elapsed,
@@ -3826,6 +4028,8 @@ function renderFrame(dt, elapsed) {
     !inputLocked && !fishingActive,
     latestEnvSnapshot
   );
+  towBarge.update(dt, elapsed, boat.state, water.addRipple, atmosphere.state.nightGlow, allWaterColliders);
+  chunkManager.setNightGlow(atmosphere.state.nightGlow);
 
   // Rhythmic procedural oar-stroke & soft footstep audio triggers (zero allocations!)
   if (!isWalking && !inputLocked && !fishingActive && Math.abs(boat.state.speed) > 0.65) {
@@ -3864,23 +4068,34 @@ function renderFrame(dt, elapsed) {
   fishingSystem.update(dt, elapsed, water.addRipple);
   dialogueSystem.update(dt);
 
-  // 2. Update Town & 3 Interactive Town NPCs
-  const insideBuilding = town.update(
-    dt,
-    elapsed,
-    atmosphere.state.nightGlow,
-    isWalking ? playerController.walkerState.pos : null
-  );
-  const newInsideId = insideBuilding ? insideBuilding.id : null;
-  if (newInsideId !== gameState.data.insideBuildingId) {
-    gameState.setInsideBuilding(newInsideId);
-    const m = cameraDirector.state.mode;
-    if (m !== 'aquarium' && m !== 'dialogue' && m !== 'town' && m !== 'fish') {
-      cameraDirector.setMode(newInsideId ? 'indoor' : 'walking');
-    }
+  // 2 & 3. Distance-Culled Stillwater Bay Simulation (cuts 70%+ CPU/GPU when exploring open sea & outer islands!)
+  playerController.getActorWorldPos(actorPosTmp);
+  const preWorld = floatingOrigin.toWorld(actorPosTmp.x, actorPosTmp.z);
+  const coreNear = Math.hypot(preWorld.x, preWorld.z) < 225;
+  if (coreWorldGroup.visible !== coreNear) {
+    coreWorldGroup.visible = coreNear;
   }
 
-  playerController.getActorWorldPos(actorPosTmp);
+  let insideBuilding = null;
+  if (coreNear) {
+    insideBuilding = town.update(
+      dt,
+      elapsed,
+      atmosphere.state.nightGlow,
+      isWalking ? playerController.walkerState.pos : null
+    );
+    const newInsideId = insideBuilding ? insideBuilding.id : null;
+    if (newInsideId !== gameState.data.insideBuildingId) {
+      gameState.setInsideBuilding(newInsideId);
+      const m = cameraDirector.state.mode;
+      if (m !== 'aquarium' && m !== 'dialogue' && m !== 'town' && m !== 'fish' && m !== 'dive') {
+        cameraDirector.setMode(newInsideId ? 'indoor' : 'walking');
+      }
+    }
+  } else if (gameState.data.insideBuildingId) {
+    gameState.setInsideBuilding(null);
+  }
+
   clickToMove.update(dt, elapsed);
   updateToolFxParticles(dt);
 
@@ -3908,26 +4123,31 @@ function renderFrame(dt, elapsed) {
     }
   }
 
-  townNpcs.update(dt, elapsed, actorPosTmp, gameState.data.clock.minuteOfDay);
-  plazaDecor?.updateNight(atmosphere.state.nightGlow);
+  if (coreNear) {
+    townNpcs.update(dt, elapsed, actorPosTmp, gameState.data.clock.minuteOfDay);
+    plazaDecor?.updateNight(atmosphere.state.nightGlow);
+  }
 
-  // 3. Update Amphibious Dog Companion, Lily Pads & 25-Species Fish Ecosystem
+  // Update Amphibious Dog Companion & Underwater/Stillwater Ecosystems (skip distant Stillwater ecosystems offshore!)
   companion.update(dt, elapsed, boat.state, water.addRipple, {
     walking: isWalking,
     playerPos: playerController.walkerState.pos,
     playerYaw: playerController.walkerState.yaw,
     town,
   });
-  environment.update(
-    dt,
-    elapsed,
-    boat.state,
-    companion.root.visible && !isWalking ? companion.pos : null,
-    atmosphere.state.nightGlow
-  );
-  coralReef.update(elapsed, atmosphere.state.nightGlow || 0);
-  ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
-  livingEcology.update(dt, elapsed, actorPosTmp, boat.state.pos);
+  if (coreNear) {
+    environment.update(
+      dt,
+      elapsed,
+      boat.state,
+      companion.root.visible && !isWalking ? companion.pos : null,
+      atmosphere.state.nightGlow
+    );
+    coralReef.update(elapsed, atmosphere.state.nightGlow || 0);
+    ecosystem.update(dt, elapsed, boat.state, allWaterColliders, water.addRipple);
+    livingEcology.update(dt, elapsed, actorPosTmp, boat.state.pos);
+  }
+  underwaterDive.update(elapsed, boat.state.pos.x, boat.state.pos.z, atmosphere.state.nightGlow || 0);
 
   // 3B. YOIsland v4.0 Open-Sea Chunk Streaming, 4Hz Contraption Simulation, Dock Cargo Receiver & Build Renderer
   const actorWorld = floatingOrigin.toWorld(actorPosTmp.x, actorPosTmp.z);
@@ -4075,13 +4295,15 @@ function renderFrame(dt, elapsed) {
     insideBuilding: Boolean(gameState.data.insideBuildingId),
     festivalFireworks: isFestivalFireworksNight,
   });
-  meadow.update(elapsed, camera, {
-    dt,
-    walkerPos: isWalking ? playerController.walkerState.pos : null,
-    dogPos: companion.root.visible ? companion.pos : null,
-    weatherKey: atmosphere.state.presetKey,
-    nightGlow: atmosphere.state.nightGlow,
-  });
+  if (coreNear) {
+    meadow.update(elapsed, camera, {
+      dt,
+      walkerPos: isWalking ? playerController.walkerState.pos : null,
+      dogPos: companion.root.visible ? companion.pos : null,
+      weatherKey: atmosphere.state.presetKey,
+      nightGlow: atmosphere.state.nightGlow,
+    });
+  }
 
   // 5. Update World-Anchored [E] Interaction Prompt, Tutorial Progress, Touch HUD & Bite Alert
   const moveStepDist = isWalking ? playerController.walkerState.speed * dt : Math.abs(boat.state.speed) * dt;
@@ -4124,7 +4346,7 @@ function renderFrame(dt, elapsed) {
 
 // Read-only / QA diagnostic bridge for YOIsland v4.0 integration checks
 window.__YOISLAND__ = {
-  version: '4.0-beta',
+  version: '4.1-beta',
   getChunkStats: () => chunkManager.getStats(),
   getSimStats: () => simScheduler.getStats(),
   getRenderStats: () => buildModeRenderer.getRenderStats(),
@@ -4136,7 +4358,22 @@ window.__YOISLAND__ = {
     visible: playerAvatar.isHandToolVisible,
   }),
   swingActiveTool: () => triggerOutdoorToolSwing(),
+  toggleDive: () => toggleUnderwaterDive(),
+  isDiving: () => underwaterDive.isActive(),
+  toggleTowBarge: () => toggleTowBarge(),
+  getTowBargeInfo: () => towBarge.getInfo(),
+  setWeatherPreview: (key) => {
+    if (!WEATHER_PRESETS[key]) return false;
+    atmosphere.applyPreset(key);
+    syncWeatherUI(key);
+    return true;
+  },
   getLightPoolStats: () => lightPool.getStats(),
+  getRendererInfo: () => ({
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    programs: renderer.info.programs?.length || 0,
+  }),
   getActiveOuterDocks: () => chunkManager.getActiveOuterDocks(),
   getMiddleRingLayout: () => chunkManager.layout.islands.map((i) => ({ id: i.id, nameZh: i.nameZh, x: i.x, z: i.z })),
   whenChunksIdle: () => chunkManager.whenIdle(),

@@ -62,9 +62,11 @@ export function createCameraDirector({
     const yaw = THREE.MathUtils.degToRad(camState.yawDeg);
     const horiz = Math.cos(pitch) * camState.distance;
     const vert = Math.sin(pitch) * camState.distance;
+    const minY = camState.mode === 'dive' ? -2.6 : 1.1;
+    const maxY = camState.mode === 'dive' ? -0.35 : 999.0;
     camera.position.set(
       camState.target.x + Math.sin(yaw) * horiz,
-      Math.max(1.1, camState.target.y + vert),
+      clamp(camState.target.y + vert, minY, maxY),
       camState.target.z + Math.cos(yaw) * horiz
     );
     camera.lookAt(camState.target);
@@ -115,6 +117,11 @@ export function createCameraDirector({
       camState.targetPitchDeg = 54;
       camState.targetFov = DEFAULT_DIORAMA_FOV;
       setTownLabel('回到主角');
+    } else if (mode === 'dive') {
+      camState.targetDistance = 8.4;
+      camState.targetPitchDeg = 8;
+      camState.targetFov = 46;
+      setTownLabel('看岸边小镇');
     } else if (mode === 'aquarium') {
       camState.targetDistance = 2.68;
       camState.targetPitchDeg = 8;
@@ -153,12 +160,21 @@ export function createCameraDirector({
       const minDist =
         camState.mode === 'aquarium'
           ? 1.85
-          : camState.mode === 'indoor'
-            ? 9.5
-            : camState.mode === 'build' || camState.mode === 'shipyard'
-              ? 10.0
-              : 12.0;
-      const maxDist = camState.mode === 'photo' ? 78.0 : camState.mode === 'build' ? 64.0 : 58.0;
+          : camState.mode === 'dive'
+            ? 4.2
+            : camState.mode === 'indoor'
+              ? 9.5
+              : camState.mode === 'build' || camState.mode === 'shipyard'
+                ? 10.0
+                : 12.0;
+      const maxDist =
+        camState.mode === 'dive'
+          ? 15.5
+          : camState.mode === 'photo'
+            ? 78.0
+            : camState.mode === 'build'
+              ? 64.0
+              : 58.0;
       camState.targetDistance = clamp(camState.targetDistance + e.deltaY * 0.022, minDist, maxDist);
     },
     { passive: false }
@@ -174,7 +190,10 @@ export function createCameraDirector({
     // Left-click is dedicated to Click-to-Move / Click-to-Row in normal gameplay;
     // Right-drag / Middle-drag (and Left-drag in photo/aquarium/town mode) smoothly orbits camera!
     const allowLeftOrbit =
-      camState.mode === 'photo' || camState.mode === 'aquarium' || camState.mode === 'town';
+      camState.mode === 'photo' ||
+      camState.mode === 'aquarium' ||
+      camState.mode === 'town' ||
+      camState.mode === 'dive';
     if (e.button === 2 || e.button === 1 || (e.button === 0 && allowLeftOrbit)) {
       camState.dragging = true;
       camState.lastX = e.clientX;
@@ -194,7 +213,9 @@ export function createCameraDirector({
     camState.lastY = e.clientY;
 
     camState.targetYawDeg = clamp(camState.targetYawDeg - dx * 0.25, -180, 180);
-    camState.targetPitchDeg = clamp(camState.targetPitchDeg + dy * 0.18, 10, 76);
+    const minPitch = camState.mode === 'dive' ? -8 : 10;
+    const maxPitch = camState.mode === 'dive' ? 22 : 76;
+    camState.targetPitchDeg = clamp(camState.targetPitchDeg + dy * 0.18, minPitch, maxPitch);
     if (pitchSlider) pitchSlider.value = String(Math.round(camState.targetPitchDeg));
   });
 
@@ -234,6 +255,10 @@ export function createCameraDirector({
         desiredTargetY = 0.25;
         desiredTargetZ = boat.state.pos.z;
       }
+    } else if (camState.mode === 'dive') {
+      desiredTargetX = boat.state.pos.x;
+      desiredTargetY = -1.65;
+      desiredTargetZ = boat.state.pos.z + 2.2;
     } else if (camState.mode === 'town') {
       desiredTargetX = town.homeViewTarget.x;
       desiredTargetY = town.homeViewTarget.y;

@@ -72,6 +72,8 @@ export const MATERIALS = Object.freeze([
   { id: 'coconut', nameZh: '海岛椰子', category: 'food', colorHex: 0x7c5432, mass: 0.7, origin: 'coconut_sandbar' },
   { id: 'seashell', nameZh: '彩纹贝壳', category: 'forage', colorHex: 0xf4d4c8, mass: 0.2, origin: 'coconut_sandbar' },
   { id: 'seaweed', nameZh: '苔礁海藻', category: 'forage', colorHex: 0x2c7864, mass: 0.2, origin: 'mossy_reef_cluster' },
+  { id: 'kelp', nameZh: '鲜海带', category: 'forage', colorHex: 0x2e8f68, mass: 0.25, origin: 'stillwater_bay' },
+  { id: 'pearl', nameZh: '海湾珍珠', category: 'forage', colorHex: 0xfff3de, mass: 0.15, origin: 'stillwater_bay' },
   { id: 'spice_herb', nameZh: '暖海香料', category: 'forage', colorHex: 0xe67e55, mass: 0.3, origin: 'coral_port' },
   { id: 'water_fresh', nameZh: '淡水桶', category: 'liquid', colorHex: 0x5cc4e8, mass: 1.0, origin: 'spring' },
   { id: 'water_sea', nameZh: '海水桶', category: 'liquid', colorHex: 0x2f7ea6, mass: 1.0, origin: 'ocean' },

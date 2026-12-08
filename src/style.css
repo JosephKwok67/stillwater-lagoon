@@ -5327,3 +5327,130 @@ body.yoi-build-mode-active #toast-banner {
 body:has(#hand-tool-bar:not(.hidden)) .tutorial-guide {
   bottom: 152px;
 }
+
+/* ---- v4.1 Breathable Collapsible Top-Right Storybook Drawer & Underwater Dive Banner ---- */
+.hud-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.pill-btn-dive.active,
+.pill-btn-tow.active {
+  background: linear-gradient(180deg, #dff9fc 0%, #aee9f0 100%);
+  border-color: #1f7486;
+  color: #134b57;
+  box-shadow: 0 3px 0 #175c6b, 0 6px 14px rgba(15, 72, 88, 0.28);
+}
+
+.pill-btn-more {
+  position: relative;
+  background: linear-gradient(180deg, #fffaf0 0%, #f1dec0 100%);
+}
+
+.hud-more-drawer {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 248px;
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 250, 240, 0.97) 0%, rgba(244, 229, 200, 0.97) 100%);
+  border: 2px solid #8a5934;
+  box-shadow: 0 5px 0 #663f21, 0 14px 32px rgba(10, 28, 36, 0.34);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hud-more-drawer.hidden {
+  display: none;
+}
+
+.hud-more-drawer .pill-btn {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 6px 8px;
+}
+
+.hud-drawer-icons-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(138, 89, 52, 0.35);
+}
+
+.hud-drawer-icons-row .pill-btn-icon {
+  width: 100%;
+  justify-content: center;
+  gap: 5px;
+}
+
+.title-overlay {
+  opacity: 0.62;
+  transition: opacity 0.25s ease;
+}
+
+.dive-mode-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(8, 66, 86, 0.86);
+  color: #e6fbff;
+  border: 1.5px solid rgba(114, 228, 242, 0.65);
+  box-shadow: 0 8px 24px rgba(4, 28, 38, 0.42);
+  font-size: 13px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.dive-mode-banner.hidden {
+  display: none;
+}
+
+.dive-mode-banner kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.dive-exit-btn {
+  appearance: none;
+  border: 1.5px solid #9df0fa;
+  background: linear-gradient(180deg, #289bb0 0%, #177285 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dive-exit-btn:hover {
+  filter: brightness(1.1);
+}
+
+body.yoi-dive-active .hud-bottom-dock,
+body.yoi-dive-active #hand-tool-bar,
+body.yoi-dive-active .tutorial-guide {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+body.yoi-dive-active #toast-banner {
+  top: 124px;
+}

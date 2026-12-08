@@ -233,8 +233,37 @@ function buildDockGroup(dockAnchor, chunkData, sharedMat) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   group.add(mesh);
-  return { group, geometries: [deckGeo] };
+
+  // Warm glowing harbor lantern orb + subtle seaward harbor light cone so outer docks shine at night!
+  const lanternGeo = new THREE.SphereGeometry(0.32, 8, 6);
+  const lantern = new THREE.Mesh(lanternGeo, buildDockGroup._lampMat);
+  lantern.position.set(1.4, 2.48, 5.2);
+  group.add(lantern);
+
+  const beaconGeo = new THREE.ConeGeometry(2.6, 15.0, 12, 1, true);
+  beaconGeo.translate(0, -7.5, 0);
+  beaconGeo.rotateX(Math.PI * 0.5);
+  const beacon = new THREE.Mesh(beaconGeo, buildDockGroup._beaconMat);
+  beacon.position.set(1.4, 2.48, 5.2);
+  beacon.rotation.x = 0.14;
+  group.add(beacon);
+
+  return { group, geometries: [deckGeo, lanternGeo, beaconGeo] };
 }
+buildDockGroup._lampMat = new THREE.MeshStandardMaterial({
+  color: 0xfff2b8,
+  emissive: 0xffb940,
+  emissiveIntensity: 1.45,
+  roughness: 0.25,
+});
+buildDockGroup._beaconMat = new THREE.MeshBasicMaterial({
+  color: 0xffe296,
+  transparent: true,
+  opacity: 0.0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  side: THREE.DoubleSide,
+});
 
 /**
  * Builds a stylized Ghibli landmark silhouette at `landmarkSpec` (local to chunk center).
@@ -412,6 +441,8 @@ export class ChunkManager {
       metalness: 0.04,
     });
     this._nodeGeometries = createSharedNodeGeometries();
+    // Optional shared Blender 5.3 Ghibli tree GLB assets (reuses Stillwater Bay GPU buffers with ZERO extra download!)
+    this._sharedGhibliTrees = null;
 
     /** @type {Map<string, object>} key -> loaded chunk entry */
     this._chunks = new Map();
@@ -694,6 +725,29 @@ export class ChunkManager {
     return promise;
   }
 
+  /**
+   * Injects already-loaded Stillwater Bay Blender 5.3 Ghibli tree geometries & materials
+   * (`tree_pine` / `tree_alder` / `tree_fir`) so outer procedural islands automatically
+   * render with handcrafted Ghibli foliage at ZERO extra download or texture memory cost!
+   */
+  setSharedGhibliAssets({ trees = null } = {}) {
+    if (!trees || typeof trees !== 'object') return;
+    this._sharedGhibliTrees = trees;
+    // Upgrade any already-mounted outer chunks seamlessly
+    for (const key of [...this._chunks.keys()]) {
+      const data = this._chunks.get(key)?.data;
+      if (!data || !data.resources?.length) continue;
+      this._unmountChunk(key);
+      this._mountChunk(data);
+    }
+  }
+
+  setNightGlow(nightGlow = 0) {
+    const ng = Math.max(0, Math.min(1, Number(nightGlow) || 0));
+    buildDockGroup._beaconMat.opacity = ng * 0.22;
+    buildDockGroup._lampMat.emissiveIntensity = 0.55 + ng * 1.65;
+  }
+
   _mountChunk(chunkData) {
     if (chunkData.isCore || isCoreChunk(chunkData.cx, chunkData.cz)) return;
     const key = chunkData.chunkKey;
@@ -748,6 +802,57 @@ export class ChunkManager {
     const dummy = new THREE.Object3D();
 
     for (const [visualKind, list] of nodesByVisualKind.entries()) {
+      const ghibliTreeAsset =
+        this._sharedGhibliTrees &&
+        (visualKind === 'pine_tree' || visualKind === 'resin_tree')
+          ? this._sharedGhibliTrees[visualKind === 'resin_tree' ? 'tree_fir' : 'tree_pine'] ||
+            this._sharedGhibliTrees.tree_pine ||
+            this._sharedGhibliTrees.tree_alder
+          : null;
+
+      if (ghibliTreeAsset?.woodGeo && ghibliTreeAsset?.foliageGeo) {
+        // Real sculpted Blender 5.3 Ghibli tree wood + fluffy spherical-normal foliage!
+        const spScale = visualKind === 'resin_tree' ? 1.28 : 1.18;
+        const wInst = new THREE.InstancedMesh(ghibliTreeAsset.woodGeo, ghibliTreeAsset.woodMat, list.length);
+        const fInst = new THREE.InstancedMesh(ghibliTreeAsset.foliageGeo, ghibliTreeAsset.foliageMat, list.length);
+        wInst.name = `Nodes_${key}_${visualKind}_wood`;
+        fInst.name = `Nodes_${key}_${visualKind}_foliage`;
+        wInst.castShadow = true;
+        wInst.receiveShadow = true;
+        fInst.castShadow = true;
+        fInst.receiveShadow = true;
+
+        const tintCol = new THREE.Color();
+        for (let i = 0; i < list.length; i++) {
+          const node = list[i];
+          dummy.position.set(
+            node.x - chunkData.worldOriginX,
+            node.y - 0.12,
+            node.z - chunkData.worldOriginZ
+          );
+          dummy.rotation.set(0, node.rotY || 0, 0);
+          const s = (node.scale || 1) * spScale;
+          dummy.scale.set(s, s, s);
+          dummy.updateMatrix();
+          wInst.setMatrixAt(i, dummy.matrix);
+          fInst.setMatrixAt(i, dummy.matrix);
+          if (visualKind === 'resin_tree') {
+            tintCol.setRGB(0.86, 0.94, 0.80);
+          } else {
+            tintCol.setRGB(0.92, 0.98, 0.90);
+          }
+          fInst.setColorAt(i, tintCol);
+          nodeInstanceLookup.set(node.id, { mesh: wInst, foliageMesh: fInst, index: i, node, spScale });
+        }
+        wInst.instanceMatrix.needsUpdate = true;
+        fInst.instanceMatrix.needsUpdate = true;
+        if (fInst.instanceColor) fInst.instanceColor.needsUpdate = true;
+        instancedByKind.set(`${visualKind}_wood`, wInst);
+        instancedByKind.set(`${visualKind}_foliage`, fInst);
+        group.add(wInst, fInst);
+        continue;
+      }
+
       const geo = this._nodeGeometries[visualKind] || this._nodeGeometries.stone_rock;
       const instMesh = new THREE.InstancedMesh(geo, this._nodeMaterial, list.length);
       instMesh.name = `Nodes_${key}_${visualKind}`;
@@ -841,14 +946,33 @@ export class ChunkManager {
     const info = entry.nodeInstanceLookup.get(nodeId);
     if (!info) return;
     const dummy = new THREE.Object3D();
-    const { node } = info;
+    const { node, foliageMesh, spScale } = info;
+    const scaleMul = spScale || 1;
     dummy.position.set(
       node.x - entry.data.worldOriginX,
-      node.y,
+      foliageMesh ? node.y - 0.12 : node.y,
       node.z - entry.data.worldOriginZ
     );
     dummy.rotation.set(0, node.rotY || 0, 0);
-    const s = visible ? node.scale || 1 : 0;
+    const s = visible ? (node.scale || 1) * scaleMul : 0;
+    if (foliageMesh) {
+      // Leave a cozy stump on the wood mesh when chopped, hide foliage completely!
+      dummy.scale.set(
+        (node.scale || 1) * scaleMul,
+        visible ? (node.scale || 1) * scaleMul : (node.scale || 1) * scaleMul * 0.16,
+        (node.scale || 1) * scaleMul
+      );
+      dummy.updateMatrix();
+      info.mesh.setMatrixAt(info.index, dummy.matrix);
+      info.mesh.instanceMatrix.needsUpdate = true;
+
+      dummy.position.y = visible ? node.y - 0.12 : -200;
+      dummy.scale.setScalar(visible ? (node.scale || 1) * scaleMul : 0.0001);
+      dummy.updateMatrix();
+      foliageMesh.setMatrixAt(info.index, dummy.matrix);
+      foliageMesh.instanceMatrix.needsUpdate = true;
+      return;
+    }
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     info.mesh.setMatrixAt(info.index, dummy.matrix);
